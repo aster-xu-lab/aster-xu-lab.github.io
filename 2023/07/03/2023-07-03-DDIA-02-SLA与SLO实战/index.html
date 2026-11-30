@@ -23,16 +23,16 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="区分 SLA、SLO 与 SLI，用时间可用性和请求成功率解释错误预算，再看订单中心怎样确定监控目标。">
+    <meta name="description" content="区分度量指标、服务目标和对外承诺，计算时间可用性与请求成功率的错误预算，并用订单中心案例讨论故障恢复。">
 <meta property="og:type" content="article">
-<meta property="og:title" content="DDIA-02SLA与SLO实战：从99.9%到99.99%的100倍差距">
+<meta property="og:title" content="DDIA-02：SLI、SLO 与 SLA，如何定义可用性目标和错误预算">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2023/07/03/2023-07-03-DDIA-02-SLA%E4%B8%8ESLO%E5%AE%9E%E6%88%98/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="区分 SLA、SLO 与 SLI，用时间可用性和请求成功率解释错误预算，再看订单中心怎样确定监控目标。">
+<meta property="og:description" content="区分度量指标、服务目标和对外承诺，计算时间可用性与请求成功率的错误预算，并用订单中心案例讨论故障恢复。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
 <meta property="article:published_time" content="2023-07-03T15:43:40.000Z">
-<meta property="article:modified_time" content="2026-11-30T06:55:39.000Z">
+<meta property="article:modified_time" content="2026-11-30T07:49:59.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="DDIA">
 <meta property="article:tag" content="可观测性">
@@ -41,11 +41,11 @@
 <meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-02SLA与SLO实战：从99.9%到99.99%的100倍差距","datePublished":"2023-07-03T15:43:40.000Z","dateModified":"2026-11-30T06:55:39.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/07/03/2023-07-03-DDIA-02-SLA%E4%B8%8ESLO%E5%AE%9E%E6%88%98/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-02：SLI、SLO 与 SLA，如何定义可用性目标和错误预算","datePublished":"2023-07-03T15:43:40.000Z","dateModified":"2026-11-30T07:49:59.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/07/03/2023-07-03-DDIA-02-SLA%E4%B8%8ESLO%E5%AE%9E%E6%88%98/"}}</script>
   
   
   
-  <title>DDIA-02SLA与SLO实战：从99.9%到99.99%的100倍差距 - AsterXu Lab</title>
+  <title>DDIA-02：SLI、SLO 与 SLA，如何定义可用性目标和错误预算 - AsterXu Lab</title>
 
   <link  rel="stylesheet" href="/lib/bootstrap/4.6.1/css/bootstrap.min.css" integrity="sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx" />
 
@@ -622,7 +622,7 @@
         <div id="board">
           <header class="ax-post-head">
             <p class="ax-eyebrow">DDIA</p>
-            <h1 class="ax-post-head__title">DDIA-02SLA与SLO实战：从99.9%到99.99%的100倍差距</h1>
+            <h1 class="ax-post-head__title">DDIA-02：SLI、SLO 与 SLA，如何定义可用性目标和错误预算</h1>
             <div class="ax-post-head__meta">
               
   <div>
@@ -642,7 +642,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          4.7k 字
+          3.6k 字
         
       </span>
     
@@ -653,7 +653,7 @@
         
         
         
-          40 分钟
+          30 分钟
         
       </span>
     
@@ -675,29 +675,29 @@
             </details>
           
           <article class="post-content ax-prose">
-            <p id="seo-header">DDIA-02SLA与SLO实战：从99.9%到99.99%的100倍差距</p>
+            <p id="seo-header">DDIA-02：SLI、SLO 与 SLA，如何定义可用性目标和错误预算</p>
             
             
               <div class="markdown-body">
                 
-                <h2 id="一、一个9的距离，10倍的差距"><a href="#一、一个9的距离，10倍的差距" class="headerlink" title="一、一个9的距离，10倍的差距"></a>一、一个9的距离，10倍的差距</h2><p>先假设采用时间可用性，统计窗口为 365 天：</p>
+                <div id="一、一个9的距离，10倍的差距" aria-hidden="true"></div>
+
+<h2 id="一、时间可用性与错误预算"><a href="#一、时间可用性与错误预算" class="headerlink" title="一、时间可用性与错误预算"></a>一、时间可用性与错误预算</h2><p>先假设采用时间可用性，统计窗口为 365 天：</p>
 <ul>
-<li><strong>99.9%（三个9）</strong>：年度允许宕机时间 &#x3D; 365 × 24 × 60 × 0.001 &#x3D; <strong>8.76小时</strong></li>
-<li><strong>99.99%（四个9）</strong>：年度允许宕机时间 &#x3D; 365 × 24 × 60 × 0.0001 &#x3D; <strong>52.56分钟</strong></li>
+<li><strong>99.9%</strong>：525,600 分钟 × 0.001 &#x3D; 525.6 分钟，即 <strong>8.76 小时</strong>。</li>
+<li><strong>99.99%</strong>：525,600 分钟 × 0.0001 &#x3D; <strong>52.56 分钟</strong>。</li>
 </ul>
-<p>就多了一个9，宕机预算差了10倍。</p>
+<p>在同一个 365 天窗口内，目标从 99.9% 提升到 99.99%，允许的不可用时间降为原来的十分之一。</p>
 <p>这两组数字描述理论错误预算。如果用请求成功率作 SLI，应由该窗口的有效请求数计算失败预算。评估订单和 GMV 影响时，还需要分时段的下单流量、实际故障范围和恢复后重试情况，不能从日峰值直接折算。</p>
 <p>订单中心的实际治理见<a href="/2025/09/10/2025-09-10-%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%8F%B0%E5%A4%A7%E4%BF%83%E5%A4%8D%E7%9B%98-%E5%8F%AF%E7%94%A8%E6%80%A7%E4%BB%8E999%E5%88%B09999/">大促复盘</a>。历史监控记录不足以恢复统一的窗口和分母。</p>
-<h2 id="二、SLA-SLO-SLI：三个兄弟，各管各的事"><a href="#二、SLA-SLO-SLI：三个兄弟，各管各的事" class="headerlink" title="二、SLA &#x2F; SLO &#x2F; SLI：三个兄弟，各管各的事"></a>二、SLA &#x2F; SLO &#x2F; SLI：三个兄弟，各管各的事</h2><p>DDIA第二章讲非功能性需求时，最核心的一组概念就是SLA、SLO、SLI。我见过太多人把这三个词混着用，面试时被追问一下就露馅。</p>
-<p>用一句话讲清楚：</p>
-<ul>
-<li><strong>SLI（Service Level Indicator）</strong>：度量指标。你实际测出来的数字，比如”过去30天，请求成功率是99.95%”。</li>
-<li><strong>SLO（Service Level Objective）</strong>：内部目标。团队给自己定的及格线，比如”请求成功率必须达到99.9%以上”。  </li>
-<li><strong>SLA（Service Level Agreement）</strong>：对外承诺。写在合同里的数字，达不到要赔钱的，比如”月度可用性低于99.9%时，赔偿客户当月费用的10%”。</li>
+<div id="二、SLA-SLO-SLI：三个兄弟，各管各的事" aria-hidden="true"></div>
+
+<h2 id="二、SLI、SLO-与-SLA-的适用范围"><a href="#二、SLI、SLO-与-SLA-的适用范围" class="headerlink" title="二、SLI、SLO 与 SLA 的适用范围"></a>二、SLI、SLO 与 SLA 的适用范围</h2><ul>
+<li><strong>SLI（Service Level Indicator）</strong>：度量服务行为的指标，例如过去 30 天订单创建接口的端到端成功率。</li>
+<li><strong>SLO（Service Level Objective）</strong>：对某个 SLI 在指定窗口内设定的目标，例如过去 30 天成功率至少达到 99.95%。</li>
+<li><strong>SLA（Service Level Agreement）</strong>：对服务水平的协议，约定指标、范围、测量方法和未达标时的处理，例如服务抵扣。</li>
 </ul>
-<p>三者的关系是：<strong>SLI ≥ SLO ≥ SLA</strong>。</p>
-<p>你测出来的SLI必须高于SLO，SLO必须比SLA留出缓冲。因为SLA是跟客户签了字的，一旦违约不仅要赔钱，还会丢掉信任。</p>
-<p>举个真实的例子。我们订单中心的SLA承诺给业务方是99.9%，但内部SLO定的是99.95%。为什么多留0.05%？因为你要给自己留犯错的空间——突发流量、依赖服务抖动、甚至是一次配置变更不小心踩坑，这些都需要吃掉SLO和SLA之间的缓冲区。如果SLI踩着SLA线走，那下次P0故障你就得写事故报告了。</p>
+<p>对同口径的成功率，实际 SLI 达到 SLO 时表示满足内部目标。如果内部 SLO 为 99.95%、SLA 阈值为 99.9%，两者相差 0.05 个百分点。比较前要先确认采样范围和时间窗口相同。延迟等越小越好的指标使用上限判断。</p>
 <p>DDIA里特别强调了一点：<strong>SLO必须基于用户感知来定义，而不是服务器指标</strong>。同样是我们这边一个反例——监控看服务端口存活率100%，但实际上某条核心SQL被锁了30分钟，用户一直看到的是超时报错。端口活着不代表系统可用。</p>
 <p>所以后来我们做了两件事：</p>
 <ol>
@@ -705,21 +705,23 @@
 <li>监控大盘把”端口存活”拆成”端口存活 + API成功率 + 关键依赖可用”三个维度</li>
 </ol>
 <h2 id="三、MTBF和MTTR：故障间隔和修复时间"><a href="#三、MTBF和MTTR：故障间隔和修复时间" class="headerlink" title="三、MTBF和MTTR：故障间隔和修复时间"></a>三、MTBF和MTTR：故障间隔和修复时间</h2><p>讲可用性，绕不开两个公式。</p>
-<p><strong>MTBF（Mean Time Between Failures）</strong>：平均故障间隔时间。系统多久挂一次。<br><strong>MTTR（Mean Time To Repair）</strong>：平均修复时间。挂了之后多久能恢复。</p>
+<p>以下使用可修复系统的简化估算，MTBF 取两次故障之间的平均可用时间，MTTR 取平均修复时间。使用监控系统的同名指标时，先核对起止事件和是否计入恢复时间。</p>
 <p>可用性的计算公式很简单：</p>
 <figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs ini"><span class="hljs-attr">Availability</span> = MTBF / (MTBF + MTTR)<br></code></pre></td></tr></table></figure>
 
 <p>这个公式揭示了一个反直觉的事实：<strong>把MTTR从30分钟压到1分钟，对可用性的提升，和把MTBF从一周拉到30周是一样的。</strong></p>
-<p>换句话说，修得快比不挂更难，但也更划算。</p>
+<p>两个变化以相同比例降低了 MTTR 与 MTBF 的比值。实施成本则要结合故障类型和现有恢复流程判断。</p>
 <p>我们当时分析了一年的故障记录，发现70%的P0&#x2F;P1故障是在非工作时间发生的——凌晨2点、周六下午、周五晚上。而这70%里，有将近一半是因为<strong>值班的人睡着了或者正在外面吃饭</strong>，从告警发出到有人响应，MTTR白白多了15-20分钟。</p>
 <p>所以后来我们做了一件事：不是因为”主库挂了”导致故障，而是因为”主库挂了但没人切从库”导致故障延长。在主从切换上做自动化，这套机制把MTTR从平均18分钟压到了3分钟以内。</p>
 <p>除了自动化主从切换外，我们还引入了两个关键的MTTR缩短手段：</p>
 <ul>
-<li><strong>自动化限流降级</strong>：当某个依赖（比如支付网关、物流查询）出现超时时，Hystrix线程池自动熔断+降级返回兜底数据，避免线程池耗尽拖垮整个订单链路。人工介入需要5-10分钟，自动化只需要500ms。</li>
-<li><strong>慢SQL自动Kill + 通知</strong>：日均慢SQL从1124条降到6条的过程中，除了SQL层面的根治，我们还做了兜底——当一条SQL执行超过3秒时，自动kill并通知DBA群，避免慢查询锁住整张表。</li>
+<li><strong>限流、熔断与降级</strong>：为依赖调用配置线程池隔离和超时。持续失败达到熔断阈值后，后续调用走预先定义的降级路径。</li>
+<li><strong>慢查询中止与通知</strong>：案例中对执行超过 3 秒的查询设置停止策略。涉及事务时，还需要核对语句中止后事务是否结束、已经持有的锁是否释放。</li>
 </ul>
-<p>这些手段的本质都是同一个逻辑：<strong>在MTBF难以大幅提升的情况下，优先压缩MTTR</strong>。MTBF的提升需要架构层面的重构（比如数据库分库分表），周期以季度为单位；而MTTR的压缩可以通过自动化手段逐步迭代，周期以周为单位。</p>
-<h2 id="四、实战：订单中心99-9-→-99-99-做了什么"><a href="#四、实战：订单中心99-9-→-99-99-做了什么" class="headerlink" title="四、实战：订单中心99.9% → 99.99%做了什么"></a>四、实战：订单中心99.9% → 99.99%做了什么</h2><p>回到正题。我们订单中心从三个9爬到四个9，做了一年半，核心就三件事。下面逐一展开。</p>
+<p>这次优先缩短告警后等待人工处置的时间。评估其他系统时，可以先按检测、响应、切换和验证拆分恢复时间，再选耗时最长的环节处理。</p>
+<div id="四、实战：订单中心99-9-→-99-99-做了什么" aria-hidden="true"></div>
+
+<h2 id="四、订单中心的故障恢复与可用性治理"><a href="#四、订单中心的故障恢复与可用性治理" class="headerlink" title="四、订单中心的故障恢复与可用性治理"></a>四、订单中心的故障恢复与可用性治理</h2><p>以下按故障切换、过载保护和慢查询治理介绍案例。每项措施用各自的观测指标复核，区分链路压测、故障恢复时间和服务可用性口径。</p>
 <h3 id="4-1-主从切换自动化：MTTR从18分钟到3分钟"><a href="#4-1-主从切换自动化：MTTR从18分钟到3分钟" class="headerlink" title="4.1 主从切换自动化：MTTR从18分钟到3分钟"></a>4.1 主从切换自动化：MTTR从18分钟到3分钟</h3><p>之前的主从切换流程是这样的：</p>
 <ol>
 <li>告警触发 → 2. 值班打电话给DBA → 3. DBA连VPN确认主库状态 → 4. 手动执行change master → 5. 验证从库数据一致性 → 6. 修改应用配置切换数据源 → 7. 通知业务方恢复</li>
@@ -741,68 +743,16 @@
 <p>三层做完之后的压测结果：QPS 8000时，非核心接口的错误率上升到了3%（可接受），但订单创建接口的成功率保持在99.95%以上。</p>
 <h3 id="4-3-慢SQL治理：日均1124条-→-6条"><a href="#4-3-慢SQL治理：日均1124条-→-6条" class="headerlink" title="4.3 慢SQL治理：日均1124条 → 6条"></a>4.3 慢SQL治理：日均1124条 → 6条</h3><p>慢SQL不仅是性能问题，更是可用性隐患。一条慢SQL锁住热点行，连锁反应会导致连接池耗尽，最后整库不可用。</p>
 <p>我们的治理分了四个阶段：</p>
-<p><strong>第一阶段（第一周）：开启慢查询日志，建立基线</strong><br><code>long_query_time = 500ms</code>，跑了一天，结果吓一跳——1124条慢SQL。分类统计后，68%集中在库存扣减（select for update）、订单列表查询（多表join 7张表）、历史数据报表（全表扫描）。</p>
+<p><strong>第一阶段（第一周）：开启慢查询日志，建立基线</strong><br>设置 <code>long_query_time = 0.5</code>，以 500 毫秒为阈值。首日记录 1124 条慢 SQL，其中 68% 集中在库存扣减（<code>SELECT ... FOR UPDATE</code>）、七表联查的订单列表和扫描历史数据的报表。</p>
 <p><strong>第二阶段（第一个月）：加索引 + 改SQL</strong><br>这是ROI最高的阶段。库存扣减的<code>where sku_id = ? and warehouse_id = ?</code>没走联合索引，建了<code>(sku_id, warehouse_id, status)</code>联合索引后，执行时间从12秒降到50ms。订单列表的7表join，改成先查订单主表拿到order_id_list，再分两次批量查关联信息，把一次7表join拆成了3次单表查询 + 应用层组装。这个阶段把慢SQL从1124条压到了约200条。</p>
 <p><strong>第三阶段（第二~三个月）：读写分离 + 缓存</strong><br>报表类查询全部切到只读从库，不再阻塞主库。热点商品库存信息加载到Redis，扣减走Redis lua脚本，异步批量落库。这个阶段把慢SQL从200条压到了约30条。</p>
-<p><strong>第四阶段（持续优化）：DDL管理 + 自动Kill</strong><br>建立DDL审批流程——所有生产DDL必须提供explain结果 + 影响行数评估，每月只在周四凌晨2-4点执行。同时布了SQL自动kill机制：执行超过3秒的查询自动kill并通知DBA。这个阶段把慢SQL压到了最终日均6条。</p>
-<p>这个1124到6的过程，不仅是SQL优化，更是建立了一套治理体系——从发现问题 → 分类归因 → 分期治理 → 持续兜底，形成闭环。</p>
-<h2 id="五、几个9的真实成本"><a href="#五、几个9的真实成本" class="headerlink" title="五、几个9的真实成本"></a>五、几个9的真实成本</h2><p>多说一嘴现实问题：每多一个9要花多少钱？</p>
-<p>这里有张经验数据（基于我们自己的投入和业界报告）：</p>
-<table>
-<thead>
-<tr>
-<th>可用性</th>
-<th>年度宕机时间</th>
-<th>架构要求</th>
-<th>估算投入</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>99%（两个9）</td>
-<td>3.65天</td>
-<td>单实例，人工重启</td>
-<td>基准</td>
-</tr>
-<tr>
-<td>99.9%（三个9）</td>
-<td>8.76小时</td>
-<td>主从+监控+值班</td>
-<td>+50%</td>
-</tr>
-<tr>
-<td>99.99%（四个9）</td>
-<td>52.56分钟</td>
-<td>自动切换+降级+多活</td>
-<td>+200%</td>
-</tr>
-<tr>
-<td>99.999%（五个9）</td>
-<td>5.26分钟</td>
-<td>异地多活+故障演练+全链路压测</td>
-<td>+500%~+1000%</td>
-</tr>
-</tbody></table>
-<p>从三个9到四个9，人力投入大概是翻倍——你需要有人专门做SRE、做压测、做降级预案、写自动化脚本。从四个9到五个9，需要异地多活，机房成本直接翻倍起步。</p>
-<p>所以决策逻辑不应该是”可用性越高越好”，而是：</p>
-<blockquote>
-<p><strong>你的业务在什么阶段？需要几个9？</strong></p>
-</blockquote>
-<ul>
-<li>初创期&#x2F;内部系统：两个9够了。快速迭代比稳定重要，挂了重启就行。</li>
-<li>成长期（有外部客户）：三个9是及格线。客户开始依赖你，但也容忍偶发故障。</li>
-<li>成熟期（百万日活&#x2F;日订单）：四个9是必须的。每一次故障都在消耗信任和GMV。</li>
-<li>金融&#x2F;通信&#x2F;医疗：五个9是监管要求，不是技术追求。</li>
-</ul>
-<p>我们订单中心做到99.99%之后，内部讨论过要不要挑战五个9。结论是不要。不是做不动，是现阶段ROI太低。我们的日订单峰值130万（历史口径），但客单价不高、时效要求不是秒级、交易不是金融级一致性。这种情况下，四个9已经足够——52分钟的年度宕机预算，在实际运营中基本够用。</p>
-<p><strong>记住一句话：可用性架构的成本是用来买”业务允许出错的额度”，而不是用来追求技术上的完美。</strong></p>
-<h2 id="六、总结"><a href="#六、总结" class="headerlink" title="六、总结"></a>六、总结</h2><p>回到DDIA第二章的核心观点：非功能性需求不是PM写在PRD里的东西，但它是架构师脑子里必须装着的约束条件。</p>
-<p>如果你只记住三件事，我希望是这三件：</p>
-<ol>
-<li><strong>SLA是合同，SLO是目标，SLI是标尺</strong>。别搞混，面试时把这三个词分清楚，你已经赢了80%的人。</li>
-<li><strong>修得快比不挂更难，但也更划算</strong>。MTTR的压缩是ROI最高的可用性投入，自动化切换&#x2F;限流降级&#x2F;自动kill，一周就能见效。</li>
-<li><strong>可用性是生意问题，不是技术问题</strong>。不要为了多一个9而牺牲迭代速度。业务阶段决定SLO目标，技术只是达成手段。</li>
-</ol>
-<p>下一篇我们会聊性能指标——为什么p99比平均值重要得多，以及你简历上写的”QPS 8000”到底是在说什么维度的QPS。</p>
+<p><strong>第四阶段（持续优化）：DDL 管理与查询中止</strong></p>
+<p>将生产 DDL 纳入审批和执行窗口。查询执行计划与 DDL 的锁影响需要分别评估。案例用超过 3 秒的查询中止策略兜底并通知 DBA。日均慢 SQL 最终降至 6 条，包含索引、查询改写和流量分担等前几轮措施的影响。</p>
+<div id="五、几个9的真实成本" aria-hidden="true"></div>
+<div id="六、总结" aria-hidden="true"></div>
+
+<h2 id="五、根据业务影响选择目标"><a href="#五、根据业务影响选择目标" class="headerlink" title="五、根据业务影响选择目标"></a>五、根据业务影响选择目标</h2><p>订单创建、库存预留和运营查询可以有不同的容错要求。先确认受影响的业务动作、计算窗口和用户能够接受的中断，再选择成功率、时延或可恢复性指标。需要核算恢复能力时，分别说明 RTO（恢复时间目标）和 RPO（恢复点目标），避免用同一个百分比代替切换时长与数据丢失要求。</p>
+<p>投入应由实际故障分布决定。例如故障主要来自恢复慢，自动切换和演练可能更合算。若多数失败来自过载或依赖超时，就先用压测和链路数据评估限流、隔离及降级效果。可用性目标与资源投入应按当前系统的指标和验证结果复盘。</p>
 
                 
               </div>
@@ -851,7 +801,7 @@
 
   <div class="license-box my-3">
     <div class="license-title">
-      <div>DDIA-02SLA与SLO实战：从99.9%到99.99%的100倍差距</div>
+      <div>DDIA-02：SLI、SLO 与 SLA，如何定义可用性目标和错误预算</div>
       <div>https://aster-xu-lab.github.io/2023/07/03/2023-07-03-DDIA-02-SLA与SLO实战/</div>
     </div>
     <div class="license-meta">

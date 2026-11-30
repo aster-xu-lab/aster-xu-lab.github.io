@@ -23,16 +23,16 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="从Seata AT模式（2PC）到自研TCC方案的完整演进路线，含核心代码设计、空回滚&#x2F;悬挂问题解决，以及同一压测条件下的性能对比（口径见正文）。">
+    <meta name="description" content="结合一次订单创建与库存扣减压测，对照 Seata AT 和 TCC 的提交、回滚、锁冲突与吞吐差异，并解释空回滚和悬挂处理。">
 <meta property="og:type" content="article">
-<meta property="og:title" content="DDIA-08-实战：从2PC到TCC——电商分布式事务的演进与取舍">
+<meta property="og:title" content="DDIA-08：Seata AT 与 TCC 的事务边界和单次压测对照">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2024/04/06/2024-04-06-DDIA-08-2PC%E5%88%B0TCC/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="从Seata AT模式（2PC）到自研TCC方案的完整演进路线，含核心代码设计、空回滚&#x2F;悬挂问题解决，以及同一压测条件下的性能对比（口径见正文）。">
+<meta property="og:description" content="结合一次订单创建与库存扣减压测，对照 Seata AT 和 TCC 的提交、回滚、锁冲突与吞吐差异，并解释空回滚和悬挂处理。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/8048cab9141add9518c053d0a8592cee.png">
 <meta property="article:published_time" content="2024-04-05T21:03:56.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-11-30T07:49:59.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="DDIA">
 <meta property="article:tag" content="分布式事务">
@@ -41,11 +41,11 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/8048cab9141add9518c053d0a8592cee.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-08-实战：从2PC到TCC——电商分布式事务的演进与取舍","datePublished":"2024-04-05T21:03:56.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/04/06/2024-04-06-DDIA-08-2PC%E5%88%B0TCC/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-08：Seata AT 与 TCC 的事务边界和单次压测对照","datePublished":"2024-04-05T21:03:56.000Z","dateModified":"2026-11-30T07:49:59.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/04/06/2024-04-06-DDIA-08-2PC%E5%88%B0TCC/"}}</script>
   
   
   
-  <title>DDIA-08-实战：从2PC到TCC——电商分布式事务的演进与取舍 - AsterXu Lab</title>
+  <title>DDIA-08：Seata AT 与 TCC 的事务边界和单次压测对照 - AsterXu Lab</title>
 
   <link  rel="stylesheet" href="/lib/bootstrap/4.6.1/css/bootstrap.min.css" integrity="sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx" />
 
@@ -622,7 +622,7 @@
         <div id="board">
           <header class="ax-post-head">
             <p class="ax-eyebrow">DDIA</p>
-            <h1 class="ax-post-head__title">DDIA-08-实战：从2PC到TCC——电商分布式事务的演进与取舍</h1>
+            <h1 class="ax-post-head__title">DDIA-08：Seata AT 与 TCC 的事务边界和单次压测对照</h1>
             <div class="ax-post-head__meta">
               
   <div>
@@ -675,7 +675,7 @@
             </details>
           
           <article class="post-content ax-prose">
-            <p id="seo-header">DDIA-08-实战：从2PC到TCC——电商分布式事务的演进与取舍</p>
+            <p id="seo-header">DDIA-08：Seata AT 与 TCC 的事务边界和单次压测对照</p>
             
             
               <div class="markdown-body">
@@ -686,7 +686,7 @@
 
 <p>三个步骤，三个独立数据库。理想情况下一切顺利，但如果第二步库存扣减成功、第三步支付失败怎么办？订单已经创建了，库存已经扣了，钱没扣到——用户白嫖一件商品，仓库还少了一件库存。</p>
 <p>这就是分布式事务要解决的核心问题：<strong>跨多个独立数据库的原子性操作</strong>。</p>
-<p>本文记录了我们从 Seata AT 模式（2PC）到自研 TCC 方案的完整演进过程，在单次压测口径下实现了约 40% 的性能提升。过程中踩过的坑、做过的权衡，希望对你有帮助。</p>
+<p>本文记录了我们从 Seata AT 模式（2PC）到自研 TCC 方案的完整演进过程，在该订单场景的单次压测中，平均响应时间从 820ms 降至 475ms。过程中踩过的坑、做过的权衡，希望对你有帮助。</p>
 <hr>
 <h2 id="第8章回响：DDIA-如何看两阶段提交"><a href="#第8章回响：DDIA-如何看两阶段提交" class="headerlink" title="第8章回响：DDIA 如何看两阶段提交"></a>第8章回响：DDIA 如何看两阶段提交</h2><p>Martin Kleppmann 在《Designing Data-Intensive Applications》第8章中，用了一整节讨论两阶段提交（2PC）与 XA 事务。他的核心观点，大意（第8章）是：</p>
 <blockquote>
@@ -778,7 +778,9 @@
 <li>定时任务扫描长时间 TRY 状态的事务，主动 Cancel</li>
 </ol>
 <hr>
-<h2 id="性能对比：单次压测口径下约-40-从哪来"><a href="#性能对比：单次压测口径下约-40-从哪来" class="headerlink" title="性能对比：单次压测口径下约 40% 从哪来"></a>性能对比：单次压测口径下约 40% 从哪来</h2><p>以下为单次压测结果，环境、数据量与并发不同则不可直接外推。</p>
+<div id="性能对比：单次压测口径下约-40-从哪来" aria-hidden="true"></div>
+
+<h2 id="单次压测：平均时延、锁冲突与-TPS"><a href="#单次压测：平均时延、锁冲突与-TPS" class="headerlink" title="单次压测：平均时延、锁冲突与 TPS"></a>单次压测：平均时延、锁冲突与 TPS</h2><p>以下为单次压测结果，环境、数据量与并发不同则不可直接外推。</p>
 <p>在相同的压测条件下（8C16G x 3 节点，MySQL 5.7，日订单 130 万级流量），我们对两个方案做了基准测试：</p>
 <table>
 <thead>
@@ -828,8 +830,8 @@
 </tbody></table>
 <p>性能提升的根源在于两点：</p>
 <ol>
-<li><strong>锁粒度</strong>：TCC 的 Try 阶段只做”冻结”，并发操作的是 <code>available_qty</code> 和 <code>frozen_qty</code> 两个字段，不存在”等你回滚完我才能扣”的互斥等待。传统 AT 模式中，一条库存记录的 <code>total_qty</code> 被锁，所有并发扣减都得排队。</li>
-<li><strong>异步化</strong>：Confirm 和 Cancel 都是异步并行执行，不需要等到最后一刻放锁。AT 模式中 Phase 2 是整体事务的最后一步，这之前所有行锁都得拿着。</li>
+<li><strong>锁边界</strong>：AT 的全局锁会让参与同类全局事务、写入同一库存行的分支相互等待。TCC 通过 Try 的本地事务显式预留资源。同一行的并发更新仍可能争用本地行锁，实际差异取决于预留粒度、本地事务时长和热点分布。</li>
+<li><strong>提交时点</strong>：AT 在一阶段提交分支本地事务并释放数据库行锁，全局写锁用于协调跨分支的并发写入。案例里的 TCC 把后续确认或取消交给二阶段，恢复还要处理二阶段重试和幂等。</li>
 </ol>
 <p>另外，AT 模式的 UNDO LOG 写入也是额外的数据库开销（每行操作要多写一次 before-image 和 after-image），而 TCC 的事务日志表更轻量。</p>
 <hr>
@@ -899,7 +901,7 @@
 
   <div class="license-box my-3">
     <div class="license-title">
-      <div>DDIA-08-实战：从2PC到TCC——电商分布式事务的演进与取舍</div>
+      <div>DDIA-08：Seata AT 与 TCC 的事务边界和单次压测对照</div>
       <div>https://aster-xu-lab.github.io/2024/04/06/2024-04-06-DDIA-08-2PC到TCC/</div>
     </div>
     <div class="license-meta">

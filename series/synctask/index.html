@@ -23,12 +23,12 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="主动不做 DAG，以及调度、可靠性与 Starter">
+    <meta name="description" content="DAG 取舍、分层调度、可靠性与 Starter 接入">
 <meta property="og:type" content="website">
 <meta property="og:title" content="SyncTask 任务编排">
 <meta property="og:url" content="https://aster-xu-lab.github.io/series/synctask/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="主动不做 DAG，以及调度、可靠性与 Starter">
+<meta property="og:description" content="DAG 取舍、分层调度、可靠性与 Starter 接入">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
 <meta property="article:author" content="AsterXu">
@@ -600,7 +600,7 @@
       <p class="ax-eyebrow">工程主线</p>
       <h1 class="ax-title ax-title--small" id="ax-doc-title">SyncTask 任务编排</h1>
       
-        <p class="ax-lead">主动不做 DAG，以及调度、可靠性与 Starter</p>
+        <p class="ax-lead">DAG 取舍、分层调度、可靠性与 Starter 接入</p>
       
     </div>
   </section>
@@ -611,19 +611,19 @@
         <div class="markdown-body">
 
 <div class="note note-info">
-            <p>轻量级业务任务编排引擎。从「主动不做 DAG」的设计取舍，到调度、可靠性、Starter 接入，最后落到和 Agent 编排的对照。</p> 
+            <p>以 SyncTask 为例，说明完成事件如何触发后继任务、状态如何驱动调度与退避，以及 Starter 如何提供可替换的默认实现。</p> 
           </div>
 
 <p>想看取舍，先读<a href="/2026/06/03/2026-06-03-SyncTask%E5%BC%95%E6%93%8E%E8%AE%BE%E8%AE%A1%E5%A4%8D%E7%9B%98-%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E5%81%9ADAG/">引擎设计复盘</a>，再看<a href="/2026/07/10/2026-07-10-SyncTask%E8%B0%83%E5%BA%A6%E5%BC%95%E6%93%8E%E6%B7%B1%E6%8C%96-%E5%8F%8C%E5%B1%82%E6%9D%83%E9%87%8D%E8%B0%83%E5%BA%A6%E4%B8%8E%E5%88%86%E5%B1%82%E6%97%B6%E9%97%B4%E8%BD%AE/">调度实现</a>。</p>
 <h2 id="一、设计取舍"><a href="#一、设计取舍" class="headerlink" title="一、设计取舍"></a>一、设计取舍</h2><ol>
-<li><strong><a href="/2024/03/01/2024-03-01-sync-task-engine-design/">轻量级业务任务编排引擎 SyncTask Engine 设计手记</a></strong><br>为什么自研而不用现成方案，引擎的核心设计是什么，SPI 扩展点怎么玩。</li>
+<li><strong><a href="/2024/03/01/2024-03-01-sync-task-engine-design/">轻量级业务任务编排引擎 SyncTask Engine 设计手记</a></strong><br>自研任务引擎的选型依据、执行模型和 SPI 扩展点。</li>
 <li><strong><a href="/2024/03/22/2024-03-22-%E6%94%BE%E5%BC%83DAG%E9%80%89%E6%8B%A9Choreography/">放弃 DAG：为什么我用 afterExecute 埋点替代了编排引擎</a></strong><br>同步链只有 11 个 Handler、链结构半年才变一次——为这种规模引入 DAG 值不值。</li>
-<li><strong><a href="/2026/06/03/2026-06-03-SyncTask%E5%BC%95%E6%93%8E%E8%AE%BE%E8%AE%A1%E5%A4%8D%E7%9B%98-%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E5%81%9ADAG/">SyncTask 引擎设计复盘：为什么主动选择「不做 DAG」</a> <span class="label label-primary">必读</span></strong><br>两套同步 Handler 共用哪些执行逻辑，少量链式任务怎样触发后继。</li>
+<li><strong><a href="/2026/06/03/2026-06-03-SyncTask%E5%BC%95%E6%93%8E%E8%AE%BE%E8%AE%A1%E5%A4%8D%E7%9B%98-%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E5%81%9ADAG/">SyncTask 引擎设计复盘：为什么主动选择「不做 DAG」</a> <span class="label label-primary">必读</span></strong><br>从订单中台与仓储系统的 93 个同步 Handler 中抽取执行模板，通过完成事件处理少量依赖链。</li>
 </ol>
 <h2 id="二、调度与可靠性"><a href="#二、调度与可靠性" class="headerlink" title="二、调度与可靠性"></a>二、调度与可靠性</h2><ol start="4">
 <li><strong><a href="/2024/03/15/2024-03-15-SyncTaskJob%E5%BC%95%E6%93%8EV2%E5%8D%87%E7%BA%A7/">SyncTaskJob 引擎 V2：从 CountDownLatch 到 CompletableFuture</a></strong><br>93 个 Handler 的并行控制。V1 用 CountDownLatch 踩到的坑，以及 V2 换来的超时控制。</li>
 <li><strong><a href="/2024/03/29/2024-03-29-%E5%8F%8C%E5%B1%82%E6%9D%83%E9%87%8D%E8%B0%83%E5%BA%A6%E5%88%86%E5%B1%82%E6%97%B6%E9%97%B4%E8%BD%AE/">双层权重调度：借鉴分层时间轮思想的业务调度实践</a></strong><br>早期调度记录。当前轮询频率和任务级退避以新版为准。</li>
-<li><strong><a href="/2026/07/10/2026-07-10-SyncTask%E8%B0%83%E5%BA%A6%E5%BC%95%E6%93%8E%E6%B7%B1%E6%8C%96-%E5%8F%8C%E5%B1%82%E6%9D%83%E9%87%8D%E8%B0%83%E5%BA%A6%E4%B8%8E%E5%88%86%E5%B1%82%E6%97%B6%E9%97%B4%E8%BD%AE/">SyncTask 调度引擎深挖：双层权重调度与分层时间轮思想</a> <span class="label label-primary">必读</span></strong><br>调度按状态固定频率轮询，任务用 next_retry_time 记录退避后的可执行时间。</li>
+<li><strong><a href="/2026/07/10/2026-07-10-SyncTask%E8%B0%83%E5%BA%A6%E5%BC%95%E6%93%8E%E6%B7%B1%E6%8C%96-%E5%8F%8C%E5%B1%82%E6%9D%83%E9%87%8D%E8%B0%83%E5%BA%A6%E4%B8%8E%E5%88%86%E5%B1%82%E6%97%B6%E9%97%B4%E8%BD%AE/">SyncTask 调度引擎深挖：双层权重调度与分层时间轮思想</a> <span class="label label-primary">必读</span></strong><br>按任务状态分组轮询，按 <code>next_retry_time</code> 实现任务级退避。区分轮询周期和实际等待时间。</li>
 <li><strong><a href="/2024/04/02/2024-04-02-%E4%BB%BB%E5%8A%A1%E5%BC%95%E6%93%8E%E5%8F%AF%E9%9D%A0%E6%80%A7%E8%AE%BE%E8%AE%A1/">分布式任务引擎的可靠性设计：防重、断点续传与四级告警</a></strong><br>任务引擎挂了意味着数据没同步、订单漏处理——防重、断点续传、指数退避、四级告警四个机制。</li>
 </ol>
 <h2 id="三、和消息表、中间件的关系"><a href="#三、和消息表、中间件的关系" class="headerlink" title="三、和消息表、中间件的关系"></a>三、和消息表、中间件的关系</h2><ol start="8">
@@ -633,12 +633,12 @@
 </ol>
 <h2 id="四、工程接入"><a href="#四、工程接入" class="headerlink" title="四、工程接入"></a>四、工程接入</h2><ol start="11">
 <li><strong><a href="/2024/03/08/2024-03-08-sync-task-engine-family-bucket/">SyncTask Engine 全家桶</a></strong><br>   引擎的仓库入口与模块索引。</li>
-<li><strong><a href="/2024/05/01/2024-05-01-SpringBoot%E8%87%AA%E5%8A%A8%E8%A3%85%E9%85%8D%E4%B8%8ESyncTask-Starter/">Spring Boot 自动装配与 SyncTask Starter</a></strong><br>   Spring Boot 自动装配原理。接入 SyncTask 请读下一篇更新版。</li>
-<li><strong><a href="/2026/08/10/2026-08-10-SyncTask-Starter%E7%9A%84%E5%B7%A5%E7%A8%8B%E7%BB%86%E8%8A%82-%E9%9B%B6%E9%85%8D%E7%BD%AE%E6%8E%A5%E5%85%A5/">SyncTask Starter 的工程细节：零配置接入是怎么做到的</a></strong><br>   新版接入指南，含参数配置、默认 Bean 的替换和加载顺序。</li>
+<li><strong><a href="/2024/05/01/2024-05-01-SpringBoot%E8%87%AA%E5%8A%A8%E8%A3%85%E9%85%8D%E4%B8%8ESyncTask-Starter/">Spring Boot 自动装配与 SyncTask Starter</a></strong><br>   拆解 <code>@SpringBootApplication</code> 与自动装配入口。SyncTask 的具体接入步骤见后续指南。</li>
+<li><strong><a href="/2026/08/10/2026-08-10-SyncTask-Starter%E7%9A%84%E5%B7%A5%E7%A8%8B%E7%BB%86%E8%8A%82-%E9%9B%B6%E9%85%8D%E7%BD%AE%E6%8E%A5%E5%85%A5/">SyncTask Starter：Spring Boot 自动装配、扩展点与接入边界</a></strong><br>   通过 <code>AutoConfiguration.imports</code> 装配默认 Bean，用 <code>@ConditionalOnMissingBean</code> 暴露覆盖点，处理参数声明与加载顺序。</li>
 </ol>
 <h2 id="五、迁向-Agent"><a href="#五、迁向-Agent" class="headerlink" title="五、迁向 Agent"></a>五、迁向 Agent</h2><ol start="14">
 <li><strong><a href="/2026/02/03/2026-02-03-AgentTeam%E7%94%A8DAG-SyncTask%E5%8D%B4%E6%94%BE%E5%BC%83DAG/">Agent Team 用 DAG，SyncTask 却放弃 DAG</a></strong><br>   同一个 DAG 决策，两个项目给出相反答案——差异到底在哪。</li>
-<li><strong><a href="/2026/08/27/2026-08-27-%E4%BB%8ESyncTask%E5%88%B0Agent-%E7%BC%96%E6%8E%92%E5%BC%95%E6%93%8E%E6%80%9D%E6%83%B3%E7%9A%84%E5%B7%A5%E7%A8%8B%E8%BF%81%E7%A7%BB/">从 SyncTask 到 Agent：编排引擎思想的工程迁移</a> <span class="label label-primary">必读</span></strong><br>   三步调用演练中，模型漏了一步，哪些约束需要交给服务端守住。</li>
+<li><strong><a href="/2026/08/27/2026-08-27-%E4%BB%8ESyncTask%E5%88%B0Agent-%E7%BC%96%E6%8E%92%E5%BC%95%E6%93%8E%E6%80%9D%E6%83%B3%E7%9A%84%E5%B7%A5%E7%A8%8B%E8%BF%81%E7%A7%BB/">从 SyncTask 到 Agent：编排引擎思想的工程迁移</a> <span class="label label-primary">必读</span></strong><br>   一次订单编排演练中，模型跳过了仓储通知。服务端用状态迁移校验和幂等写入约束工具执行。</li>
 </ol>
 <hr>
 <p><a href="/series/">← 返回系列导读</a></p>

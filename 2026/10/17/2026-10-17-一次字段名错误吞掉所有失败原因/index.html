@@ -23,16 +23,16 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="服务端返回 {success, rtn_code, rtn_msg, data}，客户端读的是 code &#x2F; msg &#x2F; message。成功路径因为 code &#x3D;&#x3D;&#x3D; undefined 侥幸命中，看起来一切正常；所有业务失败却退化成 CHECK_REJECTED:undefined。这篇文章讲这个错误为什么能藏这么久，以及怎么把错误契约补回来。 一、为什么成功路径会「看起来正常」客户端原来的判">
+    <meta name="description" content="客户端读取旧响应字段，导致业务拒绝退化为 CHECK_REJECTED:undefined。按信封契约解析成功标志、业务码和原因，并保留兼容路径。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="一次字段名错误，吞掉了所有失败原因">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2026/10/17/2026-10-17-%E4%B8%80%E6%AC%A1%E5%AD%97%E6%AE%B5%E5%90%8D%E9%94%99%E8%AF%AF%E5%90%9E%E6%8E%89%E6%89%80%E6%9C%89%E5%A4%B1%E8%B4%A5%E5%8E%9F%E5%9B%A0/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="服务端返回 {success, rtn_code, rtn_msg, data}，客户端读的是 code &#x2F; msg &#x2F; message。成功路径因为 code &#x3D;&#x3D;&#x3D; undefined 侥幸命中，看起来一切正常；所有业务失败却退化成 CHECK_REJECTED:undefined。这篇文章讲这个错误为什么能藏这么久，以及怎么把错误契约补回来。 一、为什么成功路径会「看起来正常」客户端原来的判">
+<meta property="og:description" content="客户端读取旧响应字段，导致业务拒绝退化为 CHECK_REJECTED:undefined。按信封契约解析成功标志、业务码和原因，并保留兼容路径。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
 <meta property="article:published_time" content="2026-10-16T16:40:54.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:10.000Z">
+<meta property="article:modified_time" content="2026-11-30T07:49:59.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Electron">
 <meta property="article:tag" content="工程实践">
@@ -43,7 +43,7 @@
 <meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"一次字段名错误，吞掉了所有失败原因","datePublished":"2026-10-16T16:40:54.000Z","dateModified":"2026-11-19T10:45:10.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/10/17/2026-10-17-%E4%B8%80%E6%AC%A1%E5%AD%97%E6%AE%B5%E5%90%8D%E9%94%99%E8%AF%AF%E5%90%9E%E6%8E%89%E6%89%80%E6%9C%89%E5%A4%B1%E8%B4%A5%E5%8E%9F%E5%9B%A0/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"一次字段名错误，吞掉了所有失败原因","datePublished":"2026-10-16T16:40:54.000Z","dateModified":"2026-11-30T07:49:59.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/10/17/2026-10-17-%E4%B8%80%E6%AC%A1%E5%AD%97%E6%AE%B5%E5%90%8D%E9%94%99%E8%AF%AF%E5%90%9E%E6%8E%89%E6%89%80%E6%9C%89%E5%A4%B1%E8%B4%A5%E5%8E%9F%E5%9B%A0/"}}</script>
   
   
   
@@ -682,18 +682,13 @@
             
               <div class="markdown-body">
                 
-                <p>服务端返回 <code>{success, rtn_code, rtn_msg, data}</code>，客户端读的是 <code>code / msg / message</code>。成功路径因为 <code>code === undefined</code> 侥幸命中，看起来一切正常；所有业务失败却退化成 <code>CHECK_REJECTED:undefined</code>。这篇文章讲这个错误为什么能藏这么久，以及怎么把错误契约补回来。</p>
-<h2 id="一、为什么成功路径会「看起来正常」"><a href="#一、为什么成功路径会「看起来正常」" class="headerlink" title="一、为什么成功路径会「看起来正常」"></a>一、为什么成功路径会「看起来正常」</h2><p>客户端原来的判断大致是：</p>
-<figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs ts"><span class="hljs-keyword">if</span> (payload.<span class="hljs-property">code</span> === <span class="hljs-literal">undefined</span> || payload.<span class="hljs-property">code</span> === <span class="hljs-number">0</span>) &#123;<br>  <span class="hljs-keyword">return</span> payload.<span class="hljs-property">data</span>;<br>&#125;<br><span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">CheckRejected</span>(payload.<span class="hljs-property">msg</span> ?? payload.<span class="hljs-property">message</span>);<br></code></pre></td></tr></table></figure>
+                <p>服务端用 <code>success</code>、<code>rtn_code</code>、<code>rtn_msg</code> 和 <code>data</code> 表达业务结果，客户端仍从兼容格式里读取 <code>code</code> 和 <code>msg</code>。成功响应能通过旧判断，业务拒绝则退化为 <code>CHECK_REJECTED:undefined</code>。</p>
+<div id="一、为什么成功路径会「看起来正常」" aria-hidden="true"></div>
 
-<p>服务端实际返回：</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs json"><span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;success&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;rtn_code&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;0&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;rtn_msg&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;ok&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;data&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> ... <span class="hljs-punctuation">&#125;</span> <span class="hljs-punctuation">&#125;</span><br></code></pre></td></tr></table></figure>
+<h2 id="一、成功响应与失败响应经过了不同分支"><a href="#一、成功响应与失败响应经过了不同分支" class="headerlink" title="一、成功响应与失败响应经过了不同分支"></a>一、成功响应与失败响应经过了不同分支</h2><p>旧逻辑的核心判断如下：</p>
+<figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs ts"><span class="hljs-keyword">const</span> code = payload.<span class="hljs-property">code</span>;<br><span class="hljs-keyword">const</span> ok = payload.<span class="hljs-property">success</span> !== <span class="hljs-literal">false</span> &amp;&amp;<br>  (code === <span class="hljs-number">0</span> || code === <span class="hljs-string">&#x27;0&#x27;</span> || code === <span class="hljs-number">200</span> || code === <span class="hljs-literal">undefined</span>);<br><span class="hljs-keyword">if</span> (!ok || !payload.<span class="hljs-property">data</span>) &#123;<br>  <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Error</span>(payload.<span class="hljs-property">msg</span>?.<span class="hljs-title function_">trim</span>() || payload.<span class="hljs-property">message</span>?.<span class="hljs-title function_">trim</span>() || <span class="hljs-string">`CHECK_REJECTED:<span class="hljs-subst">$&#123;<span class="hljs-built_in">String</span>(code)&#125;</span>`</span>);<br>&#125;<br><span class="hljs-keyword">return</span> payload.<span class="hljs-property">data</span>;<br></code></pre></td></tr></table></figure>
 
-<p><code>payload.code</code> 是 <code>undefined</code>，于是<strong>所有响应都走了成功分支</strong>。业务数据能正常取到，页面也能正常显示，所以日常使用发现不了问题。</p>
-<p>问题出在失败响应上。服务端返回：</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs json"><span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;success&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;rtn_code&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;DESKTOP_UPDATE_INVALID&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;rtn_msg&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;...&quot;</span> <span class="hljs-punctuation">&#125;</span><br></code></pre></td></tr></table></figure>
-
-<p>客户端读不到 <code>code</code>，也读不到 <code>msg</code>，最后抛出的错误就变成了 <code>CHECK_REJECTED:undefined</code>。</p>
+<p>成功信封带 <code>success: true</code> 和有效数据，即使旧字段 <code>code</code> 缺失也能通过。失败信封带 <code>success: false</code>，进入拒绝分支。该分支只读旧字段，服务端已有的 <code>rtn_code</code>、<code>rtn_msg</code> 因此没有进入异常。</p>
 <h2 id="二、被吞掉的是哪三个原因"><a href="#二、被吞掉的是哪三个原因" class="headerlink" title="二、被吞掉的是哪三个原因"></a>二、被吞掉的是哪三个原因</h2><p>实测撞到的三个真实业务错误：</p>
 <ul>
 <li><code>DESKTOP_UPDATE_INVALID</code></li>
@@ -702,14 +697,15 @@
 </ul>
 <p>这三个恰好是测试期最容易遇到的：策略配错、版本号不对、制品被撤回。结果它们全部显示成同一条没有信息的错误。<strong>失败不是没发生，是失败的原因被客户端自己丢了。</strong></p>
 <p>这类 bug 的危险之处在于：它不影响主流程，只在异常路径暴露；而异常路径又恰恰是最需要可观测性的地方。</p>
-<h2 id="三、HTTP-200-不等于业务成功"><a href="#三、HTTP-200-不等于业务成功" class="headerlink" title="三、HTTP 200 不等于业务成功"></a>三、HTTP 200 不等于业务成功</h2><p>修的时候把判断改成同时看信封和业务码：</p>
-<figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs ts"><span class="hljs-keyword">if</span> (payload.<span class="hljs-property">success</span> === <span class="hljs-literal">true</span> &amp;&amp; payload.<span class="hljs-property">rtn_code</span> === <span class="hljs-string">&#x27;0&#x27;</span>) &#123;<br>  <span class="hljs-keyword">return</span> payload.<span class="hljs-property">data</span>;<br>&#125;<br><span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">CheckRejected</span>(payload.<span class="hljs-property">rtn_code</span>, payload.<span class="hljs-property">rtn_msg</span>);<br></code></pre></td></tr></table></figure>
+<h2 id="三、HTTP-200-不等于业务成功"><a href="#三、HTTP-200-不等于业务成功" class="headerlink" title="三、HTTP 200 不等于业务成功"></a>三、HTTP 200 不等于业务成功</h2><p>修订后的解析器优先读取 <code>rtn_code</code> 和 <code>rtn_msg</code>，并保留对旧字段及裸响应的兼容。下面只展示信封分支：</p>
+<figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs ts"><span class="hljs-keyword">const</span> code = payload.<span class="hljs-property">rtn_code</span> ?? payload.<span class="hljs-property">code</span>;<br><span class="hljs-keyword">const</span> reason = payload.<span class="hljs-property">rtn_msg</span>?.<span class="hljs-title function_">trim</span>() || payload.<span class="hljs-property">msg</span>?.<span class="hljs-title function_">trim</span>() || payload.<span class="hljs-property">message</span>?.<span class="hljs-title function_">trim</span>();<br><span class="hljs-keyword">const</span> ok = payload.<span class="hljs-property">success</span> !== <span class="hljs-literal">false</span> &amp;&amp;<br>  (code == <span class="hljs-literal">null</span> || code === <span class="hljs-string">&#x27;0000&#x27;</span> || code === <span class="hljs-number">0</span> || code === <span class="hljs-string">&#x27;0&#x27;</span> || code === <span class="hljs-number">200</span>);<br><span class="hljs-keyword">if</span> (!ok || !payload.<span class="hljs-property">data</span>) &#123;<br>  <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Error</span>(reason || <span class="hljs-string">`CHECK_REJECTED:<span class="hljs-subst">$&#123;<span class="hljs-built_in">String</span>(code)&#125;</span>`</span>);<br>&#125;<br><span class="hljs-keyword">return</span> payload.<span class="hljs-property">data</span>;<br></code></pre></td></tr></table></figure>
 
-<p>并保留对旧信封与裸响应的兼容，避免一次性打断所有调用方。</p>
-<p>这里有一条通用规则：<strong>只要服务端采用「HTTP 200 + 业务码」的信封，客户端就不能只判断 HTTP 状态，也不能只判断某一个字段。</strong> 信封的字段名、成功值、失败值的含义，应该和接口文档一起被当作契约维护。</p>
-<h2 id="四、404、签名失败、业务失败是三件事"><a href="#四、404、签名失败、业务失败是三件事" class="headerlink" title="四、404、签名失败、业务失败是三件事"></a>四、404、签名失败、业务失败是三件事</h2><p>同一个排障过程里还遇到另外两类「看起来一样」的失败：</p>
+<p>HTTP 状态表示请求传输和接口处理的结果，业务结果以服务端信封约定为准。解析器需要明确成功值、数据必填条件、失败原因和兼容字段的优先级。</p>
+<div id="四、404、签名失败、业务失败是三件事" aria-hidden="true"></div>
+
+<h2 id="四、区分路由、鉴权与业务拒绝"><a href="#四、区分路由、鉴权与业务拒绝" class="headerlink" title="四、区分路由、鉴权与业务拒绝"></a>四、区分路由、鉴权与业务拒绝</h2><p>同一个排障过程里还遇到另外两类「看起来一样」的失败：</p>
 <ol>
-<li><strong>路由不存在</strong>：更新基址少了网关前缀，服务端直接返回 <strong>405 nginx</strong>；补上前缀才是 200。客户端如果只把它当成「请求失败」，就会误判成网络问题。</li>
+<li><strong>请求路径配置错误</strong>：更新基址缺少网关前缀，实际响应是 nginx 返回的 <strong>405</strong>。补上前缀后返回 200。排查时用请求方法、完整路径和响应日志核对命中的路由。</li>
 <li><strong>签名&#x2F;鉴权失败</strong>：同样是非 2xx，但原因完全不同。后来给上传和检查接口分别加了可区分的错误码与文案，避免把「接口没有这个路由」说成「上传失败」。</li>
 </ol>
 <p>错误分类的价值不在于文案好看，而在于<strong>下一步动作不同</strong>：</p>
@@ -721,7 +717,7 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>路由不存在 &#x2F; 基址配错</td>
+<td>请求路径配置错误</td>
 <td>改配置，重新出包</td>
 </tr>
 <tr>

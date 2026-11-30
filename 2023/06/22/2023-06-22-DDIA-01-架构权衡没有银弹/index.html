@@ -23,16 +23,16 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="基于真实电商供应链中台经验，拆解4个核心架构权衡——同步vs异步、强一致vs最终一致、单体vs微服务、自研vs开源——没有银弹，只有场景下的最优解。">
+    <meta name="description" content="结合订单中台与履约引擎，讨论同步调用、事务一致性、服务拆分和组件选型如何受业务约束影响。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="DDIA-01-从130万日订单峰值看架构权衡：没有银弹只有取舍">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2023/06/22/2023-06-22-DDIA-01-%E6%9E%B6%E6%9E%84%E6%9D%83%E8%A1%A1%E6%B2%A1%E6%9C%89%E9%93%B6%E5%BC%B9/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="基于真实电商供应链中台经验，拆解4个核心架构权衡——同步vs异步、强一致vs最终一致、单体vs微服务、自研vs开源——没有银弹，只有场景下的最优解。">
+<meta property="og:description" content="结合订单中台与履约引擎，讨论同步调用、事务一致性、服务拆分和组件选型如何受业务约束影响。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
 <meta property="article:published_time" content="2023-06-22T15:57:24.000Z">
-<meta property="article:modified_time" content="2026-11-19T11:31:15.000Z">
+<meta property="article:modified_time" content="2026-11-30T07:49:59.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="DDIA">
 <meta property="article:tag" content="分布式">
@@ -42,7 +42,7 @@
 <meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-01-从130万日订单峰值看架构权衡：没有银弹只有取舍","datePublished":"2023-06-22T15:57:24.000Z","dateModified":"2026-11-19T11:31:15.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/06/22/2023-06-22-DDIA-01-%E6%9E%B6%E6%9E%84%E6%9D%83%E8%A1%A1%E6%B2%A1%E6%9C%89%E9%93%B6%E5%BC%B9/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-01-从130万日订单峰值看架构权衡：没有银弹只有取舍","datePublished":"2023-06-22T15:57:24.000Z","dateModified":"2026-11-30T07:49:59.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/06/22/2023-06-22-DDIA-01-%E6%9E%B6%E6%9E%84%E6%9D%83%E8%A1%A1%E6%B2%A1%E6%9C%89%E9%93%B6%E5%BC%B9/"}}</script>
   
   
   
@@ -654,7 +654,7 @@
         
         
         
-          58 分钟
+          59 分钟
         
       </span>
     
@@ -799,11 +799,13 @@
 <li>seata-server挂了整个分布式事务体系瘫痪</li>
 </ul>
 <p><strong>日均超时事务437个，用户看到的报错率飙升</strong>。</p>
-<h3 id="分布式事务从2PC改TCC"><a href="#分布式事务从2PC改TCC" class="headerlink" title="分布式事务从2PC改TCC"></a>分布式事务从2PC改TCC</h3><p>AT模式不行，我们决定上TCC（Try-Confirm-Cancel）。对于订单创建场景：</p>
-<figure class="highlight dts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs dts">订单服务：<br><span class="hljs-symbol">  Try:</span> 预创建订单（状态=INIT）<br><span class="hljs-symbol">  Confirm:</span> 订单状态 INIT→PAID<br><span class="hljs-symbol">  Cancel:</span> 删除订单或标记CANCEL<br><br>库存服务：<br><span class="hljs-symbol">  Try:</span> 冻结库存（stock→frozen_stock，可用库存不减为<span class="hljs-number">0</span>则成功）<br><span class="hljs-symbol">  Confirm:</span> frozen_stock→真实扣减<br><span class="hljs-symbol">  Cancel:</span> frozen_stock→释放回stock<br><br>营销服务：<br><span class="hljs-symbol">  Try:</span> 检查券可用，冻结<br><span class="hljs-symbol">  Confirm:</span> 券标记已使用<br><span class="hljs-symbol">  Cancel:</span> 释放券<br></code></pre></td></tr></table></figure>
+<div id="分布式事务从2PC改TCC" aria-hidden="true"></div>
 
-<p>TCC没有全局锁，也没有undo_log膨胀问题。但代价是<strong>代码复杂度翻倍</strong>——每个服务要写Try&#x2F;Confirm&#x2F;Cancel三套逻辑，还要处理空回滚、幂等、悬挂这些TCC的经典坑。</p>
-<p>效果：事务超时率从 3.7% 降到 0.1% 以下，整体性能提升约 40%。</p>
+<h3 id="分布式事务从-Seata-AT-改为-TCC"><a href="#分布式事务从-Seata-AT-改为-TCC" class="headerlink" title="分布式事务从 Seata AT 改为 TCC"></a>分布式事务从 Seata AT 改为 TCC</h3><p>AT模式不行，我们决定上TCC（Try-Confirm-Cancel）。对于订单创建场景：</p>
+<figure class="highlight dts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs dts">订单服务：<br><span class="hljs-symbol">  Try:</span> 预创建订单（状态=INIT）<br><span class="hljs-symbol">  Confirm:</span> 订单状态 INIT→PAID<br><span class="hljs-symbol">  Cancel:</span> 删除订单或标记CANCEL<br><br>库存服务：<br><span class="hljs-symbol">  Try:</span> 冻结库存（可用库存足以覆盖本次申请量时，转入冻结库存）<br><span class="hljs-symbol">  Confirm:</span> frozen_stock→真实扣减<br><span class="hljs-symbol">  Cancel:</span> frozen_stock→释放回stock<br><br>营销服务：<br><span class="hljs-symbol">  Try:</span> 检查券可用，冻结<br><span class="hljs-symbol">  Confirm:</span> 券标记已使用<br><span class="hljs-symbol">  Cancel:</span> 释放券<br></code></pre></td></tr></table></figure>
+
+<p>这个 TCC 实现将资源预留写入各分支的本地事务，避免了原 AT 方案的全局写锁与 <code>undo_log</code>。同一库存行在本地更新时仍可能争用。各分支还需实现 Try、Confirm、Cancel，并处理空回滚、幂等和悬挂。</p>
+<p>案例记录的事务超时率从 3.7% 降至 0.1% 以下，这里的历史记录没有列出完整统计窗口。<a href="/2024/04/06/2024-04-06-DDIA-08-2PC%E5%88%B0TCC/">同条件的单次压测</a>另行记录了平均响应时间从 820 毫秒降至 475 毫秒。</p>
 <h3 id="那到底拆不拆？"><a href="#那到底拆不拆？" class="headerlink" title="那到底拆不拆？"></a>那到底拆不拆？</h3><p>我们最终的策略是：<strong>不拆订单中心，拆履约引擎</strong>。</p>
 <p>为什么？</p>
 <ul>
@@ -1000,9 +1002,9 @@
                   <article class="post-prev col-6">
                     
                     
-                      <a href="/2023/07/03/2023-07-03-DDIA-02-SLA%E4%B8%8ESLO%E5%AE%9E%E6%88%98/" title="DDIA-02SLA与SLO实战：从99.9%到99.99%的100倍差距">
+                      <a href="/2023/07/03/2023-07-03-DDIA-02-SLA%E4%B8%8ESLO%E5%AE%9E%E6%88%98/" title="DDIA-02：SLI、SLO 与 SLA，如何定义可用性目标和错误预算">
                         <svg class="ax-inline-ico ax-prevnext-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-left"></use></svg>
-                        <span class="hidden-mobile">DDIA-02SLA与SLO实战：从99.9%到99.99%的100倍差距</span>
+                        <span class="hidden-mobile">DDIA-02：SLI、SLO 与 SLA，如何定义可用性目标和错误预算</span>
                         <span class="visible-mobile">上一篇</span>
                       </a>
                     
@@ -1010,8 +1012,8 @@
                   <article class="post-next col-6">
                     
                     
-                      <a href="/2023/06/12/2023-06-12-DDIA-01-%E5%8F%AF%E9%9D%A0%E6%80%A7%E5%8F%AF%E6%89%A9%E5%B1%95%E6%80%A7%E5%8F%AF%E7%BB%B4%E6%8A%A4%E6%80%A7/" title="DDIA-01-可靠性可扩展性可维护性：数据系统的三个永恒维度">
-                        <span class="hidden-mobile">DDIA-01-可靠性可扩展性可维护性：数据系统的三个永恒维度</span>
+                      <a href="/2023/06/12/2023-06-12-DDIA-01-%E5%8F%AF%E9%9D%A0%E6%80%A7%E5%8F%AF%E6%89%A9%E5%B1%95%E6%80%A7%E5%8F%AF%E7%BB%B4%E6%8A%A4%E6%80%A7/" title="DDIA-01：数据系统的可靠性、可扩展性与可维护性">
+                        <span class="hidden-mobile">DDIA-01：数据系统的可靠性、可扩展性与可维护性</span>
                         <span class="visible-mobile">下一篇</span>
                         <svg class="ax-inline-ico ax-prevnext-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-right"></use></svg>
                       </a>

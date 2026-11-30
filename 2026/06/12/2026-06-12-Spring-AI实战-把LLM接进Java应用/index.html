@@ -23,16 +23,16 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="Java 后端做 AI 功能，Spring AI 是官方首选。这篇用一个完整示例讲怎么把 LLM 接进 Spring Boot 应用——包括最简单的对话、工具调用（Function Calling），以及踩过的版本坑。">
+    <meta name="description" content="基于 Spring Boot 演示 Spring AI 的对话、显式工具注册与结构化输出，并记录 starter、BOM 和 API 版本的适配条件。">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Spring AI 实战：把 LLM 接进 Java 应用，8 行代码">
+<meta property="og:title" content="Spring AI 接入实践：ChatClient、工具调用与结构化输出">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2026/06/12/2026-06-12-Spring-AI%E5%AE%9E%E6%88%98-%E6%8A%8ALLM%E6%8E%A5%E8%BF%9BJava%E5%BA%94%E7%94%A8/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="Java 后端做 AI 功能，Spring AI 是官方首选。这篇用一个完整示例讲怎么把 LLM 接进 Spring Boot 应用——包括最简单的对话、工具调用（Function Calling），以及踩过的版本坑。">
+<meta property="og:description" content="基于 Spring Boot 演示 Spring AI 的对话、显式工具注册与结构化输出，并记录 starter、BOM 和 API 版本的适配条件。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
 <meta property="article:published_time" content="2026-06-11T16:06:37.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-11-30T07:49:59.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="@Tool">
 <meta property="article:tag" content="AI">
@@ -42,11 +42,11 @@
 <meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Spring AI 实战：把 LLM 接进 Java 应用，8 行代码","datePublished":"2026-06-11T16:06:37.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/06/12/2026-06-12-Spring-AI%E5%AE%9E%E6%88%98-%E6%8A%8ALLM%E6%8E%A5%E8%BF%9BJava%E5%BA%94%E7%94%A8/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Spring AI 接入实践：ChatClient、工具调用与结构化输出","datePublished":"2026-06-11T16:06:37.000Z","dateModified":"2026-11-30T07:49:59.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/06/12/2026-06-12-Spring-AI%E5%AE%9E%E6%88%98-%E6%8A%8ALLM%E6%8E%A5%E8%BF%9BJava%E5%BA%94%E7%94%A8/"}}</script>
   
   
   
-  <title>Spring AI 实战：把 LLM 接进 Java 应用，8 行代码 - AsterXu Lab</title>
+  <title>Spring AI 接入实践：ChatClient、工具调用与结构化输出 - AsterXu Lab</title>
 
   <link  rel="stylesheet" href="/lib/bootstrap/4.6.1/css/bootstrap.min.css" integrity="sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx" />
 
@@ -623,7 +623,7 @@
         <div id="board">
           <header class="ax-post-head">
             <p class="ax-eyebrow">AI开发</p>
-            <h1 class="ax-post-head__title">Spring AI 实战：把 LLM 接进 Java 应用，8 行代码</h1>
+            <h1 class="ax-post-head__title">Spring AI 接入实践：ChatClient、工具调用与结构化输出</h1>
             <div class="ax-post-head__meta">
               
   <div>
@@ -676,18 +676,18 @@
             </details>
           
           <article class="post-content ax-prose">
-            <p id="seo-header">Spring AI 实战：把 LLM 接进 Java 应用，8 行代码</p>
+            <p id="seo-header">Spring AI 接入实践：ChatClient、工具调用与结构化输出</p>
             
             
               <div class="markdown-body">
                 
-                <p>Java 后端做 AI 功能，Spring AI 是官方首选。这篇用一个完整示例讲怎么把 LLM 接进 Spring Boot 应用——包括最简单的对话、工具调用（Function Calling），以及踩过的版本坑。</p>
+                <p>以 Spring Boot 项目为例，介绍如何通过 Spring AI 接入对话、Function Calling 和结构化输出，说明自动装配、工具注册与版本适配的边界。</p>
 <h2 id="一、为什么是-Spring-AI"><a href="#一、为什么是-Spring-AI" class="headerlink" title="一、为什么是 Spring AI"></a>一、为什么是 Spring AI</h2><p>Java 生态接 LLM，两个主流选择：<strong>Spring AI</strong>（Spring 官方）和 <strong>LangChain4j</strong>。</p>
 <ul>
 <li>Spring AI：Spring 官方集成，<code>ChatClient</code> 调模型、<code>ChatClient...call().entity(Class)</code> &#x2F; <code>StructuredOutputConverter</code> 做结构化输出，<strong>跟 Spring 生态无缝</strong>；</li>
 <li>LangChain4j：功能更全，但和 Spring 的集成不如 Spring AI 顺。</li>
 </ul>
-<p>Java 后端项目，<strong>优先 Spring AI</strong>——这正是我 agent-demo 里验证过的结论。</p>
+<p>该示例选择 Spring AI 来复用已有的 Spring Boot 自动配置和应用组件。选型时可结合模型供应商、工具调用接口和版本兼容条件比较。</p>
 <h2 id="二、最简单的对话：8-行"><a href="#二、最简单的对话：8-行" class="headerlink" title="二、最简单的对话：8 行"></a>二、最简单的对话：8 行</h2><p>Spring AI 的核心是一个 <code>ChatModel</code> 接口（Spring Boot 自动配置好），调用就一行：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-meta">@Component</span><br><span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">ChatService</span> &#123;<br><br>    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> ChatModel chatModel;<br><br>    <span class="hljs-keyword">public</span> <span class="hljs-title function_">ChatService</span><span class="hljs-params">(ChatModel chatModel)</span> &#123;<br>        <span class="hljs-built_in">this</span>.chatModel = chatModel;<br>    &#125;<br><br>    <span class="hljs-keyword">public</span> String <span class="hljs-title function_">ask</span><span class="hljs-params">(String question)</span> &#123;<br>        <span class="hljs-keyword">return</span> chatModel.call(question);   <span class="hljs-comment">// 一行调用，返回模型回答</span><br>    &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
 
@@ -757,7 +757,7 @@
 </ol>
 <h2 id="七、什么时候该上-Spring-AI"><a href="#七、什么时候该上-Spring-AI" class="headerlink" title="七、什么时候该上 Spring AI"></a>七、什么时候该上 Spring AI</h2><ul>
 <li><strong>你的功能是”LLM 对话 &#x2F; 调用工具 &#x2F; 结构化输出”</strong> → Spring AI 直接上；</li>
-<li><strong>你的项目已经是 Spring Boot</strong> → 无脑选 Spring AI；</li>
+<li><strong>项目已使用 Spring Boot</strong>：评估 starter 能否覆盖供应商和运行时配置，再核对升级路径；</li>
 <li><strong>需要深度编排（多步 Agent、记忆管理）</strong> → Spring AI 提供基础，复杂场景可能要自己搭或配合 LangChain4j。</li>
 </ul>
 
@@ -810,7 +810,7 @@
 
   <div class="license-box my-3">
     <div class="license-title">
-      <div>Spring AI 实战：把 LLM 接进 Java 应用，8 行代码</div>
+      <div>Spring AI 接入实践：ChatClient、工具调用与结构化输出</div>
       <div>https://aster-xu-lab.github.io/2026/06/12/2026-06-12-Spring-AI实战-把LLM接进Java应用/</div>
     </div>
     <div class="license-meta">

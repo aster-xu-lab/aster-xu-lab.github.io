@@ -23,12 +23,12 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="分片键、无停机迁移、查询对账，到订单中台">
+    <meta name="description" content="分片键选型、在线迁移、跨分片查询与对账">
 <meta property="og:type" content="website">
 <meta property="og:title" content="分库分表与订单中台">
 <meta property="og:url" content="https://aster-xu-lab.github.io/series/sharding/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="分片键、无停机迁移、查询对账，到订单中台">
+<meta property="og:description" content="分片键选型、在线迁移、跨分片查询与对账">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
 <meta property="article:author" content="AsterXu">
@@ -600,7 +600,7 @@
       <p class="ax-eyebrow">工程主线</p>
       <h1 class="ax-title ax-title--small" id="ax-doc-title">分库分表与订单中台</h1>
       
-        <p class="ax-lead">分片键、无停机迁移、查询对账，到订单中台</p>
+        <p class="ax-lead">分片键选型、在线迁移、跨分片查询与对账</p>
       
     </div>
   </section>
@@ -611,49 +611,49 @@
         <div class="markdown-body">
 
 <div class="note note-info">
-            <p>从分片键选型、无停机迁移，到中台接入与上线一周年稳态运营。选型、接入、迁移与生产复盘并存。</p> 
+            <p>从按渠道垂直分表迁移到按单号水平分片，记录 ShardingSphere 接入、存量回填与灰度切流，并复盘查询、对账和扩容。</p> 
           </div>
 
 <p>先读<a href="/2025/04/19/2025-04-19-%E5%88%86%E7%89%87%E9%94%AE%E6%80%8E%E4%B9%88%E9%80%89-%E6%97%B6%E9%97%B4%E4%B8%8E%E5%8D%95%E5%8F%B7%E5%8F%8C%E6%9F%A5%E8%AF%A2%E5%85%A5%E5%8F%A3/">分片键怎么选</a>，再看<a href="/2025/07/05/2025-07-05-%E5%88%86%E5%BA%93%E5%88%86%E8%A1%A8%E8%BF%81%E7%A7%BB%E5%A4%8D%E7%9B%98-%E4%BB%8E%E5%86%B3%E7%AD%96%E5%88%B0%E6%97%A0%E5%81%9C%E6%9C%BA%E4%B8%8A%E7%BA%BF/">迁移复盘</a>。</p>
 <h2 id="一、选型与接入"><a href="#一、选型与接入" class="headerlink" title="一、选型与接入"></a>一、选型与接入</h2><ol>
 <li><strong><a href="/2025/02/01/2025-02-01-ShardingSphere%E5%88%86%E5%BA%93%E5%88%86%E8%A1%A8/">渠道垂直分表的困局与 ShardingSphere 破局</a></strong><br>订单中心对接 20+ 电商平台，最初按渠道垂直分表——这条路为什么走不通。</li>
-<li><strong><a href="/2025/02/27/2025-02-27-ShardingSphere%E5%BF%AB%E9%80%9F%E5%85%A5%E9%97%A8%E4%B8%8E%E6%A0%B8%E5%BF%83%E6%A6%82%E5%BF%B5/">ShardingSphere-JDBC 快速入门与核心概念</a></strong><br>6000 万行的表撑不住了。手写路由、改所有 DAO 有多痛，以及核心概念怎么理解。</li>
+<li><strong><a href="/2025/02/27/2025-02-27-ShardingSphere%E5%BF%AB%E9%80%9F%E5%85%A5%E9%97%A8%E4%B8%8E%E6%A0%B8%E5%BF%83%E6%A6%82%E5%BF%B5/">ShardingSphere-JDBC 快速入门与核心概念</a></strong><br>以约 6000 万行的订单销售信息表为例，说明分片规则、逻辑表与实际数据节点，以及手写路由的维护成本。</li>
 <li><strong><a href="/2025/02/14/2025-02-14-ShardingSphere%E5%88%86%E7%89%87%E7%AD%96%E7%95%A5%E5%AE%9E%E6%88%98-5%E7%A7%8D%E7%AE%97%E6%B3%95%E6%80%8E%E4%B9%88%E9%80%89/">ShardingSphere 分片策略实战：5 种算法怎么选</a></strong><br>分片策略本质是回答”这条数据该存到哪张物理表”——5 种内置算法逐一验证后的选型建议。</li>
 <li><strong><a href="/2025/04/19/2025-04-19-%E5%88%86%E7%89%87%E9%94%AE%E6%80%8E%E4%B9%88%E9%80%89-%E6%97%B6%E9%97%B4%E4%B8%8E%E5%8D%95%E5%8F%B7%E5%8F%8C%E6%9F%A5%E8%AF%A2%E5%85%A5%E5%8F%A3/">分片键怎么选：从时间主分片修正为单号主分片</a></strong><br>一次真实的选型修正：最初按时间选，业务确认所有事件都按单号处理后改掉。</li>
 <li><strong><a href="/2025/08/01/2025-08-01-%E5%88%86%E7%89%87%E9%94%AE%E9%80%89%E5%9E%8B%E7%AE%97%E8%B4%A6-%E4%B8%BA%E4%BB%80%E4%B9%88%E5%8D%95%E5%8F%B7%E4%B8%BB%E5%88%86%E7%89%87/">分片键选型的算账：为什么单号主分片</a></strong><br>最容易被问倒的第一题是”为什么分”——三个判断信号，缺一不可。</li>
 </ol>
 <h2 id="二、迁移与扩容"><a href="#二、迁移与扩容" class="headerlink" title="二、迁移与扩容"></a>二、迁移与扩容</h2><ol start="6">
-<li><strong><a href="/2025/05/02/2025-05-02-6000%E4%B8%87%E8%AE%A2%E5%8D%95%E8%A1%A8%E8%BF%81%E7%A7%BB%E5%88%86%E7%89%87-%E5%8F%8C%E5%86%99%E7%81%B0%E5%BA%A6%E5%9B%9E%E8%A1%A5/">6000 万订单表迁移到分片：双写 + 灰度 + 回补 + 回滚</a></strong><br>四个环节缺一不可。附带一条硬教训：批量回补用 DataX，别逐条 INSERT。</li>
-<li><strong><a href="/2025/07/05/2025-07-05-%E5%88%86%E5%BA%93%E5%88%86%E8%A1%A8%E8%BF%81%E7%A7%BB%E5%A4%8D%E7%9B%98-%E4%BB%8E%E5%86%B3%E7%AD%96%E5%88%B0%E6%97%A0%E5%81%9C%E6%9C%BA%E4%B8%8A%E7%BA%BF/">分库分表迁移复盘：从分片键决策到无停机上线</a> <span class="label label-primary">必读</span></strong><br>销售信息表逼近 6000 万行后，从”要不要分”一路做到无停机上线的完整复盘。</li>
-<li><strong><a href="/2025/08/06/2025-08-06-%E5%88%86%E7%89%87%E6%89%A9%E5%AE%B9%E6%97%A0%E5%81%9C%E6%9C%BA%E6%B5%81%E7%A8%8B-%E5%8F%8C%E5%86%99%E5%AF%B9%E8%B4%A6%E7%81%B0%E5%BA%A6/">分片扩容的无停机流程：存量回填、binlog 增量与对账</a></strong><br>这里的”双写”是零侵入的：业务只写老表，增量靠 binlog&#x2F;Canal 异步补。</li>
+<li><strong><a href="/2025/05/02/2025-05-02-6000%E4%B8%87%E8%AE%A2%E5%8D%95%E8%A1%A8%E8%BF%81%E7%A7%BB%E5%88%86%E7%89%87-%E5%8F%8C%E5%86%99%E7%81%B0%E5%BA%A6%E5%9B%9E%E8%A1%A5/">6000 万订单表迁移到分片：双写 + 灰度 + 回补 + 回滚</a></strong><br>用演练串起双写、灰度、回补与回滚，并区分示例逐行写入和生产批量回补。</li>
+<li><strong><a href="/2025/07/05/2025-07-05-%E5%88%86%E5%BA%93%E5%88%86%E8%A1%A8%E8%BF%81%E7%A7%BB%E5%A4%8D%E7%9B%98-%E4%BB%8E%E5%86%B3%E7%AD%96%E5%88%B0%E6%97%A0%E5%81%9C%E6%9C%BA%E4%B8%8A%E7%BA%BF/">分库分表迁移复盘：从分片键决策到无停机上线</a> <span class="label label-primary">必读</span></strong><br>复盘如何将约 6000 万行订单销售信息按单号分片，以及存量回填、灰度与回滚。</li>
+<li><strong><a href="/2025/08/06/2025-08-06-%E5%88%86%E7%89%87%E6%89%A9%E5%AE%B9%E6%97%A0%E5%81%9C%E6%9C%BA%E6%B5%81%E7%A8%8B-%E5%8F%8C%E5%86%99%E5%AF%B9%E8%B4%A6%E7%81%B0%E5%BA%A6/">分片扩容的无停机流程：存量回填、binlog 增量与对账</a></strong><br>业务继续写旧表，binlog 经 Canal 捕获增量。切流前分别验证存量回填与增量对账。</li>
 <li><strong><a href="/2025/08/11/2025-08-11-%E9%9D%9E%E5%88%86%E7%89%87%E9%94%AE%E6%9F%A5%E8%AF%A2-id-mapping%E4%B8%8EDoris%E7%9A%84%E8%BE%B9%E7%95%8C/">非分片键查询：id-mapping、Doris 与 ES 的边界</a></strong><br>按 user_id 查订单怎么办？”上 ES”是方案先行——正确顺序是先问业务要不要这个查询。</li>
 </ol>
 <h2 id="三、配套与踩坑"><a href="#三、配套与踩坑" class="headerlink" title="三、配套与踩坑"></a>三、配套与踩坑</h2><ol start="10">
 <li><strong><a href="/2025/05/28/2025-05-28-SpringBoot-MyBatisPlus-ShardingSphere%E7%94%9F%E4%BA%A7%E6%8E%A5%E5%85%A5/">SpringBoot + MyBatis-Plus + ShardingSphere 生产接入</a></strong><br>   前面都是纯 JDBC 讲原理，这篇换到真实生产栈，验证 BaseMapper &#x2F; ServiceImpl 还灵不灵。</li>
-<li><strong><a href="/2025/06/10/2025-06-10-ShardingSphere%E5%85%BC%E5%AE%B9%E6%80%A7%E8%B8%A9%E5%9D%91%E5%90%88%E9%9B%86/">ShardingSphere 与 ORM 兼容性踩坑合集</a></strong><br>   分页插件、跨分片 total&#x2F;pages 这些最容易翻车的点，逐条实测。</li>
-<li><strong><a href="/2025/06/22/2025-06-22-%E5%88%86%E7%89%87%E4%B9%8B%E5%90%8E%E7%9A%84%E6%8E%92%E5%BA%8F%E4%B8%8E%E5%88%86%E9%A1%B5%E5%88%B0%E5%BA%95%E6%80%8E%E4%B9%88%E5%81%9A/">分片之后的排序与分页，到底怎么做</a></strong><br>   单表一条 LIMIT 就完事，分片后要先改写再归并，深分页更是性能灾难。</li>
-<li><strong><a href="/2025/08/13/2025-08-13-Kafka%E5%9C%A8Canal%E5%88%B0Doris%E9%93%BE%E8%B7%AF%E4%B8%AD%E7%9A%84%E5%89%8A%E5%B3%B0%E8%A7%92%E8%89%B2/">Kafka 在 Canal→Doris 链路中的削峰角色</a></strong><br>   按单号分片后，跨分片的复杂统计做不了——这条路怎么补。</li>
+<li><strong><a href="/2025/06/10/2025-06-10-ShardingSphere%E5%85%BC%E5%AE%B9%E6%80%A7%E8%B8%A9%E5%9D%91%E5%90%88%E9%9B%86/">ShardingSphere 与 ORM 兼容性踩坑合集</a></strong><br>   验证分页插件与 ShardingSphere 的配合，核对跨分片查询的 <code>total</code>、<code>pages</code> 和结果集。</li>
+<li><strong><a href="/2025/06/22/2025-06-22-%E5%88%86%E7%89%87%E4%B9%8B%E5%90%8E%E7%9A%84%E6%8E%92%E5%BA%8F%E4%B8%8E%E5%88%86%E9%A1%B5%E5%88%B0%E5%BA%95%E6%80%8E%E4%B9%88%E5%81%9A/">分片之后的排序与分页，到底怎么做</a></strong><br>   跨分片排序和分页如何执行 SQL 改写、分片内查询与全局归并，以及深分页的读放大。</li>
+<li><strong><a href="/2025/08/13/2025-08-13-Kafka%E5%9C%A8Canal%E5%88%B0Doris%E9%93%BE%E8%B7%AF%E4%B8%AD%E7%9A%84%E5%89%8A%E5%B3%B0%E8%A7%92%E8%89%B2/">Kafka 在 Canal→Doris 链路中的削峰角色</a></strong><br>   用 Canal 捕获增量，由 Kafka 缓冲写入流量，再同步到 Doris 承担跨分片统计。</li>
 </ol>
 <h2 id="四、中台与周年复盘"><a href="#四、中台与周年复盘" class="headerlink" title="四、中台与周年复盘"></a>四、中台与周年复盘</h2><ol start="14">
 <li><strong><a href="/2025/11/12/2025-11-12-%E4%BB%8E%E5%8D%95%E4%BD%93%E5%88%B0%E4%B8%AD%E5%8F%B0-%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%8F%B0%E7%9A%84%E6%9E%B6%E6%9E%84%E6%BC%94%E8%BF%9B/">从传统 OMS 到订单中台</a></strong><br>   不是换个名字，是架构范式的升级：单体→多平台接入，垂直分表→水平分片，手工同步→编排引擎。</li>
-<li><strong><a href="/2026/07/15/2026-07-15-%E4%BB%8ECAP%E5%88%B0%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%8F%B0-%E6%9C%80%E7%BB%88%E4%B8%80%E8%87%B4%E6%9E%B6%E6%9E%84%E7%9A%84%E5%8F%96%E8%88%8D%E4%B8%8E%E5%AE%9E%E8%B7%B5/">从 CAP 到订单中台：最终一致架构的取舍与实践</a> <span class="label label-primary">必读</span></strong><br>   库存预留未确认如何回应，下游不可达时怎样保存待发事件。</li>
-<li><strong><a href="/2026/08/24/2026-08-24-%E5%88%86%E5%BA%93%E5%88%86%E8%A1%A8%E4%B8%8A%E7%BA%BF%E4%B8%80%E5%91%A8%E5%B9%B4%E5%A4%8D%E7%9B%98-%E7%A8%B3%E6%80%81%E8%BF%90%E8%90%A5%E4%B8%8E%E6%89%A9%E5%AE%B9%E8%A7%84%E5%88%92/">分库分表上线一周年复盘：稳态运营、对账与扩容规划</a> <span class="label label-primary">必读</span></strong><br>   不复盘”怎么迁移”（前文讲过），只复盘上线之后：稳态运营、对账机制、8→16 扩容推演。</li>
+<li><strong><a href="/2026/07/15/2026-07-15-%E4%BB%8ECAP%E5%88%B0%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%8F%B0-%E6%9C%80%E7%BB%88%E4%B8%80%E8%87%B4%E6%9E%B6%E6%9E%84%E7%9A%84%E5%8F%96%E8%88%8D%E4%B8%8E%E5%AE%9E%E8%B7%B5/">从 CAP 到订单中台：最终一致架构的取舍与实践</a> <span class="label label-primary">必读</span></strong><br>   用 CAP 的网络分区限制区分订单受理、库存预留确认及下游补发。</li>
+<li><strong><a href="/2026/08/24/2026-08-24-%E5%88%86%E5%BA%93%E5%88%86%E8%A1%A8%E4%B8%8A%E7%BA%BF%E4%B8%80%E5%91%A8%E5%B9%B4%E5%A4%8D%E7%9B%98-%E7%A8%B3%E6%80%81%E8%BF%90%E8%90%A5%E4%B8%8E%E6%89%A9%E5%AE%B9%E8%A7%84%E5%88%92/">分库分表上线一周年复盘：稳态运营、对账与扩容规划</a> <span class="label label-primary">必读</span></strong><br>   上线后的监控与对账经验，以及从 8 片扩到 16 片的推演。</li>
 </ol>
 <h2 id="五、查询、对账与中台侧"><a href="#五、查询、对账与中台侧" class="headerlink" title="五、查询、对账与中台侧"></a>五、查询、对账与中台侧</h2><ol start="17">
 <li><strong><a href="/2025/03/12/2025-03-12-ShardingSphere%E7%BB%91%E5%AE%9A%E8%A1%A8%E4%B8%8E%E5%B9%BF%E6%92%AD%E8%A1%A8/">ShardingSphere 绑定表与广播表：JOIN 与配置表的两大解法</a></strong><br>   关联查询用绑定表，全局配置用广播表，两条路不要混。</li>
 <li><strong><a href="/2025/03/24/2025-03-24-ShardingSphere%E6%97%B6%E9%97%B4%E5%88%86%E7%89%87%E5%AE%9E%E6%88%98/">ShardingSphere 时间分片实战：INTERVAL vs AUTO_INTERVAL 与跨年处理</a></strong><br>   时间分片本身的算法选择，以及跨年边界怎么处理。</li>
 <li><strong><a href="/2025/04/06/2025-04-06-ShardingSphere%E8%BF%9B%E9%98%B6%E7%89%B9%E6%80%A7-%E5%8A%A0%E5%AF%86%E8%AF%BB%E5%86%99%E5%88%86%E7%A6%BB%E5%BD%B1%E5%AD%90%E5%BA%93/">ShardingSphere 进阶特性实战：数据加密 &#x2F; 读写分离 &#x2F; 影子库</a></strong><br>   分片之外，加密、读写分离和影子库各自卡在哪。</li>
-<li><strong><a href="/2025/05/15/2025-05-15-ShardingSphere%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90-SQL%E5%A6%82%E4%BD%95%E8%A2%AB%E6%94%B9%E5%86%99%E8%B7%AF%E7%94%B1/">ShardingSphere 源码解析：一条 SQL 是如何被改写路由的</a></strong><br>   从解析到改写再到路由，看一条 SQL 实际走过的路径。</li>
+<li><strong><a href="/2025/05/15/2025-05-15-ShardingSphere%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90-SQL%E5%A6%82%E4%BD%95%E8%A2%AB%E6%94%B9%E5%86%99%E8%B7%AF%E7%94%B1/">ShardingSphere 源码解析：SQL 分片路由与改写</a></strong><br>   跟踪一条 SQL 的解析、分片路由与改写，定位精准路由和广播路由的分歧。</li>
 <li><strong><a href="/2025/07/31/2025-07-31-%E8%AE%A2%E5%8D%95%E8%A1%A8%E5%8F%8D%E5%90%91%E7%B4%A2%E5%BC%95%E5%8F%96%E8%88%8D-%E4%BC%9A%E4%B8%8D%E4%BC%9A%E8%A1%A8%E5%A4%AA%E5%A4%9A%E5%86%99%E5%86%97%E4%BD%99/">订单表反向索引的取舍：会不会表太多、写逻辑太冗余？</a></strong><br>   非分片键查询要不要加反向索引，先算表数量和写入成本。</li>
 <li><strong><a href="/2025/07/05/2025-07-05-%E5%88%86%E7%89%87%E6%89%A9%E5%AE%B9%E4%B8%8D%E9%87%8D%E6%9D%A5-%E5%8F%8D%E5%90%91%E7%B4%A2%E5%BC%95%E8%A1%A8%E5%8F%8C%E5%86%99%E7%81%B0%E5%BA%A6%E6%89%A9%E5%AE%B9/">分片扩容不重来：反向索引表用双写 + 灰度切流优雅扩容</a></strong><br>   反向索引扩容不必把主表迁移再做一遍。</li>
 <li><strong><a href="/2025/07/20/2025-07-20-Doris%E5%90%8C%E6%AD%A5%E9%93%BE%E8%B7%AF%E7%9A%84%E5%AF%B9%E8%B4%A6%E4%B8%8E%E6%BC%8F%E5%8D%95%E5%85%9C%E5%BA%95/">Doris 同步链路的对账与漏单兜底：增量 + 对账的完整闭环</a></strong><br>   增量同步会漏，对账不过就不算完成。</li>
-<li><strong><a href="/2025/09/01/2025-09-01-%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%BF%83%E6%85%A2SQL%E6%B2%BB%E7%90%86/">订单中心慢SQL治理：1124→6 之后的机制化运营</a></strong><br>   这一轮慢 SQL 是怎么压下去的。</li>
-<li><strong><a href="/2025/10/10/2025-10-10-%E6%85%A2SQL%E6%B2%BB%E7%90%86%E4%B8%80%E5%B9%B4%E5%A4%8D%E7%9B%98-%E4%BB%8E%E5%8D%83%E6%9D%A1%E5%88%B0%E4%B8%AA%E4%BD%8D%E6%95%B0/">慢 SQL 治理一年复盘：1124→6 之后的运营机制</a></strong><br>   治理一年之后，剩下的是稳态，不是再找一轮银弹。</li>
+<li><strong><a href="/2025/09/01/2025-09-01-%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%BF%83%E6%85%A2SQL%E6%B2%BB%E7%90%86/">订单中心慢SQL治理：1124→6 之后的机制化运营</a></strong><br>   从执行计划定位扫描与关联代价，再通过索引和 SQL 改写治理慢查询。</li>
+<li><strong><a href="/2025/10/10/2025-10-10-%E6%85%A2SQL%E6%B2%BB%E7%90%86%E4%B8%80%E5%B9%B4%E5%A4%8D%E7%9B%98-%E4%BB%8E%E5%8D%83%E6%9D%A1%E5%88%B0%E4%B8%AA%E4%BD%8D%E6%95%B0/">慢 SQL 治理一年复盘：1124→6 之后的运营机制</a></strong><br>   治理后的慢查询监控、回归和控制新增慢 SQL 的工作。</li>
 <li><strong><a href="/2022/12/14/2022-12-14-%E7%99%BE%E4%B8%87%E8%AE%A2%E5%8D%95%E7%BC%93%E5%AD%98%E4%B8%8E%E9%99%8D%E7%BA%A7%E7%AD%96%E7%95%A5/">百万订单系统的缓存与降级策略</a></strong><br>   缓存和降级怎么配，才不会在大促时互相拆台。</li>
 <li><strong><a href="/2023/05/09/2023-05-09-%E5%A4%A7%E4%BF%83%E4%BF%9D%E9%9A%9C%E4%B8%8E%E7%A7%92%E6%9D%80%E8%AE%BE%E8%AE%A1-%E9%99%90%E6%B5%81%E9%99%8D%E7%BA%A7%E7%86%94%E6%96%AD%E7%BC%93%E5%AD%98/">大促保障与秒杀设计：限流、降级、熔断、缓存的组合拳</a></strong><br>   四个手段各自挡住哪一种故障。</li>
-<li><strong><a href="/2025/07/18/2025-07-18-%E5%A4%A7%E5%8E%82%E8%AE%A2%E5%8D%95%E6%9F%A5%E8%AF%A2%E6%9E%B6%E6%9E%84%E5%AF%B9%E9%BD%90/">订单查询怎么拆：单号回源、用户列表和运营筛选</a></strong><br>   对照单号回源、用户列表和运营筛选的查询形态，算新增索引与宽表的成本。</li>
+<li><strong><a href="/2025/07/18/2025-07-18-%E5%A4%A7%E5%8E%82%E8%AE%A2%E5%8D%95%E6%9F%A5%E8%AF%A2%E6%9E%B6%E6%9E%84%E5%AF%B9%E9%BD%90/">订单查询架构：分片回源、反向索引与查询宽表</a></strong><br>   对照单号回源、用户列表和运营筛选的查询形态，算新增索引与宽表的成本。</li>
 <li><strong><a href="/2024/06/12/2024-06-12-%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%8F%B0%E5%A4%9A%E5%B9%B3%E5%8F%B0%E6%8E%A5%E5%85%A5-Handler%E6%8A%BD%E8%B1%A1%E4%B8%8E%E4%B8%89%E7%BB%B4%E8%B7%AF%E7%94%B1/">订单中台的多平台接入：Handler抽象与三维路由</a></strong><br>   新平台进来时，变的是 Handler，不是主流程。</li>
-<li><strong><a href="/2025/09/10/2025-09-10-%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%8F%B0%E5%A4%A7%E4%BF%83%E5%A4%8D%E7%9B%98-%E5%8F%AF%E7%94%A8%E6%80%A7%E4%BB%8E999%E5%88%B09999/">订单中台大促复盘：限流、隔离、慢 SQL 与变更管控</a></strong><br>   大促期间怎样限流、隔离下游、复查慢 SQL 和管理变更。</li>
+<li><strong><a href="/2025/09/10/2025-09-10-%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%8F%B0%E5%A4%A7%E4%BF%83%E5%A4%8D%E7%9B%98-%E5%8F%AF%E7%94%A8%E6%80%A7%E4%BB%8E999%E5%88%B09999/">订单中台大促复盘：限流、隔离、慢 SQL 与变更管控</a></strong><br>   复盘大促限流、下游隔离、慢 SQL 复查与变更管控，说明可用性指标的历史口径。</li>
 </ol>
 <hr>
 <p><a href="/series/">← 返回系列导读</a></p>
