@@ -23,16 +23,16 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="本文更新&#x2F;替代 2024-03-22 《放弃 DAG：为什么我用 afterExecute 埋点替代了编排引擎》 和 2024-03-01 《轻量级业务任务编排引擎 SyncTask Engine 设计手记》；时间线与统计口径以本文为准。">
+    <meta name="description" content="订单中台和仓储系统有两套同步 Handler。把公共执行逻辑抽进 SyncTask，少量链式任务继续用表记录后继任务。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="SyncTask 引擎设计复盘：为什么主动选择&quot;不做 DAG&quot;">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2026/06/03/2026-06-03-SyncTask%E5%BC%95%E6%93%8E%E8%AE%BE%E8%AE%A1%E5%A4%8D%E7%9B%98-%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E5%81%9ADAG/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="本文更新&#x2F;替代 2024-03-22 《放弃 DAG：为什么我用 afterExecute 埋点替代了编排引擎》 和 2024-03-01 《轻量级业务任务编排引擎 SyncTask Engine 设计手记》；时间线与统计口径以本文为准。">
+<meta property="og:description" content="订单中台和仓储系统有两套同步 Handler。把公共执行逻辑抽进 SyncTask，少量链式任务继续用表记录后继任务。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/0e7381a8c3de8692f43ad3b5b084a1c1.png">
 <meta property="article:published_time" content="2026-06-03T13:46:11.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:10.000Z">
+<meta property="article:modified_time" content="2026-11-30T06:55:39.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Choreography">
 <meta property="article:tag" content="SyncTask">
@@ -42,7 +42,7 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/0e7381a8c3de8692f43ad3b5b084a1c1.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"SyncTask 引擎设计复盘：为什么主动选择\"不做 DAG\"","datePublished":"2026-06-03T13:46:11.000Z","dateModified":"2026-11-19T10:45:10.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/06/03/2026-06-03-SyncTask%E5%BC%95%E6%93%8E%E8%AE%BE%E8%AE%A1%E5%A4%8D%E7%9B%98-%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E5%81%9ADAG/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"SyncTask 引擎设计复盘：为什么主动选择\"不做 DAG\"","datePublished":"2026-06-03T13:46:11.000Z","dateModified":"2026-11-30T06:55:39.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/06/03/2026-06-03-SyncTask%E5%BC%95%E6%93%8E%E8%AE%BE%E8%AE%A1%E5%A4%8D%E7%9B%98-%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E5%81%9ADAG/"}}</script>
   
   
   
@@ -68,6 +68,10 @@
     <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
   
 
+
+
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
 
 
 
@@ -639,7 +643,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          2.4k 字
+          2k 字
         
       </span>
     
@@ -650,7 +654,7 @@
         
         
         
-          20 分钟
+          17 分钟
         
       </span>
     
@@ -677,11 +681,9 @@
             
               <div class="markdown-body">
                 
-                <blockquote>
-<p>本文更新&#x2F;替代 2024-03-22 <a href="/2024/03/22/2024-03-22-%E6%94%BE%E5%BC%83DAG%E9%80%89%E6%8B%A9Choreography/">《放弃 DAG：为什么我用 afterExecute 埋点替代了编排引擎》</a> 和 2024-03-01 <a href="/2024/03/01/2024-03-01-sync-task-engine-design/">《轻量级业务任务编排引擎 SyncTask Engine 设计手记》</a>；时间线与统计口径以本文为准。</p>
-<p>订单中台 49 个同步 Handler、仓储系统 44 个同步 Handler，两套业务同步逻辑 80%+ 重复。SyncTask 引擎从重复中抽离。这篇复盘它的核心设计决策——尤其是”为什么主动不做三件事”。</p>
-</blockquote>
-<h2 id="一、背景：80-重复的同步逻辑"><a href="#一、背景：80-重复的同步逻辑" class="headerlink" title="一、背景：80% 重复的同步逻辑"></a>一、背景：80% 重复的同步逻辑</h2><p>订单中台和仓储系统都有大量”对异构下游同步”的任务：取参 → 拉数 → 加锁 → 执行业务 → 更新状态，这套流程两套系统完全一样，只是业务不同。</p>
+                <p>订单中台有 49 个同步 Handler，仓储系统有 44 个。两边都要拉取、校验、落库和记录失败。公共部分可以抽成引擎，少量有依赖的任务仍需要明确下一步怎么触发。</p>
+<p>早期方案见<a href="/2024/03/22/2024-03-22-%E6%94%BE%E5%BC%83DAG%E9%80%89%E6%8B%A9Choreography/">执行链设计</a>和<a href="/2024/03/01/2024-03-01-sync-task-engine-design/">引擎设计手记</a>。</p>
+<h2 id="一、两套-Handler-的公共部分"><a href="#一、两套-Handler-的公共部分" class="headerlink" title="一、两套 Handler 的公共部分"></a>一、两套 Handler 的公共部分</h2><p>订单中台和仓储系统都有大量”对异构下游同步”的任务：取参 → 拉数 → 加锁 → 执行业务 → 更新状态，两套系统的主干流程相同，业务规则留在各自的 Handler。</p>
 <p><strong>解法不是”再写一套”，是抽离引擎</strong>：把重复的执行逻辑抽成 SyncTask Engine，业务方只实现 Handler，其余用默认。</p>
 <h2 id="二、评估过的-6-个开源方案"><a href="#二、评估过的-6-个开源方案" class="headerlink" title="二、评估过的 6 个开源方案"></a>二、评估过的 6 个开源方案</h2><p>动手前评估了 6 个方案，各有各的”不适配”：</p>
 <table>
@@ -718,14 +720,14 @@
 </tbody></table>
 <p>结论：<strong>要么重、要么领域不匹配</strong>。于是决定自己做一个”恰好够用”的引擎——并主动选择<strong>不做三件事</strong>。</p>
 <h2 id="三、三个”不做”决策"><a href="#三、三个”不做”决策" class="headerlink" title="三、三个”不做”决策"></a>三、三个”不做”决策</h2><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/0e7381a8c3de8692f43ad3b5b084a1c1.png#pic_center" srcset="/img/loading.gif" lazyload alt="SyncTask 引擎：主动不做的三件事" width="1520" height="891"></p>
-<h3 id="1-不引入-DAG-编排引擎"><a href="#1-不引入-DAG-编排引擎" class="headerlink" title="1. 不引入 DAG 编排引擎"></a>1. 不引入 DAG 编排引擎</h3><p><strong>90% 的同步任务之间无依赖关系</strong>——每个任务独立跑就行，DAG 的”依赖编排”能力根本用不上。</p>
+<h3 id="1-不引入-DAG-编排引擎"><a href="#1-不引入-DAG-编排引擎" class="headerlink" title="1. 不引入 DAG 编排引擎"></a>1. 不引入 DAG 编排引擎</h3><p>当时大部分同步任务可以独立跑。把它们都放进 DAG 会多出一套定义和运行机制。</p>
 <p>有依赖的少数场景（比如”先同步库存、再同步订单”），用 <strong>afterExecute 埋点</strong>（Choreography 模式）实现：</p>
 <figure class="highlight mipsasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs mipsasm">Handler A 完成 → afterExecute 触发 → 写 <span class="hljs-keyword">sync_task </span>表（事件载体；v2 标准表名，生产 <span class="hljs-built_in">v1</span> 为 <span class="hljs-keyword">or_sync_task）</span><br><span class="hljs-keyword"></span>→ 下一轮调度发现 → 执行 Handler <span class="hljs-keyword">B</span><br></code></pre></td></tr></table></figure>
 
 <p><strong>为什么 Choreography 而不是 DAG</strong>：</p>
 <ul>
-<li>DAG 适合”流程预先可确定”——但同步任务的执行链是<strong>事件驱动</strong>的，一个任务干完才知道要不要触发下一步；</li>
-<li>Choreography 用 <code>sync_task</code> 表作为事件载体，context.properties 透传上下文，<strong>零引擎、零 DSL、零维护成本</strong>；</li>
+<li>当时的链短、变动少，后继任务可以由完成事件触发。带条件分支的 DAG 也能表达这些依赖，只是这批流程暂时用不上独立的图引擎。</li>
+<li>用任务表承载后继任务，复用了原有的扫描和执行。仍需维护触发关系、失败重试、幂等与链路追踪。</li>
 <li>11 个 Handler 覆盖链式同步场景，DAG 在这里是过度设计。</li>
 </ul>
 <h3 id="2-不引入独立调度-Server"><a href="#2-不引入独立调度-Server" class="headerlink" title="2. 不引入独立调度 Server"></a>2. 不引入独立调度 Server</h3><p>引擎寄居在 <strong>xxl-job</strong> 之上（<code>@XxlJob</code> 桥接），通过 <code>SchedulerAdapter</code> SPI 解耦——<strong>可替换为 PowerJob 或手动触发</strong>。</p>
@@ -734,7 +736,7 @@
 <figure class="highlight mipsasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs mipsasm">高频 <span class="hljs-keyword">Job（每 </span><span class="hljs-number">5</span> 秒）：只拉 INIT（新任务）<br>中频 <span class="hljs-keyword">Job（每 </span><span class="hljs-number">30</span> 秒）：只拉 <span class="hljs-keyword">WAIT（等待/重试）</span><br><span class="hljs-keyword"></span>低频 <span class="hljs-keyword">Job（每 </span><span class="hljs-number">5</span> 分钟）：只拉 FAIL（扫尾）<br></code></pre></td></tr></table></figure>
 
 <p><strong>本质是用组合现有基础设施替代写代码</strong>——不自己实现延迟队列，而是用多个 Job 的分级频率模拟。任务级重试仍会用 <code>next_retry_time</code> 做指数退避；这里说的是调度层不引入独立的延迟队列&#x2F;退避器。</p>
-<h2 id="四、可靠性的两个核心设计"><a href="#四、可靠性的两个核心设计" class="headerlink" title="四、可靠性的两个核心设计"></a>四、可靠性的两个核心设计</h2><h3 id="双重防重"><a href="#双重防重" class="headerlink" title="双重防重"></a>双重防重</h3><p><strong>分布式锁 + 二次查库</strong>：先拿 Redisson 锁保证同一任务不被并发执行，执行前再查一次库确认状态没变。即使锁偶尔异常，重复执行也会被幂等收敛。</p>
+<h2 id="四、可靠性的两个核心设计"><a href="#四、可靠性的两个核心设计" class="headerlink" title="四、可靠性的两个核心设计"></a>四、可靠性的两个核心设计</h2><h3 id="双重防重"><a href="#双重防重" class="headerlink" title="双重防重"></a>双重防重</h3><p><strong>分布式锁 + 二次查库</strong>：先用 Redisson 锁减少并发执行，再查一次任务状态。锁失效或旧执行迟到时，需要由业务写入的唯一键、条件更新或下游幂等避免重复生效。</p>
 <h3 id="双层权重调度"><a href="#双层权重调度" class="headerlink" title="双层权重调度"></a>双层权重调度</h3><ul>
 <li>第一层：状态分层（INIT&#x2F;WAIT&#x2F;FAIL 各自由独立 Job 拉取，互不挤占）；</li>
 <li>第二层：多 XXL-JOB 实例频率分级（高频 5s &#x2F; 中频 30s &#x2F; 低频 5min）。</li>
@@ -781,18 +783,8 @@
 </tr>
 </tbody></table>
 <p>接入方通过 <code>@ConditionalOnMissingBean</code> 零配置覆盖默认实现——<strong>引擎核心不动，扩展可插拔</strong>。</p>
-<h2 id="六、复盘：这个设计值不值"><a href="#六、复盘：这个设计值不值" class="headerlink" title="六、复盘：这个设计值不值"></a>六、复盘：这个设计值不值</h2><p><strong>值</strong>：接入一个业务任务从数天降到数小时（只实现 Handler + 配置 + 建表）；两个系统复用同一套引擎，维护成本减半。</p>
-<p><strong>取舍</strong>：SyncTask 是 Temporal 的能力子集——没有持久化工作流、没有内置 DAG。但<strong>场景匹配度更高、运维成本更低</strong>。不做三件事换来了零引擎零维护，比”功能全但没人会用”更符合中台的实际需求。</p>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
-<li>背景：80% 同步逻辑重复 → 抽离 SyncTask 引擎；</li>
-<li>评估 6 个方案都不适配 → 自研”恰好够用”的引擎；</li>
-<li><strong>三个”不做”</strong>：不引入 DAG（Choreography 够用）、不引入独立 Server（复用 xxl-job + SPI）、不引入延迟队列（多 Job 分级频率）；</li>
-<li>可靠性：双重防重 + 双层权重调度；</li>
-<li>10 个 SPI 扩展点，@ConditionalOnMissingBean 零配置覆盖；</li>
-<li>取舍：能力子集但场景匹配、运维成本低——<strong>架构减法比堆功能更难也更值钱</strong>。</li>
-</ul>
-<hr>
-<p><em>发表于 2026 年 6 月 · 标签: SyncTask, 任务编排, DAG, Choreography, 架构决策</em></p>
+<h2 id="六、复盘：这个设计值不值"><a href="#六、复盘：这个设计值不值" class="headerlink" title="六、复盘：这个设计值不值"></a>六、复盘：这个设计值不值</h2><p>新任务接入集中在 Handler、配置和表结构，不必分别维护调度和执行主干。早期复盘里用过「数天到数小时」的估算，未保留统一的任务类型和耗时对照。</p>
+<p><strong>取舍</strong>：SyncTask 是 Temporal 的能力子集——没有持久化工作流、没有内置 DAG。但<strong>场景匹配度更高、运维成本更低</strong>。复用已有调度器和任务表省去了独立编排服务的运维，任务状态和关联关系仍由业务侧维护。</p>
 
                 
               </div>

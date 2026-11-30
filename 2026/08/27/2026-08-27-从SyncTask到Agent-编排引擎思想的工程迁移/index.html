@@ -23,16 +23,16 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="学 Agent 时我最大的优势不是 Python、不是 Prompt，而是 SyncTask 引擎的编排经验。这篇文章讲怎么把任务编排引擎的工程思想真正迁移到 Agent——不是概念对照（那篇讲过），而是具体的工程做法。">
+    <meta name="description" content="把任务引擎里验证过的工具注册、幂等和状态记录用到一个 Agent 演练，看看模型能决定哪些步骤，以及哪些约束仍要由代码执行。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="从 SyncTask 到 Agent：编排引擎思想的工程迁移">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2026/08/27/2026-08-27-%E4%BB%8ESyncTask%E5%88%B0Agent-%E7%BC%96%E6%8E%92%E5%BC%95%E6%93%8E%E6%80%9D%E6%83%B3%E7%9A%84%E5%B7%A5%E7%A8%8B%E8%BF%81%E7%A7%BB/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="学 Agent 时我最大的优势不是 Python、不是 Prompt，而是 SyncTask 引擎的编排经验。这篇文章讲怎么把任务编排引擎的工程思想真正迁移到 Agent——不是概念对照（那篇讲过），而是具体的工程做法。">
+<meta property="og:description" content="把任务引擎里验证过的工具注册、幂等和状态记录用到一个 Agent 演练，看看模型能决定哪些步骤，以及哪些约束仍要由代码执行。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7d1e0860cba83bfc198a14610bc6b069.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
 <meta property="article:published_time" content="2026-08-27T14:17:23.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-11-30T06:46:48.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Agent">
 <meta property="article:tag" content="SyncTask">
@@ -40,10 +40,10 @@
 <meta property="article:tag" content="分库分表">
 <meta property="article:tag" content="工程实践">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7d1e0860cba83bfc198a14610bc6b069.png">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"从 SyncTask 到 Agent：编排引擎思想的工程迁移","datePublished":"2026-08-27T14:17:23.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/08/27/2026-08-27-%E4%BB%8ESyncTask%E5%88%B0Agent-%E7%BC%96%E6%8E%92%E5%BC%95%E6%93%8E%E6%80%9D%E6%83%B3%E7%9A%84%E5%B7%A5%E7%A8%8B%E8%BF%81%E7%A7%BB/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"从 SyncTask 到 Agent：编排引擎思想的工程迁移","datePublished":"2026-08-27T14:17:23.000Z","dateModified":"2026-11-30T06:46:48.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/08/27/2026-08-27-%E4%BB%8ESyncTask%E5%88%B0Agent-%E7%BC%96%E6%8E%92%E5%BC%95%E6%93%8E%E6%80%9D%E6%83%B3%E7%9A%84%E5%B7%A5%E7%A8%8B%E8%BF%81%E7%A7%BB/"}}</script>
   
   
   
@@ -69,6 +69,10 @@
     <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
   
 
+
+
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
 
 
 
@@ -640,7 +644,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          3.1k 字
+          2.2k 字
         
       </span>
     
@@ -651,7 +655,7 @@
         
         
         
-          26 分钟
+          19 分钟
         
       </span>
     
@@ -678,13 +682,8 @@
             
               <div class="markdown-body">
                 
-                <blockquote>
-<p>学 Agent 时我最大的优势不是 Python、不是 Prompt，而是 <strong>SyncTask 引擎的编排经验</strong>。这篇文章讲怎么把任务编排引擎的工程思想真正迁移到 Agent——不是概念对照（那篇讲过），而是<strong>具体的工程做法</strong>。</p>
-</blockquote>
-<h2 id="一、迁移的前提：Agent-和-SyncTask-是同构的"><a href="#一、迁移的前提：Agent-和-SyncTask-是同构的" class="headerlink" title="一、迁移的前提：Agent 和 SyncTask 是同构的"></a>一、迁移的前提：Agent 和 SyncTask 是同构的</h2><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7d1e0860cba83bfc198a14610bc6b069.png#pic_center" srcset="/img/loading.gif" lazyload alt="从 SyncTask 到 Agent：编排思想的工程迁移" width="1520" height="860"></p>
-<p>Agent 的本质是 <code>think → act → observe</code> 循环，SyncTask 的本质是”调度 → 执行 → 状态机”。剥掉 LLM 这层”思考”，剩下的是同一套编排骨架：Handler 注册表对应 tools 清单，handlerKey 路由对应 LLM 选 Tool，<code>executeCore()</code> 对应工具执行，<code>afterExecute</code> 对应 LLM 决定下一步，<code>sync_task</code> 状态机对应 Memory &#x2F; 会话状态。</p>
-<p>这张<strong>概念对照表在《从 SyncTask 到 Agent：一个任务编排引擎开发者的视角》里已经列过，这里不再重复</strong>。本文只回答一个问题：这些对应关系怎么落成具体的工程做法。</p>
-<p><strong>区别只有一个</strong>：决策者从代码规则变成了 LLM。这个区别带来新问题（LLM 不可控），但<strong>编排的可靠性工程是可以直接迁移的</strong>。</p>
+                <p>我把下单、通知仓储、回传状态三个步骤做成工具，让模型决定调用顺序。它偶尔会跳过通知仓储，先回传状态。这个实验帮我想清楚了哪些 SyncTask 经验能带过去，哪些约束仍得由代码执行。</p>
+<h2 id="一、工具注册和业务状态可以沿用"><a href="#一、工具注册和业务状态可以沿用" class="headerlink" title="一、工具注册和业务状态可以沿用"></a>一、工具注册和业务状态可以沿用</h2><p>SyncTask 的 Handler 注册表可以借给 Agent 做工具清单。任务状态和工具执行结果也可以按同样思路记录。模型给出调用建议，服务端仍须验证权限、参数和状态迁移。</p>
 <h2 id="二、迁移一：工具层，从-Handler-到-Tool"><a href="#二、迁移一：工具层，从-Handler-到-Tool" class="headerlink" title="二、迁移一：工具层，从 Handler 到 Tool"></a>二、迁移一：工具层，从 Handler 到 Tool</h2><p>SyncTask 的 Handler 设计可以平移到 Agent 的 Tool：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">// SyncTask Handler（已有）</span><br><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">SyncTaskHandler</span> &#123;<br>    String <span class="hljs-title function_">handlerKey</span><span class="hljs-params">()</span>;                 <span class="hljs-comment">// 路由键</span><br>    String <span class="hljs-title function_">description</span><span class="hljs-params">()</span>;                <span class="hljs-comment">// 描述</span><br>    SyncTaskParam <span class="hljs-title function_">validateAndParse</span><span class="hljs-params">(...)</span>; <span class="hljs-comment">// 参数校验</span><br>    <span class="hljs-keyword">void</span> <span class="hljs-title function_">execute</span><span class="hljs-params">(SyncTaskParam param)</span>;   <span class="hljs-comment">// 执行</span><br>&#125;<br><br><span class="hljs-comment">// Agent Tool（迁移后）—— 结构一模一样</span><br><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">AgentTool</span> &#123;<br>    String <span class="hljs-title function_">name</span><span class="hljs-params">()</span>;                       <span class="hljs-comment">// 工具名（LLM 靠它路由）</span><br>    String <span class="hljs-title function_">description</span><span class="hljs-params">()</span>;                <span class="hljs-comment">// 描述（LLM 靠它选工具）</span><br>    ToolParamSchema <span class="hljs-title function_">schema</span><span class="hljs-params">()</span>;            <span class="hljs-comment">// 参数 schema（LLM 填参）</span><br>    String <span class="hljs-title function_">execute</span><span class="hljs-params">(Map&lt;String, Object&gt; args)</span>;  <span class="hljs-comment">// 执行</span><br>&#125;<br></code></pre></td></tr></table></figure>
 
@@ -694,26 +693,26 @@
 <li><strong>参数 schema 用 JSON Schema</strong>：SyncTask 用自定义参数解析器，Agent 统一 JSON Schema（LLM 按 schema 填参）；</li>
 <li><strong>注册表思想保留</strong>：ToolRegistry 就是 HandlerRegistry 的复制，<code>@ConditionalOnMissingBean</code> 那套可插拔设计照搬。</li>
 </ol>
-<h2 id="三、迁移二：可靠性，从任务状态机到会话状态"><a href="#三、迁移二：可靠性，从任务状态机到会话状态" class="headerlink" title="三、迁移二：可靠性，从任务状态机到会话状态"></a>三、迁移二：可靠性，从任务状态机到会话状态</h2><p>SyncTask 最值钱的是可靠性设计，全部可以迁移：</p>
-<p><strong>① 双重防重 → Agent 幂等</strong></p>
-<p>SyncTask 用”分布式锁 + 二次查库”防重复执行。Agent 的 Tool 调用同样可能重复（LLM 重试、网络重试）：</p>
-<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">// Tool 必须幂等：同一个 order_no 只生效一次</span><br><span class="hljs-keyword">public</span> String <span class="hljs-title function_">createOrder</span><span class="hljs-params">(Map&lt;String, Object&gt; args)</span> &#123;<br>    <span class="hljs-type">String</span> <span class="hljs-variable">orderNo</span> <span class="hljs-operator">=</span> (String) args.get(<span class="hljs-string">&quot;orderNo&quot;</span>);<br>    <span class="hljs-keyword">if</span> (orderStore.exists(orderNo)) &#123;<br>        <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;&#123;\&quot;status\&quot;:\&quot;duplicate\&quot;&#125;&quot;</span>;   <span class="hljs-comment">// 已处理过，直接返回</span><br>    &#125;<br>    orderStore.create(orderNo);<br>    <span class="hljs-keyword">return</span> <span class="hljs-string">&quot;&#123;\&quot;status\&quot;:\&quot;created\&quot;&#125;&quot;</span>;<br>&#125;<br></code></pre></td></tr></table></figure>
+<h2 id="三、迁移二：可靠性，从任务状态机到会话状态"><a href="#三、迁移二：可靠性，从任务状态机到会话状态" class="headerlink" title="三、迁移二：可靠性，从任务状态机到会话状态"></a>三、迁移二：可靠性，从任务状态机到会话状态</h2><p><strong>① 工具写入的幂等性</strong></p>
+<p>模型重试和网络重试都可能重复发起写入。以下示例假设订单号是业务唯一键。同一个订单号的并发请求依靠数据库唯一约束，创建重试返回已存在的订单。系统有租户隔离时，唯一约束和查单都应包含租户范围。</p>
+<figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-comment">-- PostgreSQL。order_no 有唯一约束，绑定变量由应用提供。</span><br><span class="hljs-keyword">INSERT INTO</span> orders (order_no)<br><span class="hljs-keyword">VALUES</span> (:order_no)<br><span class="hljs-keyword">ON</span> CONFLICT (order_no) DO NOTHING<br>RETURNING order_no;<br></code></pre></td></tr></table></figure>
 
+<p>返回空时，在后续语句读出同一订单并核对请求内容。相同标识对应不同请求时，应返回冲突。如果创建还涉及发消息，可在创建订单的同一个本地事务写入待发事件，仅创建成功的一方写入。</p>
 <p><strong>② 状态机 → 会话&#x2F;记忆</strong></p>
 <p>SyncTask 的 sync_task 表状态机管任务生命周期；Agent 用 Memory 管对话状态：</p>
 <ul>
 <li><strong>短期记忆</strong> &#x3D; 对话历史（上下文）；</li>
-<li><strong>长期记忆</strong> &#x3D; 持久化会话（Redis&#x2F;DB），支持断点续传——进程挂了能恢复，和 SyncTask 任务表一样。</li>
+<li><strong>运行恢复</strong>需要持久化执行状态、已完成的工具调用和待决动作。只有对话历史时，重启后仍无法确定哪些外部写入已经生效。</li>
 </ul>
 <p><strong>③ 告警分级 → Agent 可观测性</strong></p>
 <p>SyncTask 的四级告警（SKIP&#x2F;ONE&#x2F;BATCH&#x2F;MIN）迁移到 Agent，就是<strong>分级记录</strong>：</p>
-<figure class="highlight"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs">记录：用户目标 → 每轮 Think → Act（选的工具/参数）→ Observe（工具返回）→ 最终结果<br></code></pre></td></tr></table></figure>
+<figure class="highlight"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs">记录：请求标识 → 工具选择与经过脱敏的参数 → 执行结果 → 最终状态<br></code></pre></td></tr></table></figure>
 
 <p>Agent 推理是黑盒，出问题必须能复盘——和 SyncTask 排查任务失败一个思路。</p>
 <h2 id="四、迁移三：编排，从-afterExecute-到-LLM-决策"><a href="#四、迁移三：编排，从-afterExecute-到-LLM-决策" class="headerlink" title="四、迁移三：编排，从 afterExecute 到 LLM 决策"></a>四、迁移三：编排，从 afterExecute 到 LLM 决策</h2><p>SyncTask 用 afterExecute 埋点做 Choreography（任务完成后触发下一步）。Agent 把这个”决策者”换成了 LLM：</p>
 <figure class="highlight mipsasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs mipsasm"><span class="hljs-keyword">SyncTask: </span> Handler A 完成 → afterExecute → 触发 Handler <span class="hljs-keyword">B（规则决定）</span><br><span class="hljs-keyword"></span><span class="hljs-symbol">Agent:</span>     Tool A 返回 → <span class="hljs-keyword">LLM </span>思考 → 决定调 Tool <span class="hljs-keyword">B（模型决定）</span><br></code></pre></td></tr></table></figure>
 
-<p><strong>结构一样，决策者不同</strong>。这带来一个必须处理的差异：<strong>LLM 可能选错</strong>。</p>
+<p>模型可能漏调工具，也可能重复执行。工具只能在服务端确认业务前置条件后才允许写入。</p>
 <p><strong>约束 LLM 自由度的做法</strong>：</p>
 <ol>
 <li><strong>Tool 描述精确</strong>——描述越清楚，选对率越高；</li>
@@ -727,18 +726,7 @@
 <li>让 LLM 编排三步，而不是 SyncTask 的 afterExecute 链；</li>
 <li><strong>发现</strong>：LLM 在工具选择上基本正确，但<strong>偶发会跳过步骤</strong>（比如直接 updateStatus 忘了 notifyWarehouse）。</li>
 </ul>
-<p><strong>结论</strong>：Agent 适合”探索性”任务（不确定下一步），SyncTask 适合”确定性”任务（流程固定）。<strong>混合方案最优</strong>：确定性的链（下单→通知→回传）用 SyncTask 保证不跳步，不确定的决策（比如”这个订单该走哪个处理流程”）交给 LLM。</p>
-<h2 id="六、诚实的边界"><a href="#六、诚实的边界" class="headerlink" title="六、诚实的边界"></a>六、诚实的边界</h2><p>这是学习阶段的迁移思考（SyncTask 是生产实践、Agent 是学习实践）。但<strong>迁移的方法论是真实的</strong>：工具层、可靠性层、编排层的每一块，都是 SyncTask 里验证过的工程做法，只是把决策者从代码换成 LLM。</p>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
-<li>Agent 和 SyncTask 同构：Handler↔Tool、状态机↔Memory、afterExecute↔LLM 决策；</li>
-<li><strong>工具层迁移</strong>：Handler → Tool，description 给 LLM 看、schema 用 JSON Schema；</li>
-<li><strong>可靠性迁移</strong>：双重防重 → 幂等、状态机 → 会话记忆、四级告警 → 可观测性；</li>
-<li><strong>编排迁移</strong>：规则决策 → LLM 决策，要约束自由度（描述精确&#x2F;结构化输出&#x2F;人工确认&#x2F;失败兜底）；</li>
-<li>混合最优：确定性链用 SyncTask，不确定决策交给 LLM；</li>
-<li>迁移优势：<strong>懂可靠性工程的 Agent 开发者，是 ML 背景开发者缺的</strong>。</li>
-</ul>
-<hr>
-<p><em>发表于 2026 年 8 月 · 标签: SyncTask, Agent, 编排, 迁移, 工程实践</em></p>
+<p>这个演练里，我会让模型在允许的流程里选择入口，明确的先后约束交给服务端状态机执行。实验说明了漏步这个失败模式。工具权限、幂等和持久化在 Agent 场景的效果仍需按实际调用验证。</p>
 
                 
               </div>

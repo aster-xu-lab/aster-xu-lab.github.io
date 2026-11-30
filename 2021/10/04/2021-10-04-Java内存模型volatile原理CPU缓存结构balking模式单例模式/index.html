@@ -23,42 +23,34 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="上一章讲解的Monitor主要关注的是访问共享变量时，保证临界区代码的原子性 这一张进一步深入学习共享变量在多线程之间的【可见性】问题与多条指令执行时的【有序性】问题 JMM即Java Menory Model，它定义了主存，工作内存的抽象概念，底层对应着CPU寄存器、缓存、硬件内存、CPU指令优化">
+    <meta name="description" content="用跨线程停止标记、JCStress 和双重检查单例理解 Java 内存模型、volatile 和 happens-before。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="4、Java内存模型、volatile原理、CPU缓存结构、balking模式、单例模式">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2021/10/04/2021-10-04-Java%E5%86%85%E5%AD%98%E6%A8%A1%E5%9E%8Bvolatile%E5%8E%9F%E7%90%86CPU%E7%BC%93%E5%AD%98%E7%BB%93%E6%9E%84balking%E6%A8%A1%E5%BC%8F%E5%8D%95%E4%BE%8B%E6%A8%A1%E5%BC%8F/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="上一章讲解的Monitor主要关注的是访问共享变量时，保证临界区代码的原子性 这一张进一步深入学习共享变量在多线程之间的【可见性】问题与多条指令执行时的【有序性】问题 JMM即Java Menory Model，它定义了主存，工作内存的抽象概念，底层对应着CPU寄存器、缓存、硬件内存、CPU指令优化">
+<meta property="og:description" content="用跨线程停止标记、JCStress 和双重检查单例理解 Java 内存模型、volatile 和 happens-before。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f7ae16d2166e14e013880cbf7cbbcb26.png">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/026880714100968b89d8d0f2649e3977.png">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f7fc7d8fb8a981ce434e1ab5d435d5fd.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/100154e7c30968c355512fd7c98fed1d.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/420fc5c64dda900c64168e44b2cf648b.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/1a53c271a18336df2cec5e6ad9253e16.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/52aad32f98837a5b42f59004a7bcd4e9.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/ef73a96f232ab6bf1c379c03258fcf9e.png">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/c16f9ae513dd9a5f1e571958d8c94ee6.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/0a9fe42fe3c0ca0e39ca08b8b8d8c7cb.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/c22c3a3625125ab2ae8485c5b8073a9f.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/e16cefecbbe12fb45497497107ad235d.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/426bbd79dadfa28432afe2e2062ae80e.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6bb357ac976d101f7758f53cbf91f885.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/5bc90806c0b0f4d50707cd27f268be2f.png">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6ac5d9d989b69ea29743a183a480eec1.png">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/e7187b94f766e348842b3d4322300468.png">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7807e2f1ec588a5e152cb7a837c5dad6.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/ad80968a8985bd8c7116ef4c3a874f9d.png">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/5f6c5efc68e5aa7b79e34dc496f7c561.png">
 <meta property="article:published_time" content="2021-10-04T14:20:56.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-11-30T06:50:43.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Java并发">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f7ae16d2166e14e013880cbf7cbbcb26.png">
+<meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/100154e7c30968c355512fd7c98fed1d.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"4、Java内存模型、volatile原理、CPU缓存结构、balking模式、单例模式","datePublished":"2021-10-04T14:20:56.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/10/04/2021-10-04-Java%E5%86%85%E5%AD%98%E6%A8%A1%E5%9E%8Bvolatile%E5%8E%9F%E7%90%86CPU%E7%BC%93%E5%AD%98%E7%BB%93%E6%9E%84balking%E6%A8%A1%E5%BC%8F%E5%8D%95%E4%BE%8B%E6%A8%A1%E5%BC%8F/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"4、Java内存模型、volatile原理、CPU缓存结构、balking模式、单例模式","datePublished":"2021-10-04T14:20:56.000Z","dateModified":"2026-11-30T06:50:43.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/10/04/2021-10-04-Java%E5%86%85%E5%AD%98%E6%A8%A1%E5%9E%8Bvolatile%E5%8E%9F%E7%90%86CPU%E7%BC%93%E5%AD%98%E7%BB%93%E6%9E%84balking%E6%A8%A1%E5%BC%8F%E5%8D%95%E4%BE%8B%E6%A8%A1%E5%BC%8F/"}}</script>
   
   
   
@@ -84,6 +76,10 @@
     <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
   
 
+
+
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
 
 
 
@@ -655,7 +651,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          13k 字
+          12k 字
         
       </span>
     
@@ -666,7 +662,7 @@
         
         
         
-          109 分钟
+          100 分钟
         
       </span>
     
@@ -695,35 +691,16 @@
                 
                 <h2 id="本章内容"><a href="#本章内容" class="headerlink" title="本章内容"></a>本章内容</h2><p>上一章讲解的Monitor主要关注的是访问共享变量时，保证临界区代码的原子性</p>
 <p>这一张进一步深入学习共享变量在多线程之间的【可见性】问题与多条指令执行时的【有序性】问题</p>
-<h2 id="1、Java内存模型"><a href="#1、Java内存模型" class="headerlink" title="1、Java内存模型"></a>1、Java内存模型</h2><p>JMM即Java Menory Model，它定义了主存，工作内存的抽象概念，底层对应着CPU寄存器、缓存、硬件内存、CPU指令优化等。</p>
-<p>JMM 体现在以下几个方面</p>
-<ul>
-<li>原子性 - 保证指令不会受到线程上下文切换的影响</li>
-<li>可进行 - 保证指令不会受到CPU缓存的影响</li>
-<li>有序性 - 保证指令不会受到CPU指令优化的影响</li>
-</ul>
+<h2 id="1、Java内存模型"><a href="#1、Java内存模型" class="headerlink" title="1、Java内存模型"></a>1、Java内存模型</h2><p>Java 内存模型（JMM）规定并发程序中读写和同步操作允许出现的结果。判断共享变量的可见性与顺序时，依据 <a target="_blank" rel="noopener" href="https://docs.oracle.com/javase/specs/jls/se21/html/jls-17.html#jls-17.4">JLS §17.4</a> 中的 happens-before 关系。CPU 缓存和编译器重排属于实现层。</p>
 <h2 id="2、可见性"><a href="#2、可见性" class="headerlink" title="2、可见性"></a>2、可见性</h2><h3 id="退不出的循环"><a href="#退不出的循环" class="headerlink" title="退不出的循环"></a>退不出的循环</h3><p>先来看一个现象，main线程对run变量的修改对于t线程不可见，导致t线程无法停止</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">static</span> <span class="hljs-type">boolean</span> <span class="hljs-variable">run</span> <span class="hljs-operator">=</span> <span class="hljs-literal">true</span>;<br>    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">void</span> <span class="hljs-title function_">main</span><span class="hljs-params">(String[] args)</span> <span class="hljs-keyword">throws</span> InterruptedException &#123;<br>        <span class="hljs-type">Thread</span> <span class="hljs-variable">t1</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Thread</span>(() -&gt; &#123;<br>            <span class="hljs-keyword">while</span> (run) &#123;<br>            &#125;<br>        &#125;);<br>        t1.start();<br>        Thread.sleep(<span class="hljs-number">1000</span>);<br>        run = <span class="hljs-literal">false</span>;<br>    &#125;<br></code></pre></td></tr></table></figure>
-<p>t线程没有如预期的停下来</p>
-<p>分析一下：</p>
-<ol>
-<li><p>初始状态，t线程刚开始从主内存读取了run的值到工作内存<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f7ae16d2166e14e013880cbf7cbbcb26.png" srcset="/img/loading.gif" lazyload alt="t 线程从主存读取 run 初始状态图" width="892" height="460"></p>
-</li>
-<li><p>因为t线程要频繁的从主内存中读取run的值，JIT编译器会将run的值缓存至自己工作内存的高速缓存中，减少对主存run的访问，提高效率<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/026880714100968b89d8d0f2649e3977.png" srcset="/img/loading.gif" lazyload alt="run 被缓存至工作内存高速缓存图" width="1018" height="450"></p>
-</li>
-<li><p>1秒之后，main线程修改了run的值，并同步至主存，而t 是从自己工作内存的高速缓存中读取这个变量的值，结果永远是旧值<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f7fc7d8fb8a981ce434e1ab5d435d5fd.png" srcset="/img/loading.gif" lazyload alt="main 修改 run 后 t 线程读到旧值图" width="1023" height="414"></p>
-</li>
-</ol>
-<h3 id="解决办法"><a href="#解决办法" class="headerlink" title="解决办法"></a>解决办法</h3><p>volatile （易变关键字）</p>
-<p>它可以用来修饰成员变量和静态成员变量，它可以避免线程从自己的工作缓存中查找变量的值，必须到主存中获取它的值，线程操作volatile变量都是直接操作主存</p>
-<h3 id="可见性-vs-原子性"><a href="#可见性-vs-原子性" class="headerlink" title="可见性 vs 原子性"></a>可见性 vs 原子性</h3><p>前面例子体现的实际就是可见性，它保证的是在多个线程之间，一个线程对volatile变量的修改对另一个线程可见，不能保证原子性，仅用在一个写线程，多个读线程的情况，上例从字节码理解是这样的：</p>
+<p>这个例子中，对普通字段 <code>run</code> 的读写之间没有 happens-before。编译器可以复用读值，循环也可能一直观察到旧值。某次运行碰巧退出，不能证明代码同步正确。</p>
+<h3 id="解决办法"><a href="#解决办法" class="headerlink" title="解决办法"></a>解决办法</h3><p>将共享字段改为 <code>static volatile boolean run = true</code>。对 <code>run</code> 的 volatile 写 happens-before 同一变量后续的 volatile 读。这个读取可以由缓存一致性和合适的机器指令实现，Java 语义不要求每次访问物理主存。</p>
+<h3 id="可见性-vs-原子性"><a href="#可见性-vs-原子性" class="headerlink" title="可见性 vs 原子性"></a>可见性 vs 原子性</h3><p>volatile 字段的单次读写具有原子性和同步语义，但 <code>i++</code> 这类读、改、写的组合仍可能交错。停止标记只需要单次写入与后续读取，示意时序如下：</p>
 <figure class="highlight autoit"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs autoit">getstatic <span class="hljs-built_in">run</span> // 线程 t 获取 <span class="hljs-built_in">run</span> <span class="hljs-literal">true</span> <br>getstatic <span class="hljs-built_in">run</span> // 线程 t 获取 <span class="hljs-built_in">run</span> <span class="hljs-literal">true</span> <br>getstatic <span class="hljs-built_in">run</span> // 线程 t 获取 <span class="hljs-built_in">run</span> <span class="hljs-literal">true</span> <br>getstatic <span class="hljs-built_in">run</span> // 线程 t 获取 <span class="hljs-built_in">run</span> <span class="hljs-literal">true</span> <br>putstatic <span class="hljs-built_in">run</span> // 线程 main 修改 <span class="hljs-built_in">run</span> 为 <span class="hljs-literal">false</span>， 仅此一次<br>getstatic <span class="hljs-built_in">run</span> // 线程 t 获取 <span class="hljs-built_in">run</span> <span class="hljs-literal">false</span> <br></code></pre></td></tr></table></figure>
 <p>比较一下之前我们讲线程安全时举的例子，两个线程一个i++，一个i–，只能保证看到最新值，不能解决指令交错</p>
 <figure class="highlight less"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs less"><span class="hljs-comment">// 假设i的初始值为0 </span><br><span class="hljs-selector-tag">getstatic</span> <span class="hljs-selector-tag">i</span> <span class="hljs-comment">// 线程2-获取静态变量i的值 线程内i=0 </span><br><span class="hljs-selector-tag">getstatic</span> <span class="hljs-selector-tag">i</span> <span class="hljs-comment">// 线程1-获取静态变量i的值 线程内i=0 </span><br><span class="hljs-selector-tag">iconst_1</span> <span class="hljs-comment">// 线程1-准备常量1 </span><br><span class="hljs-selector-tag">iadd</span> <span class="hljs-comment">// 线程1-自增 线程内i=1 </span><br><span class="hljs-selector-tag">putstatic</span> <span class="hljs-selector-tag">i</span> <span class="hljs-comment">// 线程1-将修改后的值存入静态变量i 静态变量i=1 </span><br><span class="hljs-selector-tag">iconst_1</span> <span class="hljs-comment">// 线程2-准备常量1 </span><br><span class="hljs-selector-tag">isub</span> <span class="hljs-comment">// 线程2-自减 线程内i=-1 </span><br><span class="hljs-selector-tag">putstatic</span> <span class="hljs-selector-tag">i</span> <span class="hljs-comment">// 线程2-将修改后的值存入静态变量i 静态变量i=-1 </span><br></code></pre></td></tr></table></figure>
-<blockquote>
-<p><strong>注意</strong><br>synchronized语句块既可以保证代码的原子性，也同时保证代码块内变量的可见性，但缺点是synchronized是属于重量级的，性能相对更低<br>如果在前面示例的死循环中加入System.out.println()会发现及时不加volatile修饰乳，线程t也能正确看到对run变量的修改，为什么？</p>
-</blockquote>
-<p>println内部有synchronized关键字</p>
+<p>如果添加日志后循环偶尔能退出，日志可能改变时序或引入同步。正确性仍要通过原有读写之间的同步关系来确认。</p>
 <h2 id="3、CPU缓存结构原理"><a href="#3、CPU缓存结构原理" class="headerlink" title="3、CPU缓存结构原理"></a>3、CPU缓存结构原理</h2><h3 id="1、CPU缓存结构"><a href="#1、CPU缓存结构" class="headerlink" title="1、CPU缓存结构"></a>1、CPU缓存结构</h3><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/100154e7c30968c355512fd7c98fed1d.png" srcset="/img/loading.gif" lazyload alt="CPU 多级缓存结构图" width="1019" height="661"><br>查看cpu缓存</p>
 <figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><code class="hljs yaml"><span class="hljs-string">⚡</span> <span class="hljs-string">root@&lt;host&gt;</span> <span class="hljs-string">~</span> <span class="hljs-string">lscpu</span><br><span class="hljs-attr">Architecture:</span> <span class="hljs-string">x86_64</span><br><span class="hljs-attr">CPU op-mode(s):</span> <span class="hljs-number">32</span><span class="hljs-string">-bit,</span> <span class="hljs-number">64</span><span class="hljs-string">-bit</span><br><span class="hljs-attr">Byte Order:</span> <span class="hljs-string">Little</span> <span class="hljs-string">Endian</span><br><span class="hljs-attr">CPU(s):</span> <span class="hljs-number">1</span><br><span class="hljs-attr">On-line CPU(s) list:</span> <span class="hljs-number">0</span><br><span class="hljs-attr">Thread(s) per core:</span> <span class="hljs-number">1</span><br><span class="hljs-attr">Core(s) per socket:</span> <span class="hljs-number">1</span><br><span class="hljs-attr">Socket(s):</span> <span class="hljs-number">1</span><br><span class="hljs-attr">NUMA node(s):</span> <span class="hljs-number">1</span><br><span class="hljs-attr">Vendor ID:</span> <span class="hljs-string">GenuineIntel</span><br><span class="hljs-attr">CPU family:</span> <span class="hljs-number">6</span><br><span class="hljs-attr">Model:</span> <span class="hljs-number">142</span><br><span class="hljs-attr">Model name:</span> <span class="hljs-string">Intel(R)</span> <span class="hljs-string">Core(TM)</span> <span class="hljs-string">i7-8565U</span> <span class="hljs-string">CPU</span> <span class="hljs-string">@</span> <span class="hljs-number">1.</span><span class="hljs-string">80GHz</span><br><span class="hljs-attr">Stepping:</span> <span class="hljs-number">11</span><br><span class="hljs-attr">CPU MHz:</span> <span class="hljs-number">1992.002</span><br><span class="hljs-attr">BogoMIPS:</span> <span class="hljs-number">3984.00</span><br><span class="hljs-attr">Hypervisor vendor:</span> <span class="hljs-string">VMware</span><br><span class="hljs-attr">Virtualization type:</span> <span class="hljs-string">full</span><br><span class="hljs-attr">L1d cache:</span> <span class="hljs-string">32K</span><br><span class="hljs-attr">L1i cache:</span> <span class="hljs-string">32K</span><br><span class="hljs-attr">L2 cache:</span> <span class="hljs-string">256K</span><br><span class="hljs-attr">L3 cache:</span> <span class="hljs-string">8192K</span><br><span class="hljs-attr">NUMA node0 CPU(s):</span> <span class="hljs-number">0</span><br></code></pre></td></tr></table></figure>
 <p>速度比较<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/420fc5c64dda900c64168e44b2cf648b.png" srcset="/img/loading.gif" lazyload alt="CPU 各级缓存访问速度比较图" width="1025" height="336"><br>查看cpu缓存行</p>
@@ -754,19 +731,7 @@
 <li>S状态的缓存行，必须监听该缓存行的失效操作，如果有，自己变为I状态</li>
 <li>I状态的缓存行，有读请求，必须从主存读取<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/ef73a96f232ab6bf1c379c03258fcf9e.png" srcset="/img/loading.gif" lazyload alt="MESI 缓存行失效流程示意图" width="1585" height="700"><br>这边有点绕，，有时间在细看吧。</li>
 </ol>
-<h3 id="4、内存屏障"><a href="#4、内存屏障" class="headerlink" title="4、内存屏障"></a>4、内存屏障</h3><p>Memory Barrier （Memory Fence）</p>
-<ul>
-<li>可见性<ul>
-<li>写屏障 （sfence）保证在该屏障之前的，对共享变量的改动，都同步到主存当中</li>
-<li>而读屏障 （lfence）保证在改屏障之后，对共享变量的读取，加载的是主存中最新数据</li>
-</ul>
-</li>
-<li>有序性<ul>
-<li>写屏障会确保指令重排序时，不会将写屏障之前的代码排在写屏障之后</li>
-<li>读屏障会确保指令重排序时，不会将读屏障之后的代码写在读屏障之前<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/c16f9ae513dd9a5f1e571958d8c94ee6.png" srcset="/img/loading.gif" lazyload alt="内存屏障读写顺序示意图" width="1585" height="414"></li>
-</ul>
-</li>
-</ul>
+<h3 id="4、内存屏障"><a href="#4、内存屏障" class="headerlink" title="4、内存屏障"></a>4、内存屏障</h3><p>JVM 可以根据处理器和编译策略，用屏障或具有顺序约束的指令满足 JMM。Java 的 volatile 可见性适用同一套规则，不能用固定的 <code>sfence</code> 或 <code>lfence</code> 指令序列来定义。</p>
 <h2 id="4、同步模式之Balking模式"><a href="#4、同步模式之Balking模式" class="headerlink" title="4、同步模式之Balking模式"></a>4、同步模式之Balking模式</h2><h3 id="1、定义"><a href="#1、定义" class="headerlink" title="1、定义"></a>1、定义</h3><p>Balking（犹豫）模式用在一个线程发现另一个线程或本线程已经做了某一件相同的是，那么本线程就无需在做了，直接返回</p>
 <h3 id="2、实现"><a href="#2、实现" class="headerlink" title="2、实现"></a>2、实现</h3><p>经常用来实现线程安全的单例</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">BalkingSingleton</span> &#123;<br><br>    <span class="hljs-keyword">private</span> <span class="hljs-title function_">BalkingSingleton</span><span class="hljs-params">()</span>&#123;&#125;<br><br>    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-type">BalkingSingleton</span> <span class="hljs-variable">INSTANCE</span> <span class="hljs-operator">=</span> <span class="hljs-literal">null</span>;<br><br>    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">synchronized</span> BalkingSingleton <span class="hljs-title function_">getInstance</span><span class="hljs-params">()</span> &#123;<br>        <span class="hljs-keyword">if</span> (INSTANCE != <span class="hljs-literal">null</span>) <span class="hljs-keyword">return</span> INSTANCE;<br>        INSTANCE = <span class="hljs-keyword">new</span> <span class="hljs-title class_">BalkingSingleton</span>();<br>        <span class="hljs-keyword">return</span> INSTANCE;<br>    &#125;<br><br>&#125;<br></code></pre></td></tr></table></figure>
@@ -838,39 +803,12 @@
 <p>从抛出的我们感兴趣的结果中，摘录其中一次结果：</p>
 <figure class="highlight erlang-repl"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs erlang-repl">*** INTERESTING tests <br> Some interesting behaviors observed. This is for the plain curiosity. <br> <span class="hljs-number">2</span> matching test results. <br> [OK] test.ConcurrencyTest <br> (JVM args: [-XX:-TieredCompilation]) <br> Observed state Occurrences Expectation Interpretation <br> <span class="hljs-number">0</span> <span class="hljs-number">1</span>,<span class="hljs-number">729</span> ACCEPTABLE_INTERESTING !!!! <br> <span class="hljs-number">1</span> <span class="hljs-number">42</span>,<span class="hljs-number">617</span>,<span class="hljs-number">915</span> ACCEPTABLE ok <br> <span class="hljs-number">4</span> <span class="hljs-number">5</span>,<span class="hljs-number">146</span>,<span class="hljs-number">627</span> ACCEPTABLE ok <br> [OK] test.ConcurrencyTest <br> (JVM args: []) <br> Observed state Occurrences Expectation Interpretation <br> <span class="hljs-number">0</span> <span class="hljs-number">1</span>,<span class="hljs-number">652</span> ACCEPTABLE_INTERESTING !!!! <br> <span class="hljs-number">1</span> <span class="hljs-number">46</span>,<span class="hljs-number">460</span>,<span class="hljs-number">657</span> ACCEPTABLE ok <br> <span class="hljs-number">4</span> <span class="hljs-number">4</span>,<span class="hljs-number">571</span>,<span class="hljs-number">072</span> ACCEPTABLE ok <br></code></pre></td></tr></table></figure>
 <p>可以看到，出现结果为0情况有1,729次，虽然结果较少，但还是出现了。</p>
-<h3 id="解决办法-1"><a href="#解决办法-1" class="headerlink" title="解决办法"></a>解决办法</h3><p>volatile修饰的变量，可以禁用指令重排</p>
+<h3 id="解决办法-1"><a href="#解决办法-1" class="headerlink" title="解决办法"></a>解决办法</h3><p>将 <code>ready</code> 改为 volatile。读线程看到写线程发布的 <code>true</code> 时，后续读取 <code>num</code> 也能看到发布之前的赋值。</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-meta">@JCStressTest</span><br><span class="hljs-meta">@Outcome(id = &#123;&quot;1&quot;, &quot;4&quot;&#125;, expect = Expect.ACCEPTABLE, desc = &quot;ok&quot;)</span><br><span class="hljs-meta">@Outcome(id = &quot;0&quot;, expect = Expect.ACCEPTABLE_INTERESTING, desc = &quot;!!!!&quot;)</span><br><span class="hljs-meta">@State</span><br><span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">ConcurrencyTest</span> &#123;<br> 	<span class="hljs-type">int</span> <span class="hljs-variable">num</span> <span class="hljs-operator">=</span> <span class="hljs-number">0</span>;<br>	<span class="hljs-keyword">volatile</span> <span class="hljs-type">boolean</span> <span class="hljs-variable">ready</span> <span class="hljs-operator">=</span> <span class="hljs-literal">false</span>;<br> 	<span class="hljs-meta">@Actor</span><br>	<span class="hljs-keyword">public</span> <span class="hljs-keyword">void</span> <span class="hljs-title function_">actor1</span><span class="hljs-params">(I_Result r)</span> &#123;<br> 		<span class="hljs-keyword">if</span>(ready) &#123;<br> 			r.r1 = num + num;<br> 		&#125; <span class="hljs-keyword">else</span> &#123;<br> 			r.r1 = <span class="hljs-number">1</span>;<br> 		&#125;<br> 	&#125;<br> 	<span class="hljs-meta">@Actor</span><br> 	<span class="hljs-keyword">public</span> <span class="hljs-keyword">void</span> <span class="hljs-title function_">actor2</span><span class="hljs-params">(I_Result r)</span> &#123;<br> 		num = <span class="hljs-number">2</span>;<br> 		ready = <span class="hljs-literal">true</span>;<br>	&#125;<br>&#125;<br><br></code></pre></td></tr></table></figure>
 <p>结果</p>
 <figure class="highlight sas"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs sas"><span class="hljs-comment">*** INTERESTING tests </span><br><span class="hljs-comment"> Some interesting behaviors observed. This is for the plain curiosity. </span><br><span class="hljs-comment"> 0 matching test results. </span><br></code></pre></td></tr></table></figure>
 
-<h3 id="原理之volatile"><a href="#原理之volatile" class="headerlink" title="原理之volatile"></a>原理之volatile</h3><p>volatile的底层实现是内存屏障，Memory Barrier（Memory Fence）</p>
-<ul>
-<li>对volatile变量的写指令后会加入写屏障</li>
-<li>对volatile变量的读指令前会加入读屏障</li>
-</ul>
-<h4 id="1、如何保证可见性"><a href="#1、如何保证可见性" class="headerlink" title="1、如何保证可见性"></a>1、如何保证可见性</h4><ul>
-<li>写屏障（sfence）保证在该屏障之前的，对共享变量的改动，都同步到主存当中</li>
-</ul>
-<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">void</span> <span class="hljs-title function_">actor2</span><span class="hljs-params">(I_Result r)</span>&#123;<br>	num = 	<span class="hljs-number">2</span>;<br>	ready = <span class="hljs-literal">true</span>; <span class="hljs-comment">// ready是 volatile 赋值带写屏障</span><br>	<span class="hljs-comment">// 写屏障</span><br>&#125;<br></code></pre></td></tr></table></figure>
-<ul>
-<li>而读屏障（lfence）保证在该屏障之后，对共享变量的读取，加载的是主存中最新的数据</li>
-</ul>
-<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">void</span> <span class="hljs-title function_">actor1</span><span class="hljs-params">(I_Result r)</span>&#123;<br>	<span class="hljs-comment">// 读屏障</span><br>	<span class="hljs-comment">// ready 是volatile 读取值带读屏障</span><br>	<span class="hljs-keyword">if</span>(ready) &#123;<br>		r.r1 = num + num;<br>	&#125; <span class="hljs-keyword">else</span> &#123;<br>		r.r1 = <span class="hljs-number">1</span>;<br>	&#125;<br>&#125;<br></code></pre></td></tr></table></figure>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6ac5d9d989b69ea29743a183a480eec1.png" srcset="/img/loading.gif" lazyload alt="volatile 读写屏障可见性示意图" width="1154" height="677"></p>
-<h4 id="2、如何保证有序性"><a href="#2、如何保证有序性" class="headerlink" title="2、如何保证有序性"></a>2、如何保证有序性</h4><ul>
-<li>写屏障会确保指令重排序时，不会将写屏障之前的代码排在写屏障后</li>
-</ul>
-<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">void</span> <span class="hljs-title function_">actor2</span><span class="hljs-params">(I_Result r)</span>&#123;<br>	num = 	<span class="hljs-number">2</span>;<br>	ready = <span class="hljs-literal">true</span>; <span class="hljs-comment">// ready是 volatile 赋值带写屏障</span><br>	<span class="hljs-comment">// 写屏障</span><br>&#125;<br></code></pre></td></tr></table></figure>
-<ul>
-<li>读屏障会确保指令重排序时，不会将读屏障之后的代码排在读屏障之前</li>
-</ul>
-<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">void</span> <span class="hljs-title function_">actor1</span><span class="hljs-params">(I_Result r)</span>&#123;<br>	<span class="hljs-comment">// 读屏障</span><br>	<span class="hljs-comment">// ready 是volatile 读取值带读屏障</span><br>	<span class="hljs-keyword">if</span>(ready) &#123;<br>		r.r1 = num + num;<br>	&#125; <span class="hljs-keyword">else</span> &#123;<br>		r.r1 = <span class="hljs-number">1</span>;<br>	&#125;<br>&#125;<br></code></pre></td></tr></table></figure>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/e7187b94f766e348842b3d4322300468.png" srcset="/img/loading.gif" lazyload alt="volatile 读写屏障有序性示意图" width="1148" height="677"><br>还是那句话，不能解决指令交错：</p>
-<ul>
-<li>写屏障仅仅是保证之后的度能够读到最新的结果，单不能保证读报道它的前面去</li>
-<li>而有序性的保证也只是保证了本线程内相关代码不被重排序</li>
-</ul>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7807e2f1ec588a5e152cb7a837c5dad6.png" srcset="/img/loading.gif" lazyload alt="volatile 无法解决指令交错图" width="788" height="634"></p>
+<h3 id="volatile-怎样发布前面的写入"><a href="#volatile-怎样发布前面的写入" class="headerlink" title="volatile 怎样发布前面的写入"></a>volatile 怎样发布前面的写入</h3><p>在这个例子里，写线程先设置 <code>num</code>，再对 <code>ready</code> 做 volatile 写。读线程的 volatile 读观察到 <code>true</code> 后再读 <code>num</code>。通过程序顺序、volatile 同步关系和 happens-before 的传递性，读线程能看到 <code>num = 2</code>。两个线程同时对一个数执行读改写时，仍要用锁或原子操作。</p>
 <h4 id="3、double-checked-locking问题"><a href="#3、double-checked-locking问题" class="headerlink" title="3、double-checked locking问题"></a>3、double-checked locking问题</h4><p>以著名的double-checked locking单例模式为例</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">final</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Singleton</span> &#123;<br><br>    <span class="hljs-keyword">private</span> <span class="hljs-title function_">Singleton</span><span class="hljs-params">()</span> &#123;<br>    &#125;<br><br>    <span class="hljs-keyword">private</span> <span class="hljs-keyword">static</span> <span class="hljs-type">Singleton</span> <span class="hljs-variable">INSTANCE</span> <span class="hljs-operator">=</span> <span class="hljs-literal">null</span>;<br><br>    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> Singleton <span class="hljs-title function_">getInstance</span><span class="hljs-params">()</span> &#123;<br>        <span class="hljs-keyword">if</span> (INSTANCE == <span class="hljs-literal">null</span>) &#123;<br>            <span class="hljs-keyword">synchronized</span> (Singleton.class) &#123;<br>                <span class="hljs-keyword">if</span> (INSTANCE == <span class="hljs-literal">null</span>)<br>                    INSTANCE = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Singleton</span>();<br>            &#125;<br>        &#125;<br>        <span class="hljs-keyword">return</span> INSTANCE;<br>    &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
 <p>以上实现的特点是：</p>
@@ -890,25 +828,11 @@
 </ul>
 <p>也许JVM会优化成：先执行24，在执行21，如果两个线程t1，t2按如下时间序执行<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/ad80968a8985bd8c7116ef4c3a874f9d.png" srcset="/img/loading.gif" lazyload alt="双重检查锁线程执行时序图" width="1412" height="790"><br>关键在于 0 getstatic这行代码在monitor控制之外（所以多线程可能有问题），他就像之前不守规则的人，可以越过monitor读取INSTANCE的值</p>
 <p>这是t1还没有完全将构造方法执行完毕，如果在构造方法中药执行很多初始化操作，那么t2拿到的将是一个未初始化完毕的单例</p>
-<p>对INSTANCE使用volatile修饰即可，可以禁用指令重排，但要注意在JDK5以上版本的volatile才会真正生效</p>
+<p>Java 5 及之后，对 <code>INSTANCE</code> 使用 volatile 可以安全发布已完成构造的对象。读线程通过 volatile 读拿到非空引用时，也能看到发布前的初始化写入。</p>
 <h4 id="4、double-checked-locking解决"><a href="#4、double-checked-locking解决" class="headerlink" title="4、double-checked locking解决"></a>4、double-checked locking解决</h4><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">final</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">Singleton</span> &#123;<br><br>    <span class="hljs-keyword">private</span> <span class="hljs-title function_">Singleton</span><span class="hljs-params">()</span> &#123;<br>    &#125;<br><br>    <span class="hljs-keyword">private</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">volatile</span> <span class="hljs-type">Singleton</span> <span class="hljs-variable">INSTANCE</span> <span class="hljs-operator">=</span> <span class="hljs-literal">null</span>;<br><br>    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> Singleton <span class="hljs-title function_">getInstance</span><span class="hljs-params">()</span> &#123;<br>        <span class="hljs-keyword">if</span> (INSTANCE == <span class="hljs-literal">null</span>) &#123;<br>            <span class="hljs-keyword">synchronized</span> (Singleton.class) &#123;<br>                <span class="hljs-keyword">if</span> (INSTANCE == <span class="hljs-literal">null</span>)<br>                    INSTANCE = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Singleton</span>();<br>            &#125;<br>        &#125;<br>        <span class="hljs-keyword">return</span> INSTANCE;<br>    &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
 <p>字节码上看不出来volatile指令的效果</p>
 <figure class="highlight tap"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><code class="hljs tap">// ------&gt;加入对INSTANCE变量的读屏障<br><span class="hljs-number"> 0 </span>getstatic <span class="hljs-comment">#2 &lt;termination/Singleton.INSTANCE : Ltermination/Singleton;&gt;</span><br><span class="hljs-number"> 3 </span>ifnonnull<span class="hljs-number"> 37 </span>(+34)<br><span class="hljs-number"> 6 </span>ldc <span class="hljs-comment">#3 &lt;termination/Singleton&gt;</span><br><span class="hljs-number"> 8 </span>dup<br><span class="hljs-number"> 9 </span>astore_0<br>10 monitorenter  ----&gt; 保证原子性、可见性<br>11 getstatic <span class="hljs-comment">#2 &lt;termination/Singleton.INSTANCE : Ltermination/Singleton;&gt;</span><br>14 ifnonnull<span class="hljs-number"> 27 </span>(+13)<br>17 new <span class="hljs-comment">#3 &lt;termination/Singleton&gt;</span><br>20 dup<br>21 invokespecial <span class="hljs-comment">#4 &lt;termination/Singleton.&lt;init&gt; : ()V&gt;</span><br>24 putstatic <span class="hljs-comment">#2 &lt;termination/Singleton.INSTANCE : Ltermination/Singleton;&gt;</span><br>// --------&gt;加入对INSTANCE变量的写屏障<br>27 aload_0<br>28 monitorexit   ---&gt; 保证原子性、可见性<br>29 goto<span class="hljs-number"> 37 </span>(+8)<br>32 astore_1<br>33 aload_0<br>34 monitorexit<br>35 aload_1<br>36 athrow<br>37 getstatic <span class="hljs-comment">#2 &lt;termination/Singleton.INSTANCE : Ltermination/Singleton;&gt;</span><br>40 areturn<br></code></pre></td></tr></table></figure>
-<p>如上面的注释内容所示，读写volatile变量时会加入内存屏障（Memory Barrier（Memory Fence）），保证下面的两点：</p>
-<ul>
-<li>可见性<ul>
-<li>写屏障（sfence）保证在该屏障之前的t1对共享变量的改动，都同步到主存中</li>
-<li>而读屏障（lfence）保证在该屏障之后t2对共享变量的读取，加载的是主存中最新的数据</li>
-</ul>
-</li>
-<li>有序性<ul>
-<li>写屏障会确保指令重排序时，不会将写屏障之前的代码排在写屏障之后</li>
-<li>读屏障会确保指令重排序时，不会讲读屏障之后的代码排在读屏障之前</li>
-</ul>
-</li>
-<li>更低层是读写变量时使用lock指令来保证多核CPU之间的可见性和有序性</li>
-</ul>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/5f6c5efc68e5aa7b79e34dc496f7c561.png" srcset="/img/loading.gif" lazyload alt="lock 指令保证可见性有序性图" width="1300" height="706"></p>
+<p>字节码仍显示字段读写。具体机器代码如何实现可见性和顺序，取决于 JVM 和处理器。</p>
 <h3 id="happens-before"><a href="#happens-before" class="headerlink" title="happens-before"></a>happens-before</h3><p>happens-before规定了对共享变量的写操作对其他线程的读操作可见，它是可见性与有序性的一套规则总结，抛开以下happens-before规则，JVM并不能保证一个线程对共享变量的写，对于其他线程对改共享变量的读可见</p>
 <ul>
 <li>线程解锁m之前对变量的写，对于接下来对m加锁的其他线程对该变量的读可见</li>

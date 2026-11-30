@@ -70,6 +70,10 @@
 
 
 
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
+
+
 
   <script id="theme-configs">
     var AsterXuTheme = window.AsterXuTheme || {};
@@ -639,7 +643,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          5.6k 字
+          5.4k 字
         
       </span>
     
@@ -650,7 +654,7 @@
         
         
         
-          47 分钟
+          46 分钟
         
       </span>
     
@@ -677,9 +681,7 @@
             
               <div class="markdown-body">
                 
-                <blockquote>
-<p>桌面端要读商家后台的目录、上传图片、提交草稿。最早我们走 OpenAPI 签名通道；这一版改成在嵌入式商家页里，用页面自己的会话发请求。变化不只是「少维护一套签名」，而是把会话变成了一个有代次、有作用域、有失效时机的运行时对象。这篇讲它怎么工作，以及哪些边界仍然没被证明。</p>
-</blockquote>
+                <p>桌面端原先通过 OpenAPI 签名读目录、上传图片和提交草稿。改用嵌入商家页的会话后，首先要解决切换商家时的竞态：上一家店的请求还在跑，返回时当前账号可能已经变了。</p>
 <h2 id="一、签名通道的问题不在签名"><a href="#一、签名通道的问题不在签名" class="headerlink" title="一、签名通道的问题不在签名"></a>一、签名通道的问题不在签名</h2><p>最初的方案很自然：桌面端作为 OpenAPI 客户端，自己持有凭据、自己签名，直接调平台接口。读目录是一条链路，提交草稿是另一条链路，和浏览器里的商家后台互不相干。</p>
 <p>问题出在「互不相干」。同一份数据，浏览器里走的是商家会话，桌面端走的是 OpenAPI 客户端；两套身份、两套权限、两套错误模型。目录的可见范围、字段的枚举、草稿的归属校验，只要有一边变了，另一边就可能悄悄对不上。签名本身不是难点，<strong>难的是让两条链路长期保持同一个语义</strong>。</p>
 <p>所以这次的方向反过来：桌面端不再自己证明「我是谁」，而是借用已经登录的商家页面，让请求以页面自己的身份发出去。</p>
@@ -826,13 +828,6 @@
 <li><strong>上传要多一次编码。</strong> base64 和分批是明确的内存换安全；如果以后要传更大的文件，需要重新设计这一层。</li>
 <li><strong>服务端的责任没有消失。</strong> 客户端能做的只是「不采用错误结果」和「不谎报成功」。草稿归属、权限校验、重复提交的幂等，仍然必须由服务端自己保证。</li>
 </ul>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ol>
-<li>会话不是一个布尔值，而是「身份 + 租户 + 代次 + 失效时机」的组合；只判断登录与否，撑不起写操作。</li>
-<li>迟到结果必须用主进程的代次检查兜底，页面里的 <code>abort</code> 只能算尽力而为。</li>
-<li>借道换来的是一致性，付出的是耦合；把未验证的边界写清楚，比把它包装成「已完成」更有用。</li>
-</ol>
-<hr>
-<p><em>发表于 2026 年 11 月</em></p>
 
                 
               </div>
@@ -927,9 +922,9 @@
                   <article class="post-prev col-6">
                     
                     
-                      <a href="/2026/11/19/2026-11-19-%E6%97%A0%E8%A1%8C%E4%B8%BA%E5%8F%98%E5%8C%96%E5%9C%B0%E6%8B%86%E6%8E%892800%E8%A1%8C-%E6%B2%A1%E6%9C%89%E6%B5%8B%E8%AF%95%E6%A1%86%E6%9E%B6%E6%80%8E%E4%B9%88%E8%AF%81%E6%98%8E%E9%87%8D%E6%9E%84%E6%B2%A1%E6%94%B9%E8%A1%8C%E4%B8%BA/" title="拆掉 2800 行之后：没有测试框架时怎么验证行为没变">
+                      <a href="/2026/11/19/2026-11-19-%E6%97%A0%E8%A1%8C%E4%B8%BA%E5%8F%98%E5%8C%96%E5%9C%B0%E6%8B%86%E6%8E%892800%E8%A1%8C-%E6%B2%A1%E6%9C%89%E6%B5%8B%E8%AF%95%E6%A1%86%E6%9E%B6%E6%80%8E%E4%B9%88%E8%AF%81%E6%98%8E%E9%87%8D%E6%9E%84%E6%B2%A1%E6%94%B9%E8%A1%8C%E4%B8%BA/" title="拆分 2800 行仓储类后，怎样验证关键行为">
                         <svg class="ax-inline-ico ax-prevnext-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-left"></use></svg>
-                        <span class="hidden-mobile">拆掉 2800 行之后：没有测试框架时怎么验证行为没变</span>
+                        <span class="hidden-mobile">拆分 2800 行仓储类后，怎样验证关键行为</span>
                         <span class="visible-mobile">上一篇</span>
                       </a>
                     

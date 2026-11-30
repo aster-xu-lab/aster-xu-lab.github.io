@@ -69,6 +69,10 @@
 
 
 
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
+
+
 
   <script id="theme-configs">
     var AsterXuTheme = window.AsterXuTheme || {};
@@ -638,7 +642,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          2.7k 字
+          2.3k 字
         
       </span>
     
@@ -649,7 +653,7 @@
         
         
         
-          23 分钟
+          20 分钟
         
       </span>
     
@@ -676,9 +680,7 @@
             
               <div class="markdown-body">
                 
-                <blockquote>
-<p>采集任务有进度、有失败、有重试、有暂停。状态一多，最容易出的问题是”界面显示的和数据库里存的对不上”。我的做法是：<strong>只让一个事件流当真相</strong>，UI 和数据库都是它的投影。</p>
-</blockquote>
+                <p>采集任务有进度、有失败、有重试、有暂停。状态一多，最容易出的问题是”界面显示的和数据库里存的对不上”。我的做法是：<strong>只让一个事件流当真相</strong>，UI 和数据库都是它的投影。</p>
 <h2 id="一、问题：状态到底从哪来"><a href="#一、问题：状态到底从哪来" class="headerlink" title="一、问题：状态到底从哪来"></a>一、问题：状态到底从哪来</h2><p>如果界面自己算一套状态、数据库自己存一套状态，那它们<strong>迟早会漂移</strong>。最典型的一个反例：早期把”失败项”放在内存里，界面重开就没了；数据库里其实有失败的记录，但界面读不到。</p>
 <p>根本原因是没有回答一个问题：<strong>这个系统的状态真相在哪？</strong></p>
 <p>我的答案是一句话：</p>
@@ -744,17 +746,6 @@
 <p>一个实测确认过的细节：中途失败一条、后面继续跑完，任务的 <code>finished_at</code> 应该是<strong>整单结束的时刻</strong>，而不是第一次失败的时刻——早期版本被”首败”钉死过，后来修掉了。</p>
 <h2 id="七、诚实的边界"><a href="#七、诚实的边界" class="headerlink" title="七、诚实的边界"></a>七、诚实的边界</h2><p>有一个<strong>已知的、故意的</strong>界面边界：如果用户把”曾有问题的商品”（进过冲突 &#x2F; 待补 &#x2F; 识别失败）放弃掉，那条”处理问题”的环<strong>永远到不了 100%</strong>——因为环的分母包含”曾进入过问题状态的”商品，而分子只认”就绪 &#x2F; 草稿”。用户视角已经没有待办了，环却还显示”待处理 N”。</p>
 <p>这不是 bug，是当前口径的后果，被记录了下来（后续可选：让”已放弃”计入分子，或在环旁加个小标记）。<strong>把它写进文档，比假装它不存在好</strong>——否则下次一定有人当 bug 报。</p>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
-<li>核心原则：<strong>事件就是状态</strong>——启动拉一次快照，之后只推事件，UI 与数据库是同一事件流的两个投影；</li>
-<li>推论：<strong>加事件字段必须同时改持久化与渲染层</strong>，否则静默不一致；</li>
-<li><strong>两条轴</strong>：采集状态落任务表，处理状态<strong>从商品状态派生、不落任务表</strong>（避免同步问题）；</li>
-<li><strong>占位行</strong>让”识别中”也能落库，重启可恢复，且与真实商品 key 空间隔离（失败占位后来废弃，改为只记 URL 行）；</li>
-<li>状态的<strong>单一真相源</strong>：落库时由主进程重新派生，并保护终态；<strong>瞬时态不能进终态保护列表</strong>；</li>
-<li>失败要<strong>语义分离</strong>：单条失败 ≠ 任务失败；<code>fetch_status</code> 与 <code>workflow_status</code> 分开；</li>
-<li>已知边界（放弃”曾有问题的”商品后处理环到不了 100%）<strong>写进文档</strong>，而不是留给下一个人当 bug 报。</li>
-</ul>
-<hr>
-<p><em>发表于 2026 年 9 月 · 标签: 事件驱动, 状态机, Electron, SQLite, 架构</em></p>
 
                 
               </div>

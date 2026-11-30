@@ -70,6 +70,10 @@
 
 
 
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
+
+
 
   <script id="theme-configs">
     var AsterXuTheme = window.AsterXuTheme || {};
@@ -639,7 +643,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          2.1k 字
+          1.9k 字
         
       </span>
     
@@ -650,7 +654,7 @@
         
         
         
-          18 分钟
+          16 分钟
         
       </span>
     
@@ -677,9 +681,7 @@
             
               <div class="markdown-body">
                 
-                <blockquote>
-<p>上传接口对 2KB、32MB、128MB、192MB 都返回 200，到 256MB 开始稳定 500；364MB 的真实安装包直接失败。第一反应是 multipart 上限，但配置里写的是 1000MB。真正的原因在 JVM 堆里，而且错误被 <code>catch (Exception)</code> 吞掉了。</p>
-</blockquote>
+                <p>上传接口对 2KB、32MB、128MB、192MB 都返回 200，到 256MB 开始稳定 500；364MB 的真实安装包直接失败。第一反应是 multipart 上限，但配置里写的是 1000MB。真正的原因在 JVM 堆里，而且错误被 <code>catch (Exception)</code> 吞掉了。</p>
 <h2 id="一、现象：按大小分层失败"><a href="#一、现象：按大小分层失败" class="headerlink" title="一、现象：按大小分层失败"></a>一、现象：按大小分层失败</h2><p>先把边界测出来，而不是猜：</p>
 <table>
 <thead>
@@ -736,15 +738,6 @@
 <li>调堆只能挪阈值。测试环境提到 2g 能过 256MB，但 364MB 在 2g 上依然没有余量，生产环境本来就是 2g，属于侥幸；</li>
 <li>改动的机器上没有 JDK 和本地 Maven 仓库，只做了静态复核（helper 签名、import、catch 顺序、输出同构性），编译与部署由另一侧完成。<strong>没有跑过的验证，不能写成已验证。</strong></li>
 </ul>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>这次故障的链条是：<strong>整包物化 → 堆不足 → Error 穿过 Exception catch → 通用 500</strong>。三个环节任何一个被提前处理，都不会演变成「配置看起来完全正确，但就是传不上去」。</p>
-<p>留三条可复用的经验：</p>
-<ol>
-<li><strong>按大小分层测试</strong>，先拿到失败边界，再决定怀疑方向；</li>
-<li><strong>配置以生效 profile 为准</strong>，不要拿仓库默认值下结论；</li>
-<li><strong>上传&#x2F;下载这类按大小线性的接口，默认按流式设计</strong>；<code>getBytes()</code> 只适合小文件，而且要把「多大算小」写进契约。</li>
-</ol>
-<hr>
-<p><em>发表于 2026 年 10 月 · 标签: JVM, OOM, 文件上传, 故障排查, Spring</em></p>
 
                 
               </div>

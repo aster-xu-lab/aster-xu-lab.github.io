@@ -23,26 +23,26 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="学习 CAP 时，理论是清楚的：网络分区时，一致性和可用性二选一。但真正落地到订单中台，&quot;三选二&quot;是错的——应该按操作类型分流，每条链路单独选。这篇讲 CAP 在订单场景的真实取舍。 先纠正一个常见误解。">
+    <meta name="description" content="库存预留要确认后才能承诺成功，订单下发可以延后。用订单中台的两个例子看清 CAP 的分区限制和业务补发的条件。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="从 CAP 到订单中台：最终一致架构的取舍与实践">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2026/07/15/2026-07-15-%E4%BB%8ECAP%E5%88%B0%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%8F%B0-%E6%9C%80%E7%BB%88%E4%B8%80%E8%87%B4%E6%9E%B6%E6%9E%84%E7%9A%84%E5%8F%96%E8%88%8D%E4%B8%8E%E5%AE%9E%E8%B7%B5/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="学习 CAP 时，理论是清楚的：网络分区时，一致性和可用性二选一。但真正落地到订单中台，&quot;三选二&quot;是错的——应该按操作类型分流，每条链路单独选。这篇讲 CAP 在订单场景的真实取舍。 先纠正一个常见误解。">
+<meta property="og:description" content="库存预留要确认后才能承诺成功，订单下发可以延后。用订单中台的两个例子看清 CAP 的分区限制和业务补发的条件。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/37874fde506184ea93684a19d4ffc589.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
 <meta property="article:published_time" content="2026-07-15T12:56:18.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-11-30T06:57:59.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="一致性">
 <meta property="article:tag" content="分布式">
 <meta property="article:tag" content="架构">
 <meta property="article:tag" content="订单中台">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/37874fde506184ea93684a19d4ffc589.png">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"从 CAP 到订单中台：最终一致架构的取舍与实践","datePublished":"2026-07-15T12:56:18.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/07/15/2026-07-15-%E4%BB%8ECAP%E5%88%B0%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%8F%B0-%E6%9C%80%E7%BB%88%E4%B8%80%E8%87%B4%E6%9E%B6%E6%9E%84%E7%9A%84%E5%8F%96%E8%88%8D%E4%B8%8E%E5%AE%9E%E8%B7%B5/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"从 CAP 到订单中台：最终一致架构的取舍与实践","datePublished":"2026-07-15T12:56:18.000Z","dateModified":"2026-11-30T06:57:59.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/07/15/2026-07-15-%E4%BB%8ECAP%E5%88%B0%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%8F%B0-%E6%9C%80%E7%BB%88%E4%B8%80%E8%87%B4%E6%9E%B6%E6%9E%84%E7%9A%84%E5%8F%96%E8%88%8D%E4%B8%8E%E5%AE%9E%E8%B7%B5/"}}</script>
   
   
   
@@ -68,6 +68,10 @@
     <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
   
 
+
+
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
 
 
 
@@ -639,7 +643,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          1.8k 字
+          1.1k 字
         
       </span>
     
@@ -650,7 +654,7 @@
         
         
         
-          16 分钟
+          9 分钟
         
       </span>
     
@@ -677,79 +681,43 @@
             
               <div class="markdown-body">
                 
-                <blockquote>
-<p>学习 CAP 时，理论是清楚的：网络分区时，一致性和可用性二选一。但真正落地到订单中台，”三选二”是错的——<strong>应该按操作类型分流</strong>，每条链路单独选。这篇讲 CAP 在订单场景的真实取舍。</p>
-</blockquote>
-<h2 id="一、CAP-不是”三选二”，是”分区时的二选一”"><a href="#一、CAP-不是”三选二”，是”分区时的二选一”" class="headerlink" title="一、CAP 不是”三选二”，是”分区时的二选一”"></a>一、CAP 不是”三选二”，是”分区时的二选一”</h2><p>先纠正一个常见误解。CAP 的正确表述：</p>
-<blockquote>
-<p>当网络分区发生时（P），系统必须在 <strong>C（一致性）</strong> 和 <strong>A（可用性）</strong> 之间选择——不能同时满足。</p>
-</blockquote>
-<p><strong>关键</strong>：没有分区时，C 和 A 可以同时满足。分区是”故障时刻”的权衡，不是”设计时”的单选题。</p>
-<p>所以落地的方式是：<strong>给每条操作链路单独定义”分区时怎么办”</strong>，而不是整个系统选一个。</p>
-<h2 id="二、订单中台的两类链路，两种选择"><a href="#二、订单中台的两类链路，两种选择" class="headerlink" title="二、订单中台的两类链路，两种选择"></a>二、订单中台的两类链路，两种选择</h2><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/37874fde506184ea93684a19d4ffc589.png#pic_center" srcset="/img/loading.gif" lazyload alt="订单中台的两类链路：CAP 不是三选二" width="1520" height="860"></p>
-<p>订单中台的操作为两类，分别做了不同取舍：</p>
+                <p>订单服务连不上库存服务时，下单接口该回什么？库存预留没有确认，接口不能承诺扣减成功。已经提交的订单需要发给下游，如果订单库还能写，就可以先落一条待发记录，等下游恢复。用户看到的是两种不同的处理结果。</p>
+<h2 id="CAP-说的是哪种保证"><a href="#CAP-说的是哪种保证" class="headerlink" title="CAP 说的是哪种保证"></a>CAP 说的是哪种保证</h2><p>在允许网络分区的模型里，<a target="_blank" rel="noopener" href="https://doi.org/10.1145/564585.564601">Gilbert 和 Lynch 的证明</a>说明，同一份分布式数据不能同时保证线性一致性和可用性。前者要求读写看起来像对同一份数据依次执行，并尊重已完成操作的先后关系。后者要求发往未故障节点的请求最终得到有效响应。少数分区拒绝提供写入服务，即使其他分区仍可处理请求，也已经放弃了这里的可用性保证。</p>
+<p>对订单中台来说，这个结论用来问清分区隔开了什么、哪项承诺受影响。资源预留和消息投递各有自己的失败模式，采用 TCC、Seata AT 或本地消息表本身，无法推出系统满足 CAP 中的哪项保证。</p>
+<h2 id="库存预留未确认时，订单能承诺什么"><a href="#库存预留未确认时，订单能承诺什么" class="headerlink" title="库存预留未确认时，订单能承诺什么"></a>库存预留未确认时，订单能承诺什么</h2><p>库存链路先守住业务约束。TCC 的 Try 负责预留资源，Confirm 和 Cancel 负责确认与释放。预留成功的判断以资源侧的结果为准。调用超时可能是尚未执行，也可能是已经完成但响应丢失，这时要保留事务状态，把结果标成处理中或待核对，并让重试使用同一个业务标识。明确失败后才能返回失败。Seata AT 则使用全局写锁和回滚日志处理参与事务的写入，隔离和故障恢复仍取决于配置及参与者。</p>
+<p>这里的要求是避免超卖和虚假确认。分段提交期间会有中间状态，Confirm 或 Cancel 也可能需要重试。用户可以看到明确的处理中，后续可以查询进度。</p>
+<h2 id="下游暂时不可达时，订单可以先受理到哪一步"><a href="#下游暂时不可达时，订单可以先受理到哪一步" class="headerlink" title="下游暂时不可达时，订单可以先受理到哪一步"></a>下游暂时不可达时，订单可以先受理到哪一步</h2><p>如果订单自身的提交条件已满足，且订单库仍能写入，业务记录与待发记录可以在同一个本地事务里提交。至此能确认的是<strong>本地订单和发送意图已持久化</strong>。仓储等下游的处理结果仍需等待。</p>
 <table>
 <thead>
 <tr>
-<th>链路</th>
-<th>例子</th>
-<th>分区时的选择</th>
-<th>方案</th>
+<th>阶段</th>
+<th>能确认的事</th>
+<th>失败后怎么处理</th>
 </tr>
 </thead>
 <tbody><tr>
-<td><strong>近似强一致链路</strong></td>
-<td>下单扣库存、发货确认</td>
-<td>宁可用性受损，也要一致性（CP 取向）</td>
-<td>TCC（应用层多段提交）、Seata AT</td>
+<td>提交本地事务</td>
+<td>订单与待发记录一同落库</td>
+<td>判断事务结果，重试沿用原业务标识</td>
 </tr>
 <tr>
-<td><strong>最终一致链路</strong></td>
-<td>订单下发下游、状态回传</td>
-<td>保可用，一致性靠最终收敛（AP）</td>
-<td>本地消息表、MQ + 幂等</td>
+<td>SyncTask 扫表发送</td>
+<td>得到 Broker 确认后标记已发</td>
+<td>保留未确认记录以便重试，确认丢失时可能重复发送</td>
+</tr>
+<tr>
+<td>下游应用状态</td>
+<td>业务状态写入成功后确认消费</td>
+<td>按事件标识或合法状态迁移保证重复消费无害</td>
+</tr>
+<tr>
+<td>对账</td>
+<td>发现源端与下游的差异</td>
+<td>对可修复差异补投，对持续失败的记录告警并处理</td>
 </tr>
 </tbody></table>
-<p><strong>核心原则：一致性等级跟着业务语义走，不跟着系统走。</strong></p>
-<h2 id="三、近似强一致链路：分区时拒绝，也不许错"><a href="#三、近似强一致链路：分区时拒绝，也不许错" class="headerlink" title="三、近似强一致链路：分区时拒绝，也不许错"></a>三、近似强一致链路：分区时拒绝，也不许错</h2><p>下单扣库存、发货确认这类，<strong>错一分都不行</strong>，所以选择 CP：</p>
-<ul>
-<li><strong>下单预占库存</strong>：TCC Try（预扣），分区时宁可下单失败，也不允许”扣了 A 库存却按 B 算”；</li>
-<li><strong>发货确认</strong>：TCC Confirm，确认资源；它给的是应用层多段提交的近似强一致，失败要重试&#x2F;补偿，最终仍靠幂等兜底。</li>
-</ul>
-<p><strong>口径说明</strong>：TCC 不是数据库意义上的严格强一致——它是应用层多段提交，靠 Try&#x2F;Confirm&#x2F;Cancel + 幂等 + 最终一致兜底。Seata AT 则是全局写锁&#x2F;冲突行串行化，不是可串行化隔离，也不会把所有并发都串行化。</p>
-<p><strong>代价</strong>：极端情况下（分区）这部分功能不可用——但这是正确的代价，因为”扣错库存”比”暂时不能下单”严重得多。</p>
-<h2 id="四、最终一致链路：分区时保可用，靠收敛"><a href="#四、最终一致链路：分区时保可用，靠收敛" class="headerlink" title="四、最终一致链路：分区时保可用，靠收敛"></a>四、最终一致链路：分区时保可用，靠收敛</h2><p>订单下发下游、状态回传这类，<strong>可以延迟但不能丢</strong>，所以选择 AP：</p>
-<ul>
-<li><strong>本地消息表</strong>：业务 + 写表同本地事务，定时扫表发 MQ——业务成功 ⟹ 消息一定在表里；</li>
-<li><strong>消费幂等</strong>：重复消费无害（按业务主键去重）；</li>
-<li><strong>对账兜底</strong>：定期比对 MySQL vs Doris，差异重投。</li>
-</ul>
-<p><strong>关键认知</strong>：AP 不是”放弃一致性”，是**”保证最终一致”**——瞬时不一致允许存在，靠幂等 + 对账收敛到一致。</p>
-<h2 id="五、分区时的具体处理"><a href="#五、分区时的具体处理" class="headerlink" title="五、分区时的具体处理"></a>五、分区时的具体处理</h2><p>订单中台在分区时怎么表现？</p>
-<figure class="highlight 1c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs 1c">网络分区（订单服务与库存服务断开）：<br>① 近似强一致链路（扣库存）→ 立即失败/拒绝，不返回假成功<br>② 最终一致链路（下发下游）→ 本地先落库（写消息表），分区恢复后补发<br>③ 用户看到<span class="hljs-string">&quot;下单失败&quot;</span>或<span class="hljs-string">&quot;订单处理中&quot;</span>——绝不允许<span class="hljs-string">&quot;下单成功但库存没扣&quot;</span><br></code></pre></td></tr></table></figure>
-
-<p><strong>分区时最重要的一条</strong>：<strong>不能让用户看到”部分成功”</strong>。宁可明确失败，也不给模糊的中间态。</p>
-<h2 id="六、最终一致的三个关键实现"><a href="#六、最终一致的三个关键实现" class="headerlink" title="六、最终一致的三个关键实现"></a>六、最终一致的三个关键实现</h2><p>AP 链路要真正收敛，三个机制缺一不可：</p>
-<ol>
-<li><strong>幂等</strong>：重复消费无害（唯一业务 key + DB 唯一约束 &#x2F; 状态机防重）——分布式下重复是常态；</li>
-<li><strong>对账</strong>：定期比对两侧，差异重投——增量同步有兜不住的概率，对账兜底；</li>
-<li><strong>可观测</strong>：同步链路的状态（待发&#x2F;已发&#x2F;失败&#x2F;重试）全程可见——否则”最终一致”成了”永远不一致”。</li>
-</ol>
-<p><strong>没有这三个，AP 就是”不保证一致”，不是”最终一致”。</strong></p>
-<h2 id="七、一条真实的链路复盘"><a href="#七、一条真实的链路复盘" class="headerlink" title="七、一条真实的链路复盘"></a>七、一条真实的链路复盘</h2><p>订单下发下游的完整链路，看它怎么落 AP：</p>
-<figure class="highlight mipsasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs mipsasm">下单（本地事务：写订单 + 写待发消息表）<br>→ <span class="hljs-keyword">SyncTask </span>扫表 → 发 MQ → 标记已发<br>→ 下游消费（幂等）→ 回传状态<br>→ 定期对账（比对差异，重投）<br></code></pre></td></tr></table></figure>
-
-<p><strong>每一环都在把”可能不一致”收敛回一致</strong>：本地消息表保证不丢、幂等保证不重、对账保证收敛。这就是”最终一致”的完整闭环。</p>
-<h2 id="八、诚实的边界"><a href="#八、诚实的边界" class="headerlink" title="八、诚实的边界"></a>八、诚实的边界</h2><p>CAP 是理论框架，落地时没有完美答案。我的经验是：<strong>一致性等级按业务语义分流 + 幂等对账兜底 + 分区时不给模糊中间态</strong>——这三条比纠结”选 C 还是选 A”更可落地。</p>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
-<li>CAP 不是”三选二”，是<strong>分区时的二选一</strong>，给每条链路单独定；</li>
-<li>订单中台分流：<strong>近似强一致链路（CP 取向）用 TCC&#x2F;AT，最终一致链路（AP）用本地消息表</strong>；</li>
-<li>分区时：<strong>不给”部分成功”的中间态</strong>，宁可明确失败；</li>
-<li>最终一致的三个关键：<strong>幂等 + 对账 + 可观测</strong>，缺一个就不是”最终一致”；</li>
-<li>落地原则：按业务语义分流，而不是整个系统选一个。</li>
-</ul>
-<hr>
-<p><em>发表于 2026 年 7 月 · 标签: CAP, 最终一致性, 订单中台, 架构, 分布式</em></p>
+<p>最终收敛依赖故障恢复、待发记录可重试、消费端能幂等应用事件，以及失败记录能被处理。对账能发现遗漏。订单库本身不可写、下游长期拒绝处理，或者人工补偿迟迟未完成时，这条链路仍可能持续处于未完成状态。</p>
+<p>拆分订单操作时，逐步标明三个结果就够了：什么可以确认成功，什么只能受理，什么需要在恢复后核对。关于资源预留和消息表如何组合，见<a href="/2026/08/20/2026-08-20-%E5%88%86%E5%B8%83%E5%BC%8F%E4%BA%8B%E5%8A%A1%E5%9C%A8%E8%AE%A2%E5%8D%95%E9%93%BE%E8%B7%AF%E7%9A%84%E7%BB%84%E5%90%88%E5%AE%9E%E8%B7%B5-TCC%E4%B8%8E%E6%9C%AC%E5%9C%B0%E6%B6%88%E6%81%AF%E8%A1%A8/">订单链路的 TCC 与本地消息表</a>。</p>
 
                 
               </div>

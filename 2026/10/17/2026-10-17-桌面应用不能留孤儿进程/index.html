@@ -70,6 +70,10 @@
 
 
 
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
+
+
 
   <script id="theme-configs">
     var AsterXuTheme = window.AsterXuTheme || {};
@@ -639,7 +643,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          1.9k 字
+          1.7k 字
         
       </span>
     
@@ -650,7 +654,7 @@
         
         
         
-          16 分钟
+          15 分钟
         
       </span>
     
@@ -677,9 +681,7 @@
             
               <div class="markdown-body">
                 
-                <blockquote>
-<p>用户关掉窗口，任务栏里还留着 Chromium；再打开一次，机器上多一份 JVM。这类问题不会立刻报错，但会一直吃内存、占端口，最后表现成「应用越用越卡」。这篇文章讲三类孤儿是怎么产生的，以及退出路径应该怎么设计。</p>
-</blockquote>
+                <p>用户关掉窗口，任务栏里还留着 Chromium；再打开一次，机器上多一份 JVM。这类问题不会立刻报错，但会一直吃内存、占端口，最后表现成「应用越用越卡」。这篇文章讲三类孤儿是怎么产生的，以及退出路径应该怎么设计。</p>
 <h2 id="一、孤儿从哪来：时序窗口"><a href="#一、孤儿从哪来：时序窗口" class="headerlink" title="一、孤儿从哪来：时序窗口"></a>一、孤儿从哪来：时序窗口</h2><p>这个应用启动时会拉起一个 Browser4 运行时（JVM），JVM 在启动后几秒内会自己开一个默认上下文的 Chromium。而平台 session 要到 10–20 秒才真正打开。</p>
 <p>最初的清理逻辑是<strong>在 session 打开时缓存 Chromium 路径</strong>，退出时按这个路径杀残留。问题就出在中间那个窗口：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">应用启动 → JVM 起来 → 默认 context 开 Chromium（约 2s）<br>        → 用户关窗（10s 前）→ 缓存还是空的 → kill 被跳过<br>        → session 根本没打开<br></code></pre></td></tr></table></figure>
@@ -758,15 +760,6 @@
 <li>崩溃退出的情况没有经过 <code>before-quit</code>，只能依赖下次启动时清理或系统回收，这一块没有做成强保证；</li>
 <li>长跑后的进程数量与句柄泄漏，还没有单独做长时观察。</li>
 </ul>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>孤儿进程的根因通常不是「杀不掉」，而是<strong>清理逻辑依赖了一个当时还不存在的状态</strong>。这次的三条修正可以复用：</p>
-<ol>
-<li><strong>路径尽早缓存，退出时再同步兜底</strong>；</li>
-<li><strong>按随包路径杀，不按进程名杀</strong>；</li>
-<li><strong>把「跳过」也写进日志</strong>，否则它和「失败」无法区分。</li>
-</ol>
-<p>顺带记住：进程生命周期不只包括进程本身，也包括它监听的地址。绑回环既是安全边界，也是用户体验。</p>
-<hr>
-<p><em>发表于 2026 年 10 月 · 标签: Electron, 进程管理, Chromium, JVM, 故障排查</em></p>
 
                 
               </div>

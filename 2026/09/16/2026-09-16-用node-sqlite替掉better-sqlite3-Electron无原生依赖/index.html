@@ -67,6 +67,10 @@
 
 
 
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
+
+
 
   <script id="theme-configs">
     var AsterXuTheme = window.AsterXuTheme || {};
@@ -636,7 +640,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          2.7k 字
+          2.3k 字
         
       </span>
     
@@ -647,7 +651,7 @@
         
         
         
-          23 分钟
+          20 分钟
         
       </span>
     
@@ -674,9 +678,7 @@
             
               <div class="markdown-body">
                 
-                <blockquote>
-<p>Electron 里做本地数据库，默认答案通常是 <code>better-sqlite3</code>。我最后用的是 Electron 内置的 <code>node:sqlite</code>。这篇讲为什么——核心不是”性能”，而是”不想让主进程背上原生模块”，以及随之而来的几个 schema 设计取舍。</p>
-</blockquote>
+                <p>Electron 里做本地数据库，默认答案通常是 <code>better-sqlite3</code>。我最后用的是 Electron 内置的 <code>node:sqlite</code>。这篇讲为什么——核心不是”性能”，而是”不想让主进程背上原生模块”，以及随之而来的几个 schema 设计取舍。</p>
 <h2 id="一、better-sqlite3-的隐性代价"><a href="#一、better-sqlite3-的隐性代价" class="headerlink" title="一、better-sqlite3 的隐性代价"></a>一、better-sqlite3 的隐性代价</h2><p><code>better-sqlite3</code> 很好用，但它是<strong>原生模块</strong>（native addon），这意味着：</p>
 <ul>
 <li>要按 <strong>Electron 的 ABI</strong> 重编译（<code>electron-rebuild</code> 那一套）；</li>
@@ -719,15 +721,6 @@
 <li>反规范化计数器是<strong>性能换一致性</strong>，一旦有重试 &#x2F; 占位 &#x2F; 迁移这类”非直线”操作，就会和真实行数偏离，必须靠文档约定而不是靠直觉。</li>
 <li>这套存储设计是<strong>按”桌面单机、按商家隔离”的场景</strong>做的（每个商家一个库文件、每库一套捕获目录）。它不适合”多端共享一个库”的场景。</li>
 </ul>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
-<li>选 <strong><code>node:sqlite</code>（内置）</strong> 而不是 <code>better-sqlite3</code>：<strong>主进程零原生依赖</strong>、<code>npmRebuild: false</code>，构建链路干净；前提是 Node ≥ 22.13，且 Electron 要 <strong>36.7.3+ &#x2F; 37.2.3+</strong>（更早的构建里 SQLite builtin 缺失），它仍是实验性 API；代价是 API 朴素、生态少；</li>
-<li>schema 演进靠<strong>幂等操作</strong>（<code>ensureColumn</code> &#x2F; <code>CREATE INDEX IF NOT EXISTS</code>），<strong>不靠版本号 gate</strong>；DDL 文档与代码必须同步；</li>
-<li><strong>证据（<code>product_json</code>）与人工复核（<code>review_json</code>）分开存</strong>，人工编辑不污染证据；投影列<strong>停写不删列</strong>做兼容；</li>
-<li>任务计数列是<strong>反规范化</strong>，不保证等于行数（重试 &#x2F; 占位 &#x2F; UPSERT 会漂移），<strong>不要拿来对账</strong>；</li>
-<li>外键<strong>有意不声明</strong>（PRAGMA 是 no-op），孤儿清理走应用 SQL——要在注释里写明”有意省略”。</li>
-</ul>
-<hr>
-<p><em>发表于 2026 年 9 月 · 标签: Electron, SQLite, node:sqlite, 原生模块, 打包</em></p>
 
                 
               </div>

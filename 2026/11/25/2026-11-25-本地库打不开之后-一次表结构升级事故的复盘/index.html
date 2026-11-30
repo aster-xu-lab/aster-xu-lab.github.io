@@ -23,16 +23,16 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="一次版本升级之后，应用能启动，窗口也在，但所有导入相关功能都没了：顶部显示「已登录」，任何操作都提示「请先登录」，重装也没用。最后在错误框里找到一行：IMPORT_IPC_INIT_FAILED: no such column: capture_rel_dir。这篇复盘讲三件事：旧库为什么会在升级后少一列，这一列为什么能让整块功能消失，以及最后怎么把「结构」变成一个可收敛的状态。">
+    <meta name="description" content="桌面应用升级后误报未登录，根因是旧 SQLite 缺列。复盘 IPC 注册中断、迁移校验和自增序列的处理边界。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="本地库打不开之后：一次表结构升级事故的复盘">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2026/11/25/2026-11-25-%E6%9C%AC%E5%9C%B0%E5%BA%93%E6%89%93%E4%B8%8D%E5%BC%80%E4%B9%8B%E5%90%8E-%E4%B8%80%E6%AC%A1%E8%A1%A8%E7%BB%93%E6%9E%84%E5%8D%87%E7%BA%A7%E4%BA%8B%E6%95%85%E7%9A%84%E5%A4%8D%E7%9B%98/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="一次版本升级之后，应用能启动，窗口也在，但所有导入相关功能都没了：顶部显示「已登录」，任何操作都提示「请先登录」，重装也没用。最后在错误框里找到一行：IMPORT_IPC_INIT_FAILED: no such column: capture_rel_dir。这篇复盘讲三件事：旧库为什么会在升级后少一列，这一列为什么能让整块功能消失，以及最后怎么把「结构」变成一个可收敛的状态。">
+<meta property="og:description" content="桌面应用升级后误报未登录，根因是旧 SQLite 缺列。复盘 IPC 注册中断、迁移校验和自增序列的处理边界。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
 <meta property="article:published_time" content="2026-11-25T12:27:36.000Z">
-<meta property="article:modified_time" content="2026-11-25T12:27:36.000Z">
+<meta property="article:modified_time" content="2026-11-30T06:57:59.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Electron">
 <meta property="article:tag" content="工程实践">
@@ -42,7 +42,7 @@
 <meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"本地库打不开之后：一次表结构升级事故的复盘","datePublished":"2026-11-25T12:27:36.000Z","dateModified":"2026-11-25T12:27:36.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/11/25/2026-11-25-%E6%9C%AC%E5%9C%B0%E5%BA%93%E6%89%93%E4%B8%8D%E5%BC%80%E4%B9%8B%E5%90%8E-%E4%B8%80%E6%AC%A1%E8%A1%A8%E7%BB%93%E6%9E%84%E5%8D%87%E7%BA%A7%E4%BA%8B%E6%95%85%E7%9A%84%E5%A4%8D%E7%9B%98/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"本地库打不开之后：一次表结构升级事故的复盘","datePublished":"2026-11-25T12:27:36.000Z","dateModified":"2026-11-30T06:57:59.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/11/25/2026-11-25-%E6%9C%AC%E5%9C%B0%E5%BA%93%E6%89%93%E4%B8%8D%E5%BC%80%E4%B9%8B%E5%90%8E-%E4%B8%80%E6%AC%A1%E8%A1%A8%E7%BB%93%E6%9E%84%E5%8D%87%E7%BA%A7%E4%BA%8B%E6%95%85%E7%9A%84%E5%A4%8D%E7%9B%98/"}}</script>
   
   
   
@@ -68,6 +68,10 @@
     <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
   
 
+
+
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
 
 
 
@@ -639,7 +643,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          4.3k 字
+          4.2k 字
         
       </span>
     
@@ -650,7 +654,7 @@
         
         
         
-          36 分钟
+          35 分钟
         
       </span>
     
@@ -677,11 +681,8 @@
             
               <div class="markdown-body">
                 
-                <blockquote>
-<p>一次版本升级之后，应用能启动，窗口也在，但所有导入相关功能都没了：顶部显示「已登录」，任何操作都提示「请先登录」。卸载重装也没用——因为用户数据不在安装目录里。</p>
-<p>最后在错误框里找到一行：<code>IMPORT_IPC_INIT_FAILED: no such column: capture_rel_dir</code>。这篇复盘讲三件事：旧库为什么会在升级后少一列，这一列为什么能让整块功能消失，以及最后怎么把「结构」变成一个可收敛的状态。</p>
-</blockquote>
-<h2 id="一、现象：不是功能坏了，是注册没跑完"><a href="#一、现象：不是功能坏了，是注册没跑完" class="headerlink" title="一、现象：不是功能坏了，是注册没跑完"></a>一、现象：不是功能坏了，是注册没跑完</h2><p>第一反应通常是「某个查询写错了」。但现场有三条互相矛盾的线索：</p>
+                <p>升级后窗口能开，界面显示已登录，导入入口却让用户重新登录。最后查到主进程在注册 IPC 时读到了缺列的旧库：<code>IMPORT_IPC_INIT_FAILED: no such column: capture_rel_dir</code>。旧库位于用户数据目录，重装应用不会补上这列。</p>
+<h2 id="一、导入-IPC-注册到一半中断"><a href="#一、导入-IPC-注册到一半中断" class="headerlink" title="一、导入 IPC 注册到一半中断"></a>一、导入 IPC 注册到一半中断</h2><p>第一反应通常是「某个查询写错了」。但现场有三条互相矛盾的线索：</p>
 <ul>
 <li>顶部商家芯片显示「已登录」；</li>
 <li>所有导入、任务、复核操作都提示「请先登录商家端」；</li>
@@ -736,40 +737,12 @@
 <li>判断与升级都失败时，应用应该怎么继续？</li>
 </ol>
 <h2 id="四、业界怎么做"><a href="#四、业界怎么做" class="headerlink" title="四、业界怎么做"></a>四、业界怎么做</h2><p>查了一圈同类产品，结论比想象中保守：</p>
-<table>
-<thead>
-<tr>
-<th>做法</th>
-<th>代表</th>
-<th>适用</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>迁移失败拒绝启动</td>
-<td>Room、Realm、Signal、Chrome&#x2F;Firefox</td>
-<td>持久业务数据</td>
-</tr>
-<tr>
-<td>破坏性重建</td>
-<td>Room <code>fallbackToDestructiveMigration</code></td>
-<td>缓存 &#x2F; 可重建数据，且要显式 opt-in</td>
-</tr>
-<tr>
-<td>只加列（additive-only）</td>
-<td>多数本地库</td>
-<td>向前兼容，旧版本代码不用改</td>
-</tr>
-<tr>
-<td>逐版本迁移</td>
-<td>Rails、Flyway、Room 迁移链</td>
-<td>数据语义需要按序转换</td>
-</tr>
-<tr>
-<td>更高版本门禁</td>
-<td>Chrome&#x2F;Firefox profile</td>
-<td>防止旧程序改写新数据</td>
-</tr>
-</tbody></table>
+<ul>
+<li><strong>按版本迁移</strong>。数据语义随版本变动时，依次执行有明确起点和终点的迁移。迁移失败应保留原文件和错误信息。</li>
+<li><strong>增加字段</strong>。保留旧字段和旧代码需要的结构，确认新增字段的默认值、约束和旧客户端的写入均兼容。</li>
+<li><strong>重建可再生数据</strong>。例如 <a target="_blank" rel="noopener" href="https://developer.android.com/training/data-storage/room/migrating-db-versions">Room 的破坏性迁移回退</a> 由应用显式启用。可重建的缓存和用户唯一副本需要不同的处理策略。</li>
+<li><strong>拒绝打开较新版本</strong>。旧客户端无法判断未知结构的含义时，提示升级并保留原库。</li>
+</ul>
 <p>两个容易被忽略的点：</p>
 <ul>
 <li><strong>「程序可用」是对外壳的要求，不是对持久数据的授权。</strong> 外壳永远能起来；数据要么迁移成功，要么原样保留并明确告知，不能静默清空。</li>
@@ -792,7 +765,8 @@
 <p><strong>漂移的表按列交集重建。</strong> 旧表重命名，按 canonical 建新表，然后用两边都有的列做 <code>INSERT ... SELECT</code>：</p>
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-keyword">ALTER TABLE</span> import_products RENAME <span class="hljs-keyword">TO</span> __legacy_import_products;<br><span class="hljs-keyword">CREATE TABLE</span> import_products ( ... );  <span class="hljs-comment">-- canonical</span><br><span class="hljs-keyword">INSERT INTO</span> import_products (a, b, c)<br>  <span class="hljs-keyword">SELECT</span> a, b, <span class="hljs-built_in">COALESCE</span>(c, <span class="hljs-string">&#x27;&#x27;</span>) <span class="hljs-keyword">FROM</span> __legacy_import_products;<br><span class="hljs-keyword">DROP</span> <span class="hljs-keyword">TABLE</span> __legacy_import_products;<br></code></pre></td></tr></table></figure>
 
-<p>行保留，未知的旧列被丢弃，缺失的列按声明恢复。<code>COALESCE</code> 处理「旧表允许 NULL、新表 NOT NULL」的情况；整表重建后自增 id 的最大值会把 <code>sqlite_sequence</code> 带上去，后续插入不会撞号。</p>
+<p>行按列映射保留。<code>COALESCE</code> 处理「旧表允许 NULL、新表 NOT NULL」的情况，上面的 SQL 只展示复制步骤。有外键、触发器或视图依赖时，应按 <a target="_blank" rel="noopener" href="https://sqlite.org/lang_altertable.html#making_other_kinds_of_table_schema_changes">SQLite 的重建顺序</a>处理依赖并校验。</p>
+<p>如果自增 ID 离开本表后还需要保持历史唯一，迁移得在事务中记下旧表的 <code>sqlite_sequence.seq</code>，显式复制仍存的 ID，再让新表序列至少达到旧上限和现存最大 ID 中较高的那个。只复制现存行会漏掉删过的最大 ID。例如旧表曾分配到 100，删掉后只剩 ID 10，重建再插入可能拿到 11。后面报告的夹具覆盖了文中列出的重建用例，历史最大 ID 已删除的形态需单独验证。</p>
 <p><strong>重置只针对真正的旧模型。</strong> 不能只看版本号——版本标记可能丢失。判定条件是「是否缺实例模型的两张表」，缺了才说明是 pre-v10 的结构；只是丢了标记、但结构已经是新的库，只补版本号，不重建。</p>
 <p><strong>更高版本不碰。</strong> 如果库的版本高于当前程序，说明它由更新的客户端写入。这时对齐等于降级，会丢掉未来列。正确做法是拒绝打开、文件原样保留，让用户去装对应版本。</p>
 <p><strong>失败也要分层。</strong> 读不了的文件隔离后新建；能读但不能升级的（比如约束冲突）也隔离，而不是让每次启动都失败。隔离前先移 <code>-wal/-shm/-journal</code>，再移主库——Windows 上连接没关就改名会 <code>EBUSY</code>。</p>
@@ -818,7 +792,7 @@
 <li>旧库迁移的两种形态（pre-v10 与 v10 缺列）。</li>
 </ul>
 <p>另外用真实应用跑了七组构造的 <code>userData</code>：正常库、缺列库、旧库迁移、损坏文件、更高版本、丢版本标记。每组都在退出后直接读 SQLite 和备份文件核对，而不只看界面。</p>
-<p>已经验证的：结构收敛、行保留、备份与隔离文件、未来版本不被改写、应用在所有故障形态下都能启动。</p>
+<p>已经验证的：结构收敛、行保留、备份与隔离文件、未来版本不被改写、应用在本次试跑覆盖的故障形态下能启动。</p>
 <p>没有验证的：真实安装包从旧版本升级的完整路径、Windows 上的坏库恢复、以及登录后提示的补发。这三项单独列在测试报告的「未验证」里，不用离线通过去替代。</p>
 <h2 id="八、几个可以带走的判断"><a href="#八、几个可以带走的判断" class="headerlink" title="八、几个可以带走的判断"></a>八、几个可以带走的判断</h2><ul>
 <li><code>CREATE TABLE IF NOT EXISTS</code> 不是迁移。它只负责「表不存在时建表」，不负责「表存在时对齐」。</li>
@@ -826,13 +800,6 @@
 <li>失败时的第一优先级不是「让开」，而是「别丢」；第二优先级才是「能开」。两者都要，但顺序不能反。</li>
 <li>单个组件的异常，不要让它沿着调用链变成另一种语义。SQL 错误不该显示成「未登录」。</li>
 </ul>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ol>
-<li>本地库升级的核心不是写一条 ALTER，而是让「任意起始结构」都有确定的收敛路径。</li>
-<li>判断是否重置，依据结构特征而不是单一版本号；判断是否降级，依据版本方向而不是「能不能打开」。</li>
-<li>应用可用与数据安全可以同时满足：读不了就隔离、保留文件、说清原因；能做就重建、保留行、留好备份。</li>
-</ol>
-<hr>
-<p><em>发表于 2026 年 11 月 · 标签: Electron, 数据库, 故障排查, 工程实践</em></p>
 
                 
               </div>

@@ -23,16 +23,16 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="如果你家楼下早餐店的老板告诉你：&quot;我们平均出餐时间是30秒&quot;，你是不是觉得还挺快的？但如果我告诉你——这家店的油条需要1秒做好，但一碗豆腐脑要等20分钟，你还会觉得快吗？ 这就是平均值的陷阱。 你点的如果是油条（90%的订单），那确实快。但你只要点过一次豆腐脑，你下次大概率就不会再来了。">
+    <meta name="description" content="用 100 次请求说明均值和 p99 各自能看到什么，再用订单查询案例和 Prometheus 直方图观察延迟分布。">
 <meta property="og:type" content="article">
-<meta property="og:title" content="DDIA-02-性能指标的迷思：为什么p99比平均值重要得多">
+<meta property="og:title" content="DDIA-02：用 p99、均值和超时比例观察订单查询">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2023/07/14/2023-07-14-DDIA-02-p99%E6%AF%94%E5%B9%B3%E5%9D%87%E5%80%BC%E9%87%8D%E8%A6%81/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="如果你家楼下早餐店的老板告诉你：&quot;我们平均出餐时间是30秒&quot;，你是不是觉得还挺快的？但如果我告诉你——这家店的油条需要1秒做好，但一碗豆腐脑要等20分钟，你还会觉得快吗？ 这就是平均值的陷阱。 你点的如果是油条（90%的订单），那确实快。但你只要点过一次豆腐脑，你下次大概率就不会再来了。">
+<meta property="og:description" content="用 100 次请求说明均值和 p99 各自能看到什么，再用订单查询案例和 Prometheus 直方图观察延迟分布。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
 <meta property="article:published_time" content="2023-07-14T15:08:32.000Z">
-<meta property="article:modified_time" content="2026-11-19T11:31:15.000Z">
+<meta property="article:modified_time" content="2026-11-30T06:47:56.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="DDIA">
 <meta property="article:tag" content="可观测性">
@@ -42,11 +42,11 @@
 <meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-02-性能指标的迷思：为什么p99比平均值重要得多","datePublished":"2023-07-14T15:08:32.000Z","dateModified":"2026-11-19T11:31:15.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/07/14/2023-07-14-DDIA-02-p99%E6%AF%94%E5%B9%B3%E5%9D%87%E5%80%BC%E9%87%8D%E8%A6%81/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-02：用 p99、均值和超时比例观察订单查询","datePublished":"2023-07-14T15:08:32.000Z","dateModified":"2026-11-30T06:47:56.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/07/14/2023-07-14-DDIA-02-p99%E6%AF%94%E5%B9%B3%E5%9D%87%E5%80%BC%E9%87%8D%E8%A6%81/"}}</script>
   
   
   
-  <title>DDIA-02-性能指标的迷思：为什么p99比平均值重要得多 - AsterXu Lab</title>
+  <title>DDIA-02：用 p99、均值和超时比例观察订单查询 - AsterXu Lab</title>
 
   <link  rel="stylesheet" href="/lib/bootstrap/4.6.1/css/bootstrap.min.css" integrity="sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx" />
 
@@ -68,6 +68,10 @@
     <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
   
 
+
+
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
 
 
 
@@ -619,7 +623,7 @@
         <div id="board">
           <header class="ax-post-head">
             <p class="ax-eyebrow">DDIA</p>
-            <h1 class="ax-post-head__title">DDIA-02-性能指标的迷思：为什么p99比平均值重要得多</h1>
+            <h1 class="ax-post-head__title">DDIA-02：用 p99、均值和超时比例观察订单查询</h1>
             <div class="ax-post-head__meta">
               
   <div>
@@ -639,7 +643,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          7.2k 字
+          6k 字
         
       </span>
     
@@ -650,7 +654,7 @@
         
         
         
-          61 分钟
+          51 分钟
         
       </span>
     
@@ -672,69 +676,46 @@
             </details>
           
           <article class="post-content ax-prose">
-            <p id="seo-header">DDIA-02-性能指标的迷思：为什么p99比平均值重要得多</p>
+            <p id="seo-header">DDIA-02：用 p99、均值和超时比例观察订单查询</p>
             
             
               <div class="markdown-body">
                 
-                <h2 id="引言"><a href="#引言" class="headerlink" title="引言"></a>引言</h2><p>如果你家楼下早餐店的老板告诉你：”我们平均出餐时间是30秒”，你是不是觉得还挺快的？但如果我告诉你——这家店的油条需要1秒做好，但一碗豆腐脑要等20分钟，你还会觉得快吗？</p>
-<p>这就是平均值的陷阱。</p>
-<p>你点的如果是油条（90%的订单），那确实快。但你只要点过一次豆腐脑，你下次大概率就不会再来了。而那个点了豆腐脑就走的顾客，可能恰好是你老板。</p>
-<p>在分布式系统里也是一样：平均响应时间看起来很美，但p99（99分位延迟）才是真正衡量用户体验的指标。今天我们就来聊一聊，为什么<strong>平均值是分布式系统里最会骗人的统计量</strong>，以及如何在实战中真正用好分位数。</p>
-<hr>
-<h2 id="一、平均值：温柔的陷阱"><a href="#一、平均值：温柔的陷阱" class="headerlink" title="一、平均值：温柔的陷阱"></a>一、平均值：温柔的陷阱</h2><h3 id="1-1-一个直觉反例"><a href="#1-1-一个直觉反例" class="headerlink" title="1.1 一个直觉反例"></a>1.1 一个直觉反例</h3><p>假设你的接口在100次请求中有99次在10ms返回，有1次因为Full GC花了10秒。平均值是多少？</p>
-<figure class="highlight tap"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs tap">(99 *<span class="hljs-number"> 10 </span>+<span class="hljs-number"> 1 </span>* 10000) /<span class="hljs-number"> 100 </span>= 109.9ms<br></code></pre></td></tr></table></figure>
-
-<p>109.9ms——看起来还不错？但这个数字<a target="_blank" rel="noopener" href="https://zh.wikipedia.org/wiki/%E5%88%86%E4%BD%8D%E6%95%B0">失去了意义</a>。对于那99个用户来说，它<strong>高估了10倍</strong>；对于那一个倒霉的用户来说，它又<a target="_blank" rel="noopener" href="https://zhuanlan.zhihu.com/p/607848481"><strong>低估了90倍</strong></a>。</p>
-<p>在统计上，这类响应时间分布通常符合<strong>长尾分布</strong>（Long-tail distribution）。少数的慢请求可能因为各种原因——GC停顿、锁竞争、磁盘I&#x2F;O抖动、网络重传——而被拖到离谱的程度。这些离群值在平均值计算中会被99%的正常请求稀释掉，但它们对用户体验的伤害是100%的。</p>
-<h3 id="1-2-长尾效应：为什么1-能影响100-的用户？"><a href="#1-2-长尾效应：为什么1-能影响100-的用户？" class="headerlink" title="1.2 长尾效应：为什么1%能影响100%的用户？"></a>1.2 长尾效应：为什么1%能影响100%的用户？</h3><p>Google在2013年发表了一篇著名的论文《The Tail at Scale》，里面提到一个反直觉的事实：</p>
+                <h2 id="一、100-次请求里有一次卡了-10-秒"><a href="#一、100-次请求里有一次卡了-10-秒" class="headerlink" title="一、100 次请求里有一次卡了 10 秒"></a>一、100 次请求里有一次卡了 10 秒</h2><p>假设 99 次请求在 10ms 返回，有 1 次耗时 10 秒，平均延迟是 109.9ms。它反映总体耗时，但不能告诉我们有多少请求卡住。这个样本的 p99 也可能看不到最慢的一次，具体取决于分位数算法。</p>
+<h3 id="并行扇出如何放大长尾"><a href="#并行扇出如何放大长尾" class="headerlink" title="并行扇出如何放大长尾"></a>并行扇出如何放大长尾</h3><p>Google在2013年发表了一篇著名的论文《The Tail at Scale》，里面提到一个反直觉的事实：</p>
 <blockquote>
 <p>在大型在线服务中，如果一个请求需要从几十台甚至上百台服务器并行获取数据再组装返回，那么即使每台服务器只有1%的请求是慢的，用户的<strong>整体请求慢下来的概率也会被急剧放大</strong>。</p>
 </blockquote>
-<p>举例说明：假设你的订单详情页面需要从10个微服务获取数据，每个服务有1%的概率响应超过1秒。那么用户最终看到页面变慢（超过1秒）的概率是多少？</p>
+<p>假设订单详情并行调用 10 个服务，必须等齐才返回，而且每个调用超 1 秒的概率都是 1%，慢调用相互独立。至少一个调用超 1 秒的概率是：</p>
 <figure class="highlight basic"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs basic"><span class="hljs-symbol">1 </span>- (<span class="hljs-number">0.99</span>)^<span class="hljs-number">10</span> ≈ <span class="hljs-number">9.56</span>%<br></code></pre></td></tr></table></figure>
 
-<p>从1%变成了接近10%。如果调用链上有50个服务呢？这个概率暴涨到39.5%。你的每一个服务都可以拍着胸脯说”我99%的请求都在x毫秒内完成”，但用户的体验是——<strong>每三次访问就有一次卡顿</strong>。</p>
-<p>这就是为什么平均响应时间看起来OK，但老板却告诉你”首页打开好慢”的原因。</p>
-<hr>
-<h2 id="二、分位数：真正懂你的统计量"><a href="#二、分位数：真正懂你的统计量" class="headerlink" title="二、分位数：真正懂你的统计量"></a>二、分位数：真正懂你的统计量</h2><h3 id="2-1-p50-p95-p99-p999-是什么？"><a href="#2-1-p50-p95-p99-p999-是什么？" class="headerlink" title="2.1 p50 &#x2F; p95 &#x2F; p99 &#x2F; p999 是什么？"></a>2.1 p50 &#x2F; p95 &#x2F; p99 &#x2F; p999 是什么？</h3><p>分位数（Percentile）的定义很简单：</p>
-<ul>
-<li><strong>p50（中位数）</strong>：50%的请求响应时间低于这个值。它告诉你”大多数人感觉怎么样”。</li>
-<li><strong>p95</strong>：95%的请求低于这个值。它告诉你”绝大部分人感觉怎么样”。</li>
-<li><strong>p99</strong>：99%的请求低于这个值。它告诉你”最差的1%用户感觉怎么样”。</li>
-<li><strong>p999</strong>：99.9%的请求低于这个值。它告诉你”几乎没有人会超过这个值”。</li>
-</ul>
-<p>回到开头的早餐店例子：</p>
+<p>50 个独立调用时，同一算法得到约 39.5%。共享依赖或同一时段的流量尖峰可能引入相关性，实际概率应以端到端数据为准。</p>
+<h2 id="二、怎样读一个分位数"><a href="#二、怎样读一个分位数" class="headerlink" title="二、怎样读一个分位数"></a>二、怎样读一个分位数</h2><p>把 100 个延迟从小到大排列。按最近秩法，p99 取第 99 个，p99.9 取第 100 个。有并列值时，读作「至少约 99% 的观测值在这个值或以下」。其他样本分位数算法可能做插值，监控系统还可能根据直方图估算，所以需要标注算法和样本量。</p>
 <table>
 <thead>
 <tr>
 <th>指标</th>
-<th>响应时间</th>
-<th>解读</th>
+<th align="right">这 100 次请求的结果</th>
 </tr>
 </thead>
 <tbody><tr>
 <td>平均值</td>
-<td>~110ms</td>
-<td>看起来还行</td>
+<td align="right">109.9ms</td>
 </tr>
 <tr>
-<td>p50</td>
-<td>10ms</td>
-<td>大部分用户很快</td>
+<td>p50、p95、p99（最近秩）</td>
+<td align="right">10ms</td>
 </tr>
 <tr>
-<td>p99</td>
-<td>10,000ms</td>
-<td><strong>有1%的用户等了10秒！</strong></td>
+<td>p99.9（最近秩）</td>
+<td align="right">10,000ms</td>
 </tr>
 <tr>
-<td>p99.9</td>
-<td>10,000ms</td>
-<td>同上，极端情况</td>
+<td>超过 1 秒的请求比例</td>
+<td align="right">1%</td>
 </tr>
 </tbody></table>
-<p>p99直接暴露了平均值掩盖的问题。这就是为什么在监控系统中，<strong>p99比平均值重要得多</strong>。</p>
+<p>这组数据适合用超时比例或最高值补充 p99。p99 给出的始终是请求分布上的一个位置，不能代替最慢那组请求的耗时，也无法直接换成受影响用户数。</p>
 <h3 id="2-2-不同分位数的适用场景"><a href="#2-2-不同分位数的适用场景" class="headerlink" title="2.2 不同分位数的适用场景"></a>2.2 不同分位数的适用场景</h3><table>
 <thead>
 <tr>
@@ -771,7 +752,7 @@
 <li>下单接口：p99 &lt; 500ms</li>
 <li>支付回调：p99 &lt; 200ms（涉及资金，必须快）</li>
 </ul>
-<p>注意：下单接口用了p99而不是p95。为什么？因为<strong>下不了单的用户是最愤怒的用户</strong>。一个浏览商品的用户可能不会因为多等200毫秒而离开，但一个卡在支付环节的用户几乎一定会投诉。</p>
+<p>这些是示例阈值。实际目标要结合业务容忍度、样本量和观察窗口，并同时监控超时和失败率。</p>
 <hr>
 <h2 id="三、实战：订单中心慢SQL治理"><a href="#三、实战：订单中心慢SQL治理" class="headerlink" title="三、实战：订单中心慢SQL治理"></a>三、实战：订单中心慢SQL治理</h2><h3 id="3-1-背景"><a href="#3-1-背景" class="headerlink" title="3.1 背景"></a>3.1 背景</h3><p>我在电商中台负责订单中心时，日订单峰值约130万（历史峰值口径，主口径见订单中台系列）。系统表面上看没什么问题——接口平均响应时间在200ms以内，TPS也正常。但老板反馈了一个现象：<strong>偶尔会有用户投诉下单页面卡住十几秒</strong>。</p>
 <p>拉出Grafana一看，平均响应时间那条线确实平平稳稳，但一切换到p99——曲线宛如心电图。平均响应200ms，p99却稳定在5-8秒，偶尔飙到15秒以上。</p>
@@ -780,7 +761,7 @@
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-keyword">SELECT</span> o.<span class="hljs-operator">*</span>, oi.<span class="hljs-operator">*</span> <br><span class="hljs-keyword">FROM</span> t_order o<br><span class="hljs-keyword">LEFT</span> <span class="hljs-keyword">JOIN</span> t_order_item oi <span class="hljs-keyword">ON</span> o.order_id <span class="hljs-operator">=</span> oi.order_id<br><span class="hljs-keyword">WHERE</span> o.user_id <span class="hljs-operator">=</span> ? <br>  <span class="hljs-keyword">AND</span> o.create_time <span class="hljs-operator">&gt;=</span> ?<br>  <span class="hljs-keyword">AND</span> o.create_time <span class="hljs-operator">&lt;=</span> ?<br><span class="hljs-keyword">ORDER</span> <span class="hljs-keyword">BY</span> o.create_time <span class="hljs-keyword">DESC</span><br>LIMIT <span class="hljs-number">20</span>;<br></code></pre></td></tr></table></figure>
 
 <p>表说明：当时 <code>t_order</code> 约 5000 万行，<code>t_order_item</code>约2亿行。索引是有的——<code>idx_user_create(user_id, create_time)</code>。在9000次查询中，大部分查询的用户订单很少（几十单），索引命中后几十毫秒就返回。但有一些用户——你猜是谁——是大客户或运营人员，历史订单好几万单。对这种用户，这条SQL需要扫描几万行数据后再JOIN，执行时间轻松超过3秒。</p>
-<p>平均值看不到这个问题，因为”大客户”在用户数量中占比不到1%。但p99把他们抓得明明白白。</p>
+<p>判断慢请求是否集中在大客户，需要按查询条件、扫描行数或客户量级分组，核对样本。全局分位数本身无法识别受影响的是哪群用户。</p>
 <h3 id="3-3-治理方案"><a href="#3-3-治理方案" class="headerlink" title="3.3 治理方案"></a>3.3 治理方案</h3><p>我们采取的手段按优先级排列如下：</p>
 <p><strong>第一层：慢查询索引优化</strong></p>
 <p>对大订单量用户的分析发现，SQL的瓶颈在于<code>WHERE user_id + create_time范围</code>后的排序和JOIN。</p>
@@ -822,10 +803,10 @@
 <td>99.5%</td>
 </tr>
 <tr>
-<td>接口p99延迟</td>
-<td>5-8秒</td>
+<td>订单查询 p99</td>
+<td>5–8 秒</td>
 <td>480ms</td>
-<td>94%</td>
+<td>约 90%–94%</td>
 </tr>
 <tr>
 <td>接口平均延迟</td>
@@ -840,17 +821,17 @@
 <td>55%</td>
 </tr>
 </tbody></table>
-<p>最有意思的是最后一行：平均延迟从200ms降到85ms，降幅只有57.5%——单看这个数字，你甚至可能觉得”还行，原来也不差”。但p99从8秒降到480ms，这才是真实改善的用户体验。<strong>那些等了8秒的用户，在优化后终于只需要等半秒了。</strong></p>
+<p>复盘里，订单查询延迟的尾部降幅大于均值。这组前后观测用于描述分布变化，窗口与原始样本未随文保留。比较时应固定接口、窗口和流量范围，同一分位上的两个值也不能追踪到同一批用户。</p>
 <hr>
 <h2 id="四、监控工具：Prometheus-Grafana"><a href="#四、监控工具：Prometheus-Grafana" class="headerlink" title="四、监控工具：Prometheus + Grafana"></a>四、监控工具：Prometheus + Grafana</h2><h3 id="4-1-为什么不用平均值做监控？"><a href="#4-1-为什么不用平均值做监控？" class="headerlink" title="4.1 为什么不用平均值做监控？"></a>4.1 为什么不用平均值做监控？</h3><p>我再强调一遍重点：如果你的告警规则写的是”平均响应时间 &gt; 500ms”，那你永远无法及时发现系统的劣化。假设你的服务在低峰期一切正常，高峰期来了几个大客户查询把一小部分请求拖到5秒，平均值可能只是从100ms变成150ms——依然低于500ms，告警不会触发，但已经有用户开始投诉了。</p>
-<h3 id="4-2-Histogram分位数的配置"><a href="#4-2-Histogram分位数的配置" class="headerlink" title="4.2 Histogram分位数的配置"></a>4.2 Histogram分位数的配置</h3><p>Prometheus提供了Histogram类型，可以精确计算分位数：</p>
+<h3 id="4-2-Histogram分位数的配置"><a href="#4-2-Histogram分位数的配置" class="headerlink" title="4.2 Histogram分位数的配置"></a>4.2 Histogram分位数的配置</h3><p>Prometheus 可以用直方图估算分位数。估算精度受桶边界和样本分布影响：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">// Micrometer埋点</span><br><span class="hljs-meta">@RestController</span><br><span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">OrderController</span> &#123;<br>    <br>    <span class="hljs-keyword">private</span> <span class="hljs-keyword">final</span> Timer orderQueryTimer;<br>    <br>    <span class="hljs-keyword">public</span> <span class="hljs-title function_">OrderController</span><span class="hljs-params">(MeterRegistry registry)</span> &#123;<br>        <span class="hljs-built_in">this</span>.orderQueryTimer = Timer.builder(<span class="hljs-string">&quot;order.query.latency&quot;</span>)<br>            .description(<span class="hljs-string">&quot;订单查询延迟&quot;</span>)<br>            .publishPercentiles(<span class="hljs-number">0.5</span>, <span class="hljs-number">0.95</span>, <span class="hljs-number">0.99</span>) <span class="hljs-comment">// 预计算分位数</span><br>            .publishPercentileHistogram()         <span class="hljs-comment">// 启用直方图</span><br>            .minimumExpectedValue(Duration.ofMillis(<span class="hljs-number">1</span>))<br>            .maximumExpectedValue(Duration.ofSeconds(<span class="hljs-number">10</span>))<br>            .serviceLevelObjectives(<br>                Duration.ofMillis(<span class="hljs-number">10</span>),<br>                Duration.ofMillis(<span class="hljs-number">50</span>),<br>                Duration.ofMillis(<span class="hljs-number">100</span>),<br>                Duration.ofMillis(<span class="hljs-number">200</span>),<br>                Duration.ofMillis(<span class="hljs-number">500</span>),<br>                Duration.ofMillis(<span class="hljs-number">1000</span>),<br>                Duration.ofMillis(<span class="hljs-number">3000</span>),<br>                Duration.ofMillis(<span class="hljs-number">10000</span>)<br>            )<br>            .register(registry);<br>    &#125;<br>    <br>    <span class="hljs-meta">@GetMapping(&quot;/api/orders&quot;)</span><br>    <span class="hljs-keyword">public</span> List&lt;Order&gt; <span class="hljs-title function_">getOrders</span><span class="hljs-params">(<span class="hljs-meta">@RequestParam</span> Long userId)</span> &#123;<br>        <span class="hljs-keyword">return</span> orderQueryTimer.record(() -&gt; orderService.query(userId));<br>    &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
 
 <p>关键配置说明：</p>
 <ul>
 <li><strong><code>publishPercentileHistogram()</code></strong>：让Micrometer发送完整的直方图数据给Prometheus，这样你可以在Grafana里计算任意分位数</li>
 <li><strong><code>serviceLevelObjectives()</code></strong>：定义了直方图的桶边界。桶的设计很重要——如果你只设置了[100ms, 500ms]两个桶，那一个3秒的请求和10秒的请求都在同一个桶里，你无法区分</li>
-<li><strong><code>minimumExpectedValue</code>和<code>maximumExpectedValue</code></strong>：如果实际延迟超出预期范围，会被裁切，所以设置要覆盖真实的取值范围</li>
+<li><strong><code>minimumExpectedValue</code>和<code>maximumExpectedValue</code></strong>：用于限制自动生成的直方图桶范围，决定在哪段延迟上有可用的分辨率</li>
 </ul>
 <h3 id="4-3-Grafana查询和可视化"><a href="#4-3-Grafana查询和可视化" class="headerlink" title="4.3 Grafana查询和可视化"></a>4.3 Grafana查询和可视化</h3><p>在Grafana中，利用Prometheus的<code>histogram_quantile()</code>函数计算分位数：</p>
 <figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs promql"># p99 订单查询延迟（1分钟窗口）<br>histogram_quantile(0.99, <br>  rate(order_query_latency_seconds_bucket[1m])<br>)<br><br># p95 <br>histogram_quantile(0.95, <br>  rate(order_query_latency_seconds_bucket[1m])<br>)<br><br># p50<br>histogram_quantile(0.50, <br>  rate(order_query_latency_seconds_bucket[1m])<br>)<br></code></pre></td></tr></table></figure>
@@ -861,7 +842,7 @@
 <p>告警规则应该是这样的：</p>
 <figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs yaml"><span class="hljs-attr">groups:</span><br>  <span class="hljs-bullet">-</span> <span class="hljs-attr">name:</span> <span class="hljs-string">order_latency</span><br>    <span class="hljs-attr">rules:</span><br>      <span class="hljs-bullet">-</span> <span class="hljs-attr">alert:</span> <span class="hljs-string">OrderQueryP99High</span><br>        <span class="hljs-attr">expr:</span> <span class="hljs-string">histogram_quantile(0.99,</span> <br>                <span class="hljs-string">rate(order_query_latency_seconds_bucket[5m]))</span> <span class="hljs-string">&gt;</span> <span class="hljs-number">1.0</span><br>        <span class="hljs-attr">for:</span> <span class="hljs-string">5m</span><br>        <span class="hljs-attr">labels:</span><br>          <span class="hljs-attr">severity:</span> <span class="hljs-string">critical</span><br>        <span class="hljs-attr">annotations:</span><br>          <span class="hljs-attr">summary:</span> <span class="hljs-string">&quot;订单查询p99超过1秒&quot;</span><br>          <span class="hljs-attr">description:</span> <span class="hljs-string">&quot;过去5分钟p99延迟为 <span class="hljs-template-variable">&#123;&#123; $value &#125;&#125;</span>秒，请检查数据库和下游服务&quot;</span><br>      <br>      <span class="hljs-comment"># 注意：我们没有对平均值设置告警！</span><br></code></pre></td></tr></table></figure>
 
-<p><strong>最后一条注释是关键。</strong> 我们的告警只设置在p99上，平均值只是一个参考线。如果p99飙升但平均值没变，你有责任去追查那1%的慢请求，而不是指着平均值的仪表盘说”一切正常”。</p>
+<p><strong>排查时看同一窗口的请求量、超时比例和延迟桶。</strong> p99 跳高时，可以从尾部样本进入链路追踪。多实例计算整体分位数时，先按 <code>le</code> 汇总桶计数，再取分位数。</p>
 <hr>
 <h2 id="五、长尾优化的通用手段"><a href="#五、长尾优化的通用手段" class="headerlink" title="五、长尾优化的通用手段"></a>五、长尾优化的通用手段</h2><p>回顾一下我们治理慢SQL的手段，可以提炼出一套通用的长尾优化方法论：</p>
 <table>
@@ -911,24 +892,7 @@
 <p>其中<strong>冗余请求</strong>（Hedged Requests）是一个值得展开的技巧。Google在论文中提到，如果你同时向两台服务器发送同一个查询，取先返回的结果，那么你被打到慢服务器的概率从1%降到了0.01%（1% × 1%）。代价是多了一倍的请求量，但对于极低延迟要求的场景（如搜索引擎），这是值得的。</p>
 <p>在实战中，我们不需要这么激进。更常用的做法是<strong>备份请求</strong>：在正常超时时间的90%时，如果没有返回，再发一个请求到另一台服务器。这在不显著增加负载的情况下，大幅降低长尾延迟。</p>
 <hr>
-<h2 id="六、结尾：那个等了8秒的用户"><a href="#六、结尾：那个等了8秒的用户" class="headerlink" title="六、结尾：那个等了8秒的用户"></a>六、结尾：那个等了8秒的用户</h2><p>回想我们优化前，订单中心日均1124条慢SQL，p99达到8秒。这意味着什么？</p>
-<p>日订单峰值130万（历史口径），p99就是每天有<strong>13000次请求</strong>（约1.3万次）的用户体验是——点了”提交订单”按钮后，页面转圈转了8秒。</p>
-<p>每天有一万三千次机会，让用户怀疑你的系统是不是挂了。</p>
-<p>每天有一万三千次机会，让用户觉得”下次换个平台吧”。</p>
-<p>每天有一万三千次机会，让某个刚好在老板电脑旁看你系统演示的同事陷入尴尬的沉默。</p>
-<p>你监控大盘上那条光滑的蓝色平均线，在那一刻什么也帮不了你。</p>
-<p><strong>关注p99，就是关注最差的用户体验。而那个体验最差的用户，可能是你的老板、你的投资人，或是一个本来要下一百万订单的大客户。</strong></p>
-<p>所以，下次团队做技术评审的时候，如果有人把”平均响应时间”拿出来汇报，你只有一个任务——问他：</p>
-<p><strong>“p99是多少？”</strong></p>
-<hr>
-<p><em>下一篇：DDIA-02-非功能性需求——可靠、可扩展、可维护的工程落地。</em></p>
-<hr>
-<p><em>参考阅读：</em></p>
-<ul>
-<li><a target="_blank" rel="noopener" href="https://dl.acm.org/doi/10.1145/2408776.2408794">Dean, J. and Barroso, L.A., 2013. The Tail at Scale. Communications of the ACM.</a></li>
-<li><a target="_blank" rel="noopener" href="https://sre.google/sre-book/service-level-objectives/">Google SRE Book - Service Level Objectives</a></li>
-<li><a target="_blank" rel="noopener" href="https://prometheus.io/docs/practices/histograms/">Prometheus Histogram and Quantile Documentation</a></li>
-</ul>
+<p>定位线上问题时，我会先选定接口和窗口，把延迟分布、超时、失败率和样本量放在一起。需要知道有多少请求超过 8 秒时，直接查询这个阈值对应的桶或日志。</p>
 
                 
               </div>
@@ -979,7 +943,7 @@
 
   <div class="license-box my-3">
     <div class="license-title">
-      <div>DDIA-02-性能指标的迷思：为什么p99比平均值重要得多</div>
+      <div>DDIA-02：用 p99、均值和超时比例观察订单查询</div>
       <div>https://aster-xu-lab.github.io/2023/07/14/2023-07-14-DDIA-02-p99比平均值重要/</div>
     </div>
     <div class="license-meta">

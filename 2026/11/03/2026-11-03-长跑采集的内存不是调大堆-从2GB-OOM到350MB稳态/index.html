@@ -71,6 +71,10 @@
 
 
 
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
+
+
 
   <script id="theme-configs">
     var AsterXuTheme = window.AsterXuTheme || {};
@@ -640,7 +644,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          5.5k 字
+          5.2k 字
         
       </span>
     
@@ -651,7 +655,7 @@
         
         
         
-          46 分钟
+          44 分钟
         
       </span>
     
@@ -678,9 +682,7 @@
             
               <div class="markdown-body">
                 
-                <blockquote>
-<p>一条 1000 条的采集任务，跑到一百多条就开始 <code>BROWSER4_EXIT_1</code>。第一反应是「堆不够」或者「内存泄漏」，但 heap dump 里最大的对象不是业务数据，也不是缓存，而是一次导航命令顺手构建的 accessibility tree。这篇按三层归因讲：先分类错误，再找到具体命令的隐式副作用，最后处理跨进程的对象可达性。</p>
-</blockquote>
+                <p>一条 1000 条的采集任务，跑到一百多条就开始 <code>BROWSER4_EXIT_1</code>。第一反应是「堆不够」或者「内存泄漏」，但 heap dump 里最大的对象不是业务数据，也不是缓存，而是一次导航命令顺手构建的 accessibility tree。这篇按三层归因讲：先分类错误，再找到具体命令的隐式副作用，最后处理跨进程的对象可达性。</p>
 <p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/9658e2d8f783446f3d1ef522858bfb06.png#pic_center" srcset="/img/loading.gif" lazyload alt="长跑采集内存的三层归因：失败分类、真正的垃圾源、残余可达性" width="2400" height="1440"></p>
 <h2 id="一、EXIT-1-不是一种错误"><a href="#一、EXIT-1-不是一种错误" class="headerlink" title="一、EXIT_1 不是一种错误"></a>一、EXIT_1 不是一种错误</h2><p>采集进程退出码 1，日志里只留一行截断到 600 字符的 stderr。把所有 <code>EXIT_1</code> 都当成同一件事，会得到两个错误结论：要么以为全是风控，要么以为全是内存泄漏。</p>
 <p>实际至少要分成三类：</p>
@@ -874,15 +876,6 @@
 <li><strong>1000 条只跑到 839 条</strong>，中途结论不能当成完整验收。</li>
 <li><strong>外部 <code>jcmd</code> 只是诊断手段</strong>，产品路径依赖的是随包 agent；agent 缺失时回退重启 runtime。</li>
 </ul>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>这次排查真正有用的不是「找到一个参数」，而是三层递进：</p>
-<ol>
-<li><strong>先分类</strong>：<code>EXIT_1</code> 混着瞬时抖动、引擎故障和导航失败，混在一起看就会得出错误结论；</li>
-<li><strong>再归因到具体命令</strong>：最大的垃圾源不是业务代码，而是 <code>goto</code> 顺手构建的 accessibility tree；</li>
-<li><strong>最后处理可达性</strong>：GC 能回收垃圾，但收不掉会话持有的对象图；关闭会话 + 外部显式 GC，才能把 live 压住。</li>
-</ol>
-<p>内存问题的终点不是「堆设多大」，而是<strong>你知不知道自己每一层内存是谁持有的、什么时候会断开</strong>。</p>
-<hr>
-<p><em>发表于 2026 年 11 月 · 标签: Electron, 内存, JVM, GC, 长任务, 故障排查</em></p>
 
                 
               </div>

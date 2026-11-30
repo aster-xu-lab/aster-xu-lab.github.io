@@ -23,27 +23,27 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="两个 Bean 互相依赖：A 的构造需要 B，B 的构造需要 A。 如果是构造器注入，这直接死锁——创建 A 要先创建 B，创建 B 要先创建 A，谁都创建不了。Spring 直接报错。 但setter&#x2F;字段注入能解决，靠的是三级缓存。">
+    <meta name="description" content="依赖成环时 Spring 如何按需暴露单例的早期引用，为什么设计成三级缓存，以及 Spring Boot 的默认限制。">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Spring 循环依赖的三级缓存：为什么必须三级">
+<meta property="og:title" content="Spring 循环依赖：三个 Map 怎样提供早期引用">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2022/01/08/2022-01-08-Spring%E5%BE%AA%E7%8E%AF%E4%BE%9D%E8%B5%96%E4%B8%89%E7%BA%A7%E7%BC%93%E5%AD%98-%E4%B8%BA%E4%BB%80%E4%B9%88%E5%BF%85%E9%A1%BB%E4%B8%89%E7%BA%A7/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="两个 Bean 互相依赖：A 的构造需要 B，B 的构造需要 A。 如果是构造器注入，这直接死锁——创建 A 要先创建 B，创建 B 要先创建 A，谁都创建不了。Spring 直接报错。 但setter&#x2F;字段注入能解决，靠的是三级缓存。">
+<meta property="og:description" content="依赖成环时 Spring 如何按需暴露单例的早期引用，为什么设计成三级缓存，以及 Spring Boot 的默认限制。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/79a0a3b6d765db4eb6c4d0314efe7025.png">
 <meta property="article:published_time" content="2022-01-08T01:34:27.000Z">
-<meta property="article:modified_time" content="2022-01-08T01:34:27.000Z">
+<meta property="article:modified_time" content="2026-11-30T06:49:41.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Spring">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/79a0a3b6d765db4eb6c4d0314efe7025.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Spring 循环依赖的三级缓存：为什么必须三级","datePublished":"2022-01-08T01:34:27.000Z","dateModified":"2022-01-08T01:34:27.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2022/01/08/2022-01-08-Spring%E5%BE%AA%E7%8E%AF%E4%BE%9D%E8%B5%96%E4%B8%89%E7%BA%A7%E7%BC%93%E5%AD%98-%E4%B8%BA%E4%BB%80%E4%B9%88%E5%BF%85%E9%A1%BB%E4%B8%89%E7%BA%A7/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Spring 循环依赖：三个 Map 怎样提供早期引用","datePublished":"2022-01-08T01:34:27.000Z","dateModified":"2026-11-30T06:49:41.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2022/01/08/2022-01-08-Spring%E5%BE%AA%E7%8E%AF%E4%BE%9D%E8%B5%96%E4%B8%89%E7%BA%A7%E7%BC%93%E5%AD%98-%E4%B8%BA%E4%BB%80%E4%B9%88%E5%BF%85%E9%A1%BB%E4%B8%89%E7%BA%A7/"}}</script>
   
   
   
-  <title>Spring 循环依赖的三级缓存：为什么必须三级 - AsterXu Lab</title>
+  <title>Spring 循环依赖：三个 Map 怎样提供早期引用 - AsterXu Lab</title>
 
   <link  rel="stylesheet" href="/lib/bootstrap/4.6.1/css/bootstrap.min.css" integrity="sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx" />
 
@@ -65,6 +65,10 @@
     <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
   
 
+
+
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
 
 
 
@@ -616,7 +620,7 @@
         <div id="board">
           <header class="ax-post-head">
             <p class="ax-eyebrow">Spring</p>
-            <h1 class="ax-post-head__title">Spring 循环依赖的三级缓存：为什么必须三级</h1>
+            <h1 class="ax-post-head__title">Spring 循环依赖：三个 Map 怎样提供早期引用</h1>
             <div class="ax-post-head__meta">
               
   <div>
@@ -636,7 +640,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          1.8k 字
+          1.2k 字
         
       </span>
     
@@ -647,7 +651,7 @@
         
         
         
-          15 分钟
+          10 分钟
         
       </span>
     
@@ -669,7 +673,7 @@
             </details>
           
           <article class="post-content ax-prose">
-            <p id="seo-header">Spring 循环依赖的三级缓存：为什么必须三级</p>
+            <p id="seo-header">Spring 循环依赖：三个 Map 怎样提供早期引用</p>
             
             
               <div class="markdown-body">
@@ -677,8 +681,8 @@
                 <h2 id="一、问题：A-依赖-B，B-又依赖-A"><a href="#一、问题：A-依赖-B，B-又依赖-A" class="headerlink" title="一、问题：A 依赖 B，B 又依赖 A"></a>一、问题：A 依赖 B，B 又依赖 A</h2><p>两个 Bean 互相依赖：A 的构造需要 B，B 的构造需要 A。</p>
 <figure class="highlight css"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs css"><span class="hljs-selector-tag">A</span> ──依赖──▶ <span class="hljs-selector-tag">B</span><br><span class="hljs-selector-tag">A</span> ◀──依赖── <span class="hljs-selector-tag">B</span><br></code></pre></td></tr></table></figure>
 
-<p>如果是<strong>构造器注入</strong>，这直接死锁——创建 A 要先创建 B，创建 B 要先创建 A，谁都创建不了。Spring 直接报错。</p>
-<p>但<strong>setter&#x2F;字段注入</strong>能解决，靠的是<strong>三级缓存</strong>。</p>
+<p>如果两端都直接使用构造器注入，A 和 B 都无法先实例化，Spring 会在创建阶段报循环依赖错误。</p>
+<p>允许循环引用时，部分单例的 setter 或字段注入可以靠早期引用完成。Spring Boot 自 2.6 起默认禁止循环引用，优先调整依赖方向。</p>
 <h2 id="二、三个-Map"><a href="#二、三个-Map" class="headerlink" title="二、三个 Map"></a>二、三个 Map</h2><p>Spring 解决循环依赖用三个缓存（在 <code>DefaultSingletonBeanRegistry</code> 里）：</p>
 <table>
 <thead>
@@ -705,45 +709,13 @@
 </tr>
 </tbody></table>
 <p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/79a0a3b6d765db4eb6c4d0314efe7025.png#pic_center" srcset="/img/loading.gif" lazyload alt="Spring 三级缓存：早期引用在三个 Map 之间的搬移" width="1600" height="900"></p>
-<h2 id="三、流程：A-依赖-B、B-依赖-A"><a href="#三、流程：A-依赖-B、B-依赖-A" class="headerlink" title="三、流程：A 依赖 B、B 依赖 A"></a>三、流程：A 依赖 B、B 依赖 A</h2><figure class="highlight css"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs css">① <span class="hljs-selector-tag">A</span> 开始创建：实例化（new 出来了，还没填属性）→ 放进三级缓存（存 ObjectFactory）<br>② <span class="hljs-selector-tag">A</span> 填充属性，发现需要 <span class="hljs-selector-tag">B</span> → 去创建 <span class="hljs-selector-tag">B</span><br>③ <span class="hljs-selector-tag">B</span> 开始创建：实例化 → 放进三级缓存<br>④ <span class="hljs-selector-tag">B</span> 填充属性，发现需要 <span class="hljs-selector-tag">A</span> → 从三级缓存拿 <span class="hljs-selector-tag">A</span> 的 ObjectFactory<br>   → 调用工厂，产出 <span class="hljs-selector-tag">A</span> 的&quot;早期引用&quot;（原始对象，还没初始化完）→ 放到二级缓存<br>⑤ <span class="hljs-selector-tag">B</span> 拿到 <span class="hljs-selector-tag">A</span> 的引用，注入完成 → <span class="hljs-selector-tag">B</span> 初始化完成 → 进一级缓存<br>⑥ <span class="hljs-selector-tag">A</span> 拿到 <span class="hljs-selector-tag">B</span>，注入完成 → <span class="hljs-selector-tag">A</span> 初始化完成 → 进一级缓存<br></code></pre></td></tr></table></figure>
+<h2 id="三、流程：A-依赖-B、B-依赖-A"><a href="#三、流程：A-依赖-B、B-依赖-A" class="headerlink" title="三、流程：A 依赖 B、B 依赖 A"></a>三、流程：A 依赖 B、B 依赖 A</h2><figure class="highlight css"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs css">① <span class="hljs-selector-tag">A</span> 开始创建：实例化（new 出来了，还没填属性）→ 放进三级缓存（存 ObjectFactory）<br>② <span class="hljs-selector-tag">A</span> 填充属性，发现需要 <span class="hljs-selector-tag">B</span> → 去创建 <span class="hljs-selector-tag">B</span><br>③ <span class="hljs-selector-tag">B</span> 开始创建：实例化 → 放进三级缓存<br>④ <span class="hljs-selector-tag">B</span> 填充属性，发现需要 <span class="hljs-selector-tag">A</span> → 从三级缓存拿 <span class="hljs-selector-tag">A</span> 的 ObjectFactory<br>   → 调用工厂，产出 <span class="hljs-selector-tag">A</span> 的&quot;早期引用&quot;（可能已经是 AOP 代理）→ 放到二级缓存<br>⑤ <span class="hljs-selector-tag">B</span> 拿到 <span class="hljs-selector-tag">A</span> 的引用，注入完成 → <span class="hljs-selector-tag">B</span> 初始化完成 → 进一级缓存<br>⑥ <span class="hljs-selector-tag">A</span> 拿到 <span class="hljs-selector-tag">B</span>，注入完成 → <span class="hljs-selector-tag">A</span> 初始化完成 → 进一级缓存<br></code></pre></td></tr></table></figure>
 
 <p>核心动作在 <strong>第 ④ 步</strong>：B 需要 A 时，A 还没初始化完，但已经”实例化”了（new 出来了）。Spring 通过三级缓存的 ObjectFactory 拿到 A 的早期引用，<strong>提前暴露</strong>给 B 用。</p>
-<h2 id="四、为什么必须三级：为了-AOP"><a href="#四、为什么必须三级：为了-AOP" class="headerlink" title="四、为什么必须三级：为了 AOP"></a>四、为什么必须三级：为了 AOP</h2><p>这是最关键的问题：<strong>有二级缓存够不够？为什么要三级？</strong></p>
-<p>如果有二级缓存（成品 + 早期 Bean），B 需要 A 时直接从二级拿 A 的早期引用——但问题来了：</p>
-<blockquote>
-<p><strong>提前暴露的 A 是”原始对象”，如果 A 需要 AOP 代理，这个原始对象不是代理</strong>。</p>
-</blockquote>
-<p>A 可能是一个需要 AOP 的 Bean（比如有 @Transactional）。如果提前暴露的是原始对象，等 A 真正初始化完、要生成 AOP 代理时，<strong>B 已经持有的 A 引用还是原始对象</strong>——AOP 对 B 就失效了。</p>
-<p><strong>三级缓存存的是 ObjectFactory（工厂），不是对象本身</strong>：</p>
-<ul>
-<li>提前暴露时，从工厂取；</li>
-<li><strong>工厂等 A 实例化完成后，再决定返回原始对象还是 AOP 代理</strong>；</li>
-<li>这样 B 拿到的是”最终形态”的 A（要代理就是代理对象）。</li>
-</ul>
-<p>一句话：<strong>必须三级，是为了支持 AOP——存工厂，等实例化完再决定是否代理，解耦”早期暴露”和”AOP 代理”。</strong></p>
-<h2 id="五、边界：只支持单例-setter-字段注入"><a href="#五、边界：只支持单例-setter-字段注入" class="headerlink" title="五、边界：只支持单例 + setter&#x2F;字段注入"></a>五、边界：只支持单例 + setter&#x2F;字段注入</h2><p>两个限制：</p>
-<ol>
-<li><strong>只支持单例 Bean</strong>：原型（prototype）Bean 每次新建，不参与三级缓存，循环依赖直接报错；</li>
-<li><strong>只支持 setter&#x2F;字段注入</strong>：<strong>构造器注入循环依赖报错</strong>——因为构造器注入在”实例化”阶段就要依赖，此时对象还没 new 出来，无法提前暴露。</li>
-</ol>
-<p>所以面试被问”构造器注入循环依赖怎么办”：Spring 无法解决，报错，需要重构（用 setter 注入或 @Lazy）。</p>
-<h2 id="六、一个理解深化的角度"><a href="#六、一个理解深化的角度" class="headerlink" title="六、一个理解深化的角度"></a>六、一个理解深化的角度</h2><p>三级缓存的本质，是<strong>把”对象的创建过程”和”对象的使用”解耦</strong>：</p>
-<ul>
-<li>实例化（new）是第一步，此时对象已存在但”半成品”；</li>
-<li>属性填充、初始化是后续步骤；</li>
-<li><strong>三级缓存允许”半成品”被提前引用，同时保留”最终形态”（代理）的切换能力</strong>。</li>
-</ul>
-<p>这个设计非常精巧：既解决了循环依赖，又保证了 AOP 不失效。</p>
-<h2 id="七、和我的项目"><a href="#七、和我的项目" class="headerlink" title="七、和我的项目"></a>七、和我的项目</h2><p>我在 自研 Starter 里控制 Bean 装配时，绕不开循环依赖的坑：Starter 的自动配置类和业务自定义 Bean 如果互相依赖，容易踩构造器注入的循环依赖。经验是<strong>用 setter&#x2F;字段注入或 @Lazy 打破</strong>，并尽量让依赖方向单向。理解三级缓存后，至少知道”为什么这里会报循环依赖、该怎么解”。</p>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
-<li>三级缓存：一级成品 &#x2F; 二级早期 Bean &#x2F; 三级 ObjectFactory 工厂；</li>
-<li>流程：A 实例化放三级 → B 创建需要 A → 从三级拿 A 工厂提前暴露到二级 → B 完成 → A 完成；</li>
-<li><strong>必须三级为了 AOP</strong>：存工厂等实例化完再决定是否代理，解耦”早期暴露”与”AOP 代理”；</li>
-<li>只支持<strong>单例 + setter&#x2F;字段注入</strong>，构造器注入循环依赖报错；</li>
-<li>本质：把”创建过程”和”使用”解耦，允许半成品被提前引用且保留代理切换能力。</li>
-</ul>
-<hr>
-<p><em>发表于 2022 年 1 月 · 标签: Spring, 循环依赖, 三级缓存, AOP, Bean</em></p>
+<h2 id="四、工厂为什么单独存放"><a href="#四、工厂为什么单独存放" class="headerlink" title="四、工厂为什么单独存放"></a>四、工厂为什么单独存放</h2><p><code>singletonFactories</code> 存的是按需创建早期引用的工厂。遇到循环依赖时才调用工厂，再把同一个早期引用放入 <code>earlySingletonObjects</code>。因此容器可以避免为没有循环依赖的单例提前创建引用，也允许后处理器在需要时返回早期代理。</p>
+<p>如果把原始对象先注入 B，而 A 初始化后才包装成代理，B 就可能绕开 AOP。Spring 会检查早期引用与最终暴露对象的关系。这三个 Map 是 Spring 的实现选择。其他实现也可以在两个存储结构里用条目状态区分工厂和已创建的早期引用。</p>
+<h2 id="五、适用范围"><a href="#五、适用范围" class="headerlink" title="五、适用范围"></a>五、适用范围</h2><p>早期引用依赖单例已经实例化，且容器允许循环引用。原型对象和双方直接构造器互相依赖的场景无法用这一机制解决。更稳妥的做法是把共同依赖提出来，或将确实允许延迟解析的一端显式建模成延迟依赖。</p>
+<h2 id="七、和我的项目"><a href="#七、和我的项目" class="headerlink" title="七、和我的项目"></a>七、和我的项目</h2><p>我在 自研 Starter 里控制 Bean 装配时，绕不开循环依赖的坑：Starter 的自动配置类和业务自定义 Bean 如果互相依赖，容易踩构造器注入的循环依赖。优先让自动配置依赖业务扩展接口，业务 Bean 依赖稳定的服务接口，保持依赖方向单向。理解三级缓存后，至少知道”为什么这里会报循环依赖、该怎么解”。</p>
 
                 
               </div>
@@ -788,7 +760,7 @@
 
   <div class="license-box my-3">
     <div class="license-title">
-      <div>Spring 循环依赖的三级缓存：为什么必须三级</div>
+      <div>Spring 循环依赖：三个 Map 怎样提供早期引用</div>
       <div>https://aster-xu-lab.github.io/2022/01/08/2022-01-08-Spring循环依赖三级缓存-为什么必须三级/</div>
     </div>
     <div class="license-meta">

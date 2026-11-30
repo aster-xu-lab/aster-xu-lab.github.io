@@ -71,6 +71,10 @@
 
 
 
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
+
+
 
   <script id="theme-configs">
     var AsterXuTheme = window.AsterXuTheme || {};
@@ -640,7 +644,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          2.3k 字
+          2k 字
         
       </span>
     
@@ -651,7 +655,7 @@
         
         
         
-          19 分钟
+          17 分钟
         
       </span>
     
@@ -678,9 +682,7 @@
             
               <div class="markdown-body">
                 
-                <blockquote>
-<p>服务端返回 <code>{success, rtn_code, rtn_msg, data}</code>，客户端读的是 <code>code / msg / message</code>。成功路径因为 <code>code === undefined</code> 侥幸命中，看起来一切正常；所有业务失败却退化成 <code>CHECK_REJECTED:undefined</code>。这篇文章讲这个错误为什么能藏这么久，以及怎么把错误契约补回来。</p>
-</blockquote>
+                <p>服务端返回 <code>{success, rtn_code, rtn_msg, data}</code>，客户端读的是 <code>code / msg / message</code>。成功路径因为 <code>code === undefined</code> 侥幸命中，看起来一切正常；所有业务失败却退化成 <code>CHECK_REJECTED:undefined</code>。这篇文章讲这个错误为什么能藏这么久，以及怎么把错误契约补回来。</p>
 <h2 id="一、为什么成功路径会「看起来正常」"><a href="#一、为什么成功路径会「看起来正常」" class="headerlink" title="一、为什么成功路径会「看起来正常」"></a>一、为什么成功路径会「看起来正常」</h2><p>客户端原来的判断大致是：</p>
 <figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs ts"><span class="hljs-keyword">if</span> (payload.<span class="hljs-property">code</span> === <span class="hljs-literal">undefined</span> || payload.<span class="hljs-property">code</span> === <span class="hljs-number">0</span>) &#123;<br>  <span class="hljs-keyword">return</span> payload.<span class="hljs-property">data</span>;<br>&#125;<br><span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">CheckRejected</span>(payload.<span class="hljs-property">msg</span> ?? payload.<span class="hljs-property">message</span>);<br></code></pre></td></tr></table></figure>
 
@@ -744,15 +746,6 @@
 <p>后来把 gate 的失败判定改成<strong>以 <code>errorCode</code> 为主</strong>：撤回、系统不支持、本机配置错误 → 「更新无法继续」+「重新检查」；只有传输类失败才给「重试下载」。<strong>状态字段和事件字段要分清，前者描述过去，后者描述刚刚发生了什么。</strong></p>
 <h2 id="六、契约校验放在哪一层"><a href="#六、契约校验放在哪一层" class="headerlink" title="六、契约校验放在哪一层"></a>六、契约校验放在哪一层</h2><p>修完之后加了一层响应校验：版本、平台、架构必须与当前进程一致，拿错平台的包直接判无效。这类校验适合放在<strong>客户端解析响应的边界</strong>，而不是散落在业务逻辑里。</p>
 <p>原因很简单：契约错误越早失败，越接近根因；等到业务层再发现「数据不对」，现场已经被加工过一遍了。</p>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>这次问题的本质不是「字段名写错」，而是<strong>客户端对错误契约的假设没有被验证</strong>：</p>
-<ul>
-<li>成功路径的侥幸命中，掩盖了字段名不一致；</li>
-<li><code>catch</code> 之后只抛一个泛化错误，丢掉了服务端已经给出的原因；</li>
-<li>状态字段与事件字段混用，导致重试策略判断错误。</li>
-</ul>
-<p>三个修正都不复杂，但都需要同一个前提：<strong>把错误当成一等公民来设计</strong>。错误码、信封、可重试性、下一步动作，应该在接口契约里写清楚，而不是等到线上靠 traceId 反推。</p>
-<hr>
-<p><em>发表于 2026 年 10 月 · 标签: 接口契约, 错误处理, Electron, 故障排查, 工程实践</em></p>
 
                 
               </div>

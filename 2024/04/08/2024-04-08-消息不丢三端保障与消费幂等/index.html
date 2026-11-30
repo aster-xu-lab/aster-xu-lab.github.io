@@ -23,16 +23,16 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="生产端 → Broker → 消费端。任何一个环节都可能丢消息、重消息。所以&quot;消息可靠性&quot;从来不是一个单点问题，而是三端各自的职责： 三端合起来，才构成&quot;不丢&quot;。只靠任何一端都是空谈。">
+    <meta name="description" content="按发送、存储和消费三个阶段检查消息可靠性，区分 Broker 确认、重新投递、业务幂等和精确一次的适用范围。">
 <meta property="og:type" content="article">
-<meta property="og:title" content="消息不丢的三端保障与消费幂等：分布式系统的最后一公里">
+<meta property="og:title" content="消息可靠投递：生产者确认、Broker 持久化与消费幂等">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2024/04/08/2024-04-08-%E6%B6%88%E6%81%AF%E4%B8%8D%E4%B8%A2%E4%B8%89%E7%AB%AF%E4%BF%9D%E9%9A%9C%E4%B8%8E%E6%B6%88%E8%B4%B9%E5%B9%82%E7%AD%89/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="生产端 → Broker → 消费端。任何一个环节都可能丢消息、重消息。所以&quot;消息可靠性&quot;从来不是一个单点问题，而是三端各自的职责： 三端合起来，才构成&quot;不丢&quot;。只靠任何一端都是空谈。">
+<meta property="og:description" content="按发送、存储和消费三个阶段检查消息可靠性，区分 Broker 确认、重新投递、业务幂等和精确一次的适用范围。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/c61b54e5f0dcb6b53f4d5f48678f6136.png">
 <meta property="article:published_time" content="2024-04-07T17:14:17.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:10.000Z">
+<meta property="article:modified_time" content="2026-11-30T06:49:41.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="分布式">
 <meta property="article:tag" content="幂等">
@@ -41,11 +41,11 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/c61b54e5f0dcb6b53f4d5f48678f6136.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"消息不丢的三端保障与消费幂等：分布式系统的最后一公里","datePublished":"2024-04-07T17:14:17.000Z","dateModified":"2026-11-19T10:45:10.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/04/08/2024-04-08-%E6%B6%88%E6%81%AF%E4%B8%8D%E4%B8%A2%E4%B8%89%E7%AB%AF%E4%BF%9D%E9%9A%9C%E4%B8%8E%E6%B6%88%E8%B4%B9%E5%B9%82%E7%AD%89/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"消息可靠投递：生产者确认、Broker 持久化与消费幂等","datePublished":"2024-04-07T17:14:17.000Z","dateModified":"2026-11-30T06:49:41.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/04/08/2024-04-08-%E6%B6%88%E6%81%AF%E4%B8%8D%E4%B8%A2%E4%B8%89%E7%AB%AF%E4%BF%9D%E9%9A%9C%E4%B8%8E%E6%B6%88%E8%B4%B9%E5%B9%82%E7%AD%89/"}}</script>
   
   
   
-  <title>消息不丢的三端保障与消费幂等：分布式系统的最后一公里 - AsterXu Lab</title>
+  <title>消息可靠投递：生产者确认、Broker 持久化与消费幂等 - AsterXu Lab</title>
 
   <link  rel="stylesheet" href="/lib/bootstrap/4.6.1/css/bootstrap.min.css" integrity="sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx" />
 
@@ -67,6 +67,10 @@
     <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
   
 
+
+
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
 
 
 
@@ -618,7 +622,7 @@
         <div id="board">
           <header class="ax-post-head">
             <p class="ax-eyebrow">消息队列</p>
-            <h1 class="ax-post-head__title">消息不丢的三端保障与消费幂等：分布式系统的最后一公里</h1>
+            <h1 class="ax-post-head__title">消息可靠投递：生产者确认、Broker 持久化与消费幂等</h1>
             <div class="ax-post-head__meta">
               
   <div>
@@ -638,7 +642,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          2.8k 字
+          2.6k 字
         
       </span>
     
@@ -649,7 +653,7 @@
         
         
         
-          23 分钟
+          22 分钟
         
       </span>
     
@@ -671,7 +675,7 @@
             </details>
           
           <article class="post-content ax-prose">
-            <p id="seo-header">消息不丢的三端保障与消费幂等：分布式系统的最后一公里</p>
+            <p id="seo-header">消息可靠投递：生产者确认、Broker 持久化与消费幂等</p>
             
             
               <div class="markdown-body">
@@ -701,26 +705,26 @@
 <td><strong>手动 ack</strong> + 失败重试（处理成功才 ack）</td>
 </tr>
 </tbody></table>
-<p>三端合起来，才构成”不丢”。只靠任何一端都是空谈。</p>
+<p>每个环节都要写明承诺的范围。例如生产者收到确认，只能推出 Broker 达到了当前确认配置要求的状态。</p>
 <p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/c61b54e5f0dcb6b53f4d5f48678f6136.png#pic_center" srcset="/img/loading.gif" lazyload alt="消息不丢的三端保障：生产端 → Broker → 消费端" width="1600" height="900"></p>
-<h2 id="一、生产端：消息发出去，怎么确认真到了"><a href="#一、生产端：消息发出去，怎么确认真到了" class="headerlink" title="一、生产端：消息发出去，怎么确认真到了"></a>一、生产端：消息发出去，怎么确认真到了</h2><p>最简单的确认机制是 <strong>Confirm 确认</strong>：Producer 发消息后，Broker 落盘成功会回一个确认（ack）；没收到确认就重试。</p>
+<h2 id="一、生产端：消息发出去，怎么确认真到了"><a href="#一、生产端：消息发出去，怎么确认真到了" class="headerlink" title="一、生产端：消息发出去，怎么确认真到了"></a>一、生产端：消息发出去，怎么确认真到了</h2><p>生产者等待 Broker 确认。确认代表接收、复制还是持久化，取决于产品、队列类型和配置。超时意味着结果未知，重试要接受重复消息的可能。</p>
 <p>但 Confirm + 重试还有一个经典缺口：<strong>业务提交了，消息却没发出去</strong>。这不是网络问题，是”本地事务和发消息”的原子性问题——我在 RocketMQ 事务消息那篇里详细讲过：先发消息再提交有幽灵消息，先提交再发消息会漏消息。</p>
 <p>所以生产端真正的强保证是两个方案：</p>
 <ul>
-<li><strong>本地消息表</strong>：把”要发的消息”和业务操作放在<strong>同一个本地事务</strong>里落库，再靠一个定时任务扫描消息表去发、发成功标记已发送。业务提交成功 ⟹ 消息一定在表里，最终一定发得出去；</li>
+<li><strong>本地消息表</strong>：把”要发的消息”和业务操作放在<strong>同一个本地事务</strong>里落库，再靠一个定时任务扫描消息表去发、发成功标记已发送。业务提交后待发记录在表里。成功投递依赖转发恢复、确认处理和失败记录处置；</li>
 <li><strong>事务消息</strong>（RocketMQ）：半消息 + 回查，把”本地事务成功”和”消息可见”串成可回查的最终一致流程。</li>
 </ul>
-<p>两个方案的本质都一样：<strong>把”发消息”这件事纳入一个可回滚、可重试的持久化上下文，而不是依赖一次网络调用成功。</strong></p>
+<p>两种方案都保留了可恢复的中间状态。消息表保存待发意图，RocketMQ 用半消息和事务回查决定何时让消息可见。</p>
 <h2 id="二、Broker-端：存下来，还要扛得住宕机"><a href="#二、Broker-端：存下来，还要扛得住宕机" class="headerlink" title="二、Broker 端：存下来，还要扛得住宕机"></a>二、Broker 端：存下来，还要扛得住宕机</h2><p>消息到了 Broker，要保证”存下来且不丢”，两道防线：</p>
 <ol>
-<li><strong>同步刷盘</strong>：消息写入后同步落盘，而不是攒一批再刷（异步刷盘丢窗口小但存在）。写入确认必须建立在”真的落盘了”之上；</li>
+<li><strong>同步刷盘</strong>：消息写入后同步落盘，而不是攒一批再刷（异步刷盘丢窗口小但存在）。确认是否等待落盘需要看 Broker 配置；</li>
 <li><strong>多副本</strong>：单机存了盘，机器坏了磁盘也带走了。要有主从副本，主挂了从能顶上（RocketMQ 主从、Kafka 分区副本 + ISR）。</li>
 </ol>
 <p>这两个分别防”进程&#x2F;系统崩溃丢内存”和”机器故障丢磁盘”。</p>
 <h2 id="三、消费端：处理成功才-ack，是最后的防线"><a href="#三、消费端：处理成功才-ack，是最后的防线" class="headerlink" title="三、消费端：处理成功才 ack，是最后的防线"></a>三、消费端：处理成功才 ack，是最后的防线</h2><p>消费端最容易”看似消费了，其实没处理完”：</p>
 <ul>
 <li><strong>自动 ack</strong>：消费端收到消息就自动确认，万一处理逻辑抛异常，消息已经确认了——<strong>丢了</strong>；</li>
-<li><strong>手动 ack</strong>：处理成功才确认，失败就不确认，Broker 会重新投递。</li>
+<li><strong>延后确认</strong>：在业务处理成功后确认。重新投递的方式、次数和死信行为取决于产品与消费配置。Kafka 对应的是提交消费位点，语义与逐条 ack 有差别。</li>
 </ul>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">// 手动 ack 的正确姿势：处理成功才确认</span><br>consumer.registerMessageListener((List&lt;MessageExt&gt; msgs, ConsumeConcurrentlyContext ctx) -&gt; &#123;<br>    <span class="hljs-keyword">try</span> &#123;<br>        <span class="hljs-keyword">for</span> (MessageExt msg : msgs) &#123;<br>            handle(msg);                 <span class="hljs-comment">// 业务处理</span><br>        &#125;<br>        <span class="hljs-keyword">return</span> ConsumeConcurrentlyStatus.CONSUME_SUCCESS;   <span class="hljs-comment">// 处理成功 → ack</span><br>    &#125; <span class="hljs-keyword">catch</span> (Exception e) &#123;<br>        <span class="hljs-keyword">return</span> ConsumeConcurrentlyStatus.RECONSUME_LATER;   <span class="hljs-comment">// 失败 → 重投</span><br>    &#125;<br>&#125;);<br></code></pre></td></tr></table></figure>
 
@@ -737,9 +741,9 @@
 <p>消息带唯一业务 key（订单号&#x2F;单据号），消费端先查再插，配合 DB 唯一索引兜底：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">// 最稳的幂等：唯一约束兜底，重复插入直接报唯一键冲突</span><br><span class="hljs-keyword">try</span> &#123;<br>    insertSyncRecord(record);   <span class="hljs-comment">// sync_record 表有业务单号唯一索引</span><br>&#125; <span class="hljs-keyword">catch</span> (DuplicateKeyException e) &#123;<br>    <span class="hljs-comment">// 已处理过，跳过</span><br>&#125;<br></code></pre></td></tr></table></figure>
 
-<p><strong>② Redis setnx</strong>：key 不存在才执行，<code>SET key value NX</code> 原子占位。</p>
-<p><strong>③ 状态机防重</strong>：业务本身有状态流转，重复消息来的时候检查”当前状态是否已经处理过这一步”，是则跳过。这比上面两种更贴合业务——<strong>状态本身就是幂等键</strong>。</p>
-<p>我的 SyncTask 引擎里用的是”<strong>分布式锁 + 二次查库</strong>“的双重防重：先拿分布式锁保证同一任务不被并发执行，执行前再查一次库确认状态没变。这套设计本质上就是状态机防重 + 锁兜底的组合，和消息消费幂等是同一个思想。</p>
+<p><strong>② Redis 占位</strong>：<code>SET key value NX</code> 可以减小并发进入，单独占位无法证明业务完成。若先占位后崩溃，重试可能跳过尚未生效的动作。</p>
+<p><strong>③ 状态机防重</strong>：业务本身有状态流转，重复消息来的时候检查”当前状态是否已经处理过这一步”，用带前置状态的条件更新或锁落地迁移。对涉及不同事件的重复投递，再用业务事件标识区分。</p>
+<p>我的 SyncTask 引擎里用的是”<strong>分布式锁 + 二次查库</strong>“的双重防重：先用锁减少并发执行，再查任务状态。最终写入仍需靠数据库约束、条件更新或下游幂等，处理锁丢失和迟到的持有者。</p>
 <h2 id="六、死信队列：毒消息的隔离区"><a href="#六、死信队列：毒消息的隔离区" class="headerlink" title="六、死信队列：毒消息的隔离区"></a>六、死信队列：毒消息的隔离区</h2><p>重试也救不回来的消息（业务逻辑永远失败、消息格式损坏），不能无限重投卡死队列。达到重试上限后，消息进<strong>死信队列（DLQ）</strong>：</p>
 <ul>
 <li><strong>隔离毒消息</strong>：坏消息挪走，不阻塞正常消息消费；</li>
@@ -748,20 +752,11 @@
 <p>RabbitMQ 用 <code>x-dead-letter-exchange</code> 配置死信路由，RocketMQ 有重试队列 + 死信 Topic。</p>
 <h2 id="七、从-At-Least-Once-到-Exactly-Once"><a href="#七、从-At-Least-Once-到-Exactly-Once" class="headerlink" title="七、从 At-Least-Once 到 Exactly-Once"></a>七、从 At-Least-Once 到 Exactly-Once</h2><p>聊到可靠性，绕不开三个投递语义：</p>
 <ul>
-<li><strong>At-Most-Once（至多一次）</strong>：可能丢，不可能重复——最省事，但业务不可接受；</li>
-<li><strong>At-Least-Once（至少一次）</strong>：可能重复，不可能丢——<strong>这是 MQ 的默认保证</strong>，靠生产端确认 + 消费端手动 ack 实现；</li>
-<li><strong>Exactly-Once（精确一次）</strong>：不丢不重——分布式下没有银弹，实际是 <strong>At-Least-Once + 消费端幂等</strong> 拼出来的。</li>
+<li><strong>至多一次</strong>：同一消息至多投递一次，允许丢失。</li>
+<li><strong>至少一次</strong>：在特定确认、重试和故障模型下保证至少送达一次，允许重复。它需要核对完整链路配置。</li>
+<li><strong>精确一次</strong>：必须说明保证的范围。例如 Kafka 事务可把消费位点和 Kafka 输出写入一个事务，由下游读取已提交的结果。对外部数据库、支付或其他副作用，仍需要独立的幂等和恢复设计。</li>
 </ul>
-<p>结论：<strong>不要幻想 MQ 帮你做到精确一次，接受 At-Least-Once，然后消费端自己把幂等做扎实。</strong> 幂等是分布式系统的最后一公里。</p>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
-<li>三端不丢：生产端 <strong>Confirm + 重试 &#x2F; 本地消息表 &#x2F; 事务消息</strong>、Broker <strong>刷盘 + 多副本</strong>、消费端<strong>手动 ack + 重试</strong>；</li>
-<li>重复消费是可靠投递的必然产物，<strong>正确方向是消费端幂等</strong>；</li>
-<li>幂等：唯一 key + DB 唯一约束 &#x2F; Redis setnx &#x2F; <strong>状态机防重</strong>（我 SyncTask 用的双重防重就是这个思想）；</li>
-<li>死信队列隔离毒消息，还能当延迟队列做补偿；</li>
-<li>分布式下没有 Exactly-Once，实际是 <strong>At-Least-Once + 幂等</strong>。</li>
-</ul>
-<hr>
-<p><em>发表于 2024 年 4 月 · 标签: 消息可靠性, 幂等, 死信队列, 消息队列, 分布式</em></p>
+<p>业务侧常见目标是「允许重复投递，业务效果只应用一次」。去重记录与同库业务写入宜原子提交，外部操作则需要对方识别相同的幂等键，或提供查询、对账和恢复路径。</p>
 
                 
               </div>
@@ -810,7 +805,7 @@
 
   <div class="license-box my-3">
     <div class="license-title">
-      <div>消息不丢的三端保障与消费幂等：分布式系统的最后一公里</div>
+      <div>消息可靠投递：生产者确认、Broker 持久化与消费幂等</div>
       <div>https://aster-xu-lab.github.io/2024/04/08/2024-04-08-消息不丢三端保障与消费幂等/</div>
     </div>
     <div class="license-meta">

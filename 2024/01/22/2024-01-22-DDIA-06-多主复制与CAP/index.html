@@ -23,17 +23,17 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
   
-    <meta name="description" content="上一篇文章我们聊了单主复制的实现细节——一个 Leader 负责所有写入，若干 Follower 异步追赶日志。这是绝大多数关系型数据库的默认模式，简单、可靠、符合直觉。 但现实世界的需求远比&quot;一主多从&quot;复杂。">
+    <meta name="description" content="比较多主和无主复制的冲突处理、Quorum 与分区行为，用订单和任务表解释一致性需要单独验证。">
 <meta property="og:type" content="article">
-<meta property="og:title" content="DDIA-06-多主复制与无主复制：CAP定理的博弈现场">
+<meta property="og:title" content="DDIA-06：多主复制、无主复制与分区下的取舍">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2024/01/22/2024-01-22-DDIA-06-%E5%A4%9A%E4%B8%BB%E5%A4%8D%E5%88%B6%E4%B8%8ECAP/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="上一篇文章我们聊了单主复制的实现细节——一个 Leader 负责所有写入，若干 Follower 异步追赶日志。这是绝大多数关系型数据库的默认模式，简单、可靠、符合直觉。 但现实世界的需求远比&quot;一主多从&quot;复杂。">
+<meta property="og:description" content="比较多主和无主复制的冲突处理、Quorum 与分区行为，用订单和任务表解释一致性需要单独验证。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7df76cdb765b23692fb1ec521b94cd54.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/c11e6c058a7d7f8c9d48641e6563c8ea.png">
 <meta property="article:published_time" content="2024-01-21T16:57:01.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-11-30T06:51:14.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="DDIA">
 <meta property="article:tag" content="一致性">
@@ -43,11 +43,11 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7df76cdb765b23692fb1ec521b94cd54.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-06-多主复制与无主复制：CAP定理的博弈现场","datePublished":"2024-01-21T16:57:01.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/01/22/2024-01-22-DDIA-06-%E5%A4%9A%E4%B8%BB%E5%A4%8D%E5%88%B6%E4%B8%8ECAP/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-06：多主复制、无主复制与分区下的取舍","datePublished":"2024-01-21T16:57:01.000Z","dateModified":"2026-11-30T06:51:14.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/01/22/2024-01-22-DDIA-06-%E5%A4%9A%E4%B8%BB%E5%A4%8D%E5%88%B6%E4%B8%8ECAP/"}}</script>
   
   
   
-  <title>DDIA-06-多主复制与无主复制：CAP定理的博弈现场 - AsterXu Lab</title>
+  <title>DDIA-06：多主复制、无主复制与分区下的取舍 - AsterXu Lab</title>
 
   <link  rel="stylesheet" href="/lib/bootstrap/4.6.1/css/bootstrap.min.css" integrity="sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx" />
 
@@ -69,6 +69,10 @@
     <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
   
 
+
+
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
 
 
 
@@ -620,7 +624,7 @@
         <div id="board">
           <header class="ax-post-head">
             <p class="ax-eyebrow">DDIA</p>
-            <h1 class="ax-post-head__title">DDIA-06-多主复制与无主复制：CAP定理的博弈现场</h1>
+            <h1 class="ax-post-head__title">DDIA-06：多主复制、无主复制与分区下的取舍</h1>
             <div class="ax-post-head__meta">
               
   <div>
@@ -640,7 +644,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          6.3k 字
+          5.9k 字
         
       </span>
     
@@ -651,7 +655,7 @@
         
         
         
-          53 分钟
+          50 分钟
         
       </span>
     
@@ -673,7 +677,7 @@
             </details>
           
           <article class="post-content ax-prose">
-            <p id="seo-header">DDIA-06-多主复制与无主复制：CAP定理的博弈现场</p>
+            <p id="seo-header">DDIA-06：多主复制、无主复制与分区下的取舍</p>
             
             
               <div class="markdown-body">
@@ -703,7 +707,7 @@
 <p>这时候怎么办？把冲突抛给上层处理。</p>
 <ul>
 <li><strong>应用层合并</strong>：DynamoDB、Riak 的做法，冲突写入时保留多个值（兄弟值&#x2F;siblings），读的时候一起返回，由客户端决定怎么合并。购物车场景特别适合——两个客户端加了不同商品，合并就是取并集。</li>
-<li><strong>CRDT（Conflict-free Replicated Data Types）</strong>：把数据结构的数学性质利用起来，让它们一定可以无冲突合并。比如一个计数器，不用 <code>set</code> 语义（<code>count=5</code>），而用 <code>increment</code> 语义（<code>+1</code>, <code>-1</code>），合并时把所有操作的 effect 加起来——加法交换律保证了无论什么顺序合并，最终结果一致。</li>
+<li><strong>CRDT（Conflict-free Replicated Data Types）</strong>：把数据结构的数学性质利用起来，让它们一定可以无冲突合并。比如一个计数器，不用 <code>set</code> 语义（<code>count=5</code>），而用 <code>increment</code> 语义（<code>+1</code>, <code>-1</code>），合并时把所有操作的 effect 加起来——还要明确重复投递怎样去重。状态型 PN-Counter 可分别维护每个副本的增减分量，按分量取最大值合并，再求净和。</li>
 </ul>
 <h4 id="冲突避免"><a href="#冲突避免" class="headerlink" title="冲突避免"></a>冲突避免</h4><p>最聪明的策略可能是<strong>不产生冲突</strong>。如果能把同一个用户的所有写入都路由到同一个数据中心，那么针对该用户的写入就不存在跨数据中心冲突。这个策略叫”sticky session”或”读写一致性保证”，很多全球部署的系统（如企业IM的会话服务）就靠它避免了复杂的多主冲突检测。</p>
 <p>但它的前提是用户粒度足够细、数据中心间流量可以按用户稳定路由。一旦一个数据中心挂掉需要流量切换，冲突还是会发生。</p>
@@ -759,20 +763,11 @@
 <p>一个是请求驱动的”随手修”，一个是后台的”系统性修”，两者互补。</p>
 <h3 id="2-4-Sloppy-Quorum：当-N-变了"><a href="#2-4-Sloppy-Quorum：当-N-变了" class="headerlink" title="2.4 Sloppy Quorum：当 N 变了"></a>2.4 Sloppy Quorum：当 N 变了</h3><p>正常情况，写入发到固定的 N 个节点。但某些节点宕机了怎么办？</p>
 <p>Dynamo 的设计很极端：临时找 N 个<strong>健康</strong>节点接收写入，标记为”hinted handoff”——代理节点暂存数据，等原节点恢复后再传回去。这叫 <strong>Sloppy Quorum</strong>（宽松法定人数）。</p>
-<p>它不是真正的 Quorum——写入的节点和读的时候可能完全没有交集。Sloppy Quorum 保证的是<strong>持久性</strong>（写入不被丢），不是<strong>一致性</strong>。但它换来的是极高的写入可用性：只要还有 N 个节点活着，写入就能成功。</p>
+<p>宽松 Quorum 的读集合和写集合可能没有交集。临时节点提高了部分副本不可达时接受写入的机会，恢复后尽力移交数据。成功条件取决于当次配置和能得到的确认，持久性还取决于落盘、副本及故障范围。</p>
 <hr>
-<h2 id="三、CAP-定理：P-到底是什么意思"><a href="#三、CAP-定理：P-到底是什么意思" class="headerlink" title="三、CAP 定理：P 到底是什么意思"></a>三、CAP 定理：P 到底是什么意思</h2><h3 id="3-1-不选-P-的代价"><a href="#3-1-不选-P-的代价" class="headerlink" title="3.1 不选 P 的代价"></a>3.1 不选 P 的代价</h3><p>CAP 定理被传得太多，也误解最多。很多人都说”分布式系统 P 是必然的，只能选 C 或 A”。这话对，但没说出关键。</p>
-<p>P（Partition Tolerance）是指<strong>网络分区时系统仍能继续运行</strong>。它不是”要不要 P”，而是”当网络分区发生了，你选择牺牲什么”。如果分区不发生，你可以同时拥有 C 和 A。分区是触发器。</p>
-<p>问题的本质是：<strong>当节点之间无法通信时，你是拒绝写入（保持一致性），还是接受写入（保持可用性）？</strong></p>
-<p>不选 P 的意思其实是：当发生分区时，你选择<strong>停止服务</strong>。MySQL 单主复制在 Leader 宕机时的行为就是这样——写入被阻塞，直到选举完成。这对于订单系统是对的：宁可短暂不可用，也不能丢掉一笔扣款或重复创建订单。</p>
-<p>选 A 的意思就是：即使分区，每个分区内的节点继续独立接受写入。购物车就是这样——你宁可用户加了两件商品最后合并多出一件（删掉就行），也不能让用户在黑五高峰期点不动”添加到购物车”按钮。</p>
-<h3 id="3-2-不是二分法，是连续谱"><a href="#3-2-不是二分法，是连续谱" class="headerlink" title="3.2 不是二分法，是连续谱"></a>3.2 不是二分法，是连续谱</h3><p>实际上，哪有什么”完全选C”或”完全选A”。现实是一个连续的权衡光谱：</p>
-<figure class="highlight"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs">强一致 ─── 顺序一致 ─── 因果一致 ─── 最终一致 ─── 无保障<br>  │           │            │            │<br>  金融结算    订单支付    社交时间线   浏览历史<br></code></pre></td></tr></table></figure>
-
-<p>金融行业选强一致，因为一块钱都不能错。订单支付选”读自己写入”的一致性保证（read-your-writes），用户付完钱必须看到最新状态。社交媒体时间线选因果一致——你评论了必然在帖子上显示，但可能比回复晚几秒。浏览历史选最终一致，你昨天看过的商品今天看少那么一条，没人在意。</p>
-<p>无主复制和多主复制适合光谱右侧的场景。单主复制处于左侧。</p>
-<hr>
-<h2 id="四、实战：为什么电商订单不能学-Dynamo"><a href="#四、实战：为什么电商订单不能学-Dynamo" class="headerlink" title="四、实战：为什么电商订单不能学 Dynamo"></a>四、实战：为什么电商订单不能学 Dynamo</h2><h3 id="4-1-订单：单主复制的必然选择"><a href="#4-1-订单：单主复制的必然选择" class="headerlink" title="4.1 订单：单主复制的必然选择"></a>4.1 订单：单主复制的必然选择</h3><p>假设我们把电商订单放到 Dynamo 风格的无主集群里，用 W+R&gt;N 保证”最终一致”：</p>
+<h2 id="三、网络分区限制了哪些保证"><a href="#三、网络分区限制了哪些保证" class="headerlink" title="三、网络分区限制了哪些保证"></a>三、网络分区限制了哪些保证</h2><p>CAP 中的 C 指线性一致性，A 指未故障的节点收到请求后最终给出有效响应。在允许分区的模型里，二者不能同时保证。确切取舍需要看分区隔开哪些节点，以及谁还能处理读写。分区和节点宕机也应分别分析，单主故障时是否能自动切换，取决于部署的选主与隔离机制。</p>
+<p>读己之写、因果一致性和最终一致性是另外的保证，需要由协议或业务流程实现。选择继续受理请求，并不会自动让不同副本收敛。<a href="/2026/07/15/2026-07-15-%E4%BB%8ECAP%E5%88%B0%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%8F%B0-%E6%9C%80%E7%BB%88%E4%B8%80%E8%87%B4%E6%9E%B6%E6%9E%84%E7%9A%84%E5%8F%96%E8%88%8D%E4%B8%8E%E5%AE%9E%E8%B7%B5/">CAP 的订单案例</a>把业务约束和恢复步骤分开讨论。</p>
+<h2 id="四、实战：为什么电商订单不能学-Dynamo"><a href="#四、实战：为什么电商订单不能学-Dynamo" class="headerlink" title="四、实战：为什么电商订单不能学 Dynamo"></a>四、实战：为什么电商订单不能学 Dynamo</h2><h3 id="4-1-订单：单主复制的必然选择"><a href="#4-1-订单：单主复制的必然选择" class="headerlink" title="4.1 订单：单主复制的必然选择"></a>4.1 订单：单主复制的必然选择</h3><p>假设我们把电商订单放到 Dynamo 风格的无主集群里，只配置 W+R&gt;N，但缺少额外的写入冲突控制：</p>
 <ul>
 <li>用户 A 下单买了一个库存只剩 1 件的商品。</li>
 <li>写入发到了节点 X 和 Y（W&#x3D;2），确认成功。</li>
@@ -781,7 +776,7 @@
 </ul>
 <p>这是经典的”超卖”问题。在分布式环境下，这本质上是并发写入冲突，而不是单纯的 SQL 查询问题。锁、事务、串行化——这些需要强一致的单点决策，在无主复制里做起来不是完全不可能，但极其复杂且性能差。</p>
 <p>更重要的是<strong>业务逻辑的验证成本</strong>。订单不仅仅是一个 CRUD，它涉及：库存检查、价格校验、优惠券核销、风控拦截。每一步都可能因为一个”最终一致性延迟”而判断失误。在无主模式下，你需要处理”写入时看到的库存是最新的吗？”这个元问题，它把业务复杂度抬高了一个数量级。</p>
-<p>所以 MySQL 的单主复制 + 行锁 + 事务，成了订单系统的标准答案。代价是可用性——Leader 挂了写入就停，但<strong>我们选择了”宁可停写也不写错”</strong>。可用性靠别的机制补（MHA&#x2F;Orchestrator 自动切换 + 同城双活）。</p>
+<p>这个订单系统选了 MySQL 单主写入、行锁与事务，关键是库存更新要有可验证的原子条件。代价是可用性——Leader 挂了写入就停，但<strong>我们选择了”宁可停写也不写错”</strong>。可用性靠别的机制补（MHA&#x2F;Orchestrator 自动切换 + 同城双活）。</p>
 <h3 id="4-2-购物车：多主-无主的天然优配"><a href="#4-2-购物车：多主-无主的天然优配" class="headerlink" title="4.2 购物车：多主&#x2F;无主的天然优配"></a>4.2 购物车：多主&#x2F;无主的天然优配</h3><p>购物车的语义完全不同：</p>
 <ul>
 <li>多个客户端并发加商品 → 取并集就行，合并成本极低。</li>
@@ -798,7 +793,7 @@
 <li><strong>Append-Only</strong>：本质是事件日志，新状态追加新行，不修改旧行。</li>
 <li><strong>写入频率不高</strong>：峰值时每分钟几千条，不是高并发写场景。</li>
 </ul>
-<p>按 CAP 的光谱分析，这个表的一致性要求极低：不存在并发写冲突（每次任务执行只有一个调度器线程在更新），读的时候取”最新一条”就行，稍有延迟也能接受。<strong>从纯技术角度，无主复制 + Quorum 读写完全够用，甚至更配</strong>——更好写入可用性，自治修复，不需要关心 Leader 选举。</p>
+<p>单看任务记录的读取需求，可以容忍一定延迟：不存在并发写冲突（每次任务执行只有一个调度器线程在更新），读的时候取”最新一条”就行，稍有延迟也能接受。无主复制可作为候选。任务抢占、超时回收与状态变更若存在并发，还需要验证条件更新和旧写入防护。</p>
 <p>但我们还是用了 MySQL 单主。原因不在技术，在生态：</p>
 <h3 id="5-1-运维统一性"><a href="#5-1-运维统一性" class="headerlink" title="5.1 运维统一性"></a>5.1 运维统一性</h3><p>整个中台的技术栈是 Spring Boot + MyBatis + MySQL。线上巡检、慢SQL监控、数据备份恢复、迁移工具链——全是围绕 MySQL 构建的。引入 Cassandra 意味着要养一套新的监控、告警、备份体系，运维成本远超单主复制的”痛点”。</p>
 <h3 id="5-2-团队学习成本"><a href="#5-2-团队学习成本" class="headerlink" title="5.2 团队学习成本"></a>5.2 团队学习成本</h3><p>团队成员对 MySQL 的调优、索引设计、慢查询分析非常熟练。引入无主复制，要培训所有人理解 Quorum 读写、反熵修复、Hinted Handoff 的副作用。招聘时也需要加一个技术栈要求，过滤掉很多优秀候选人。这笔隐形成本比技术上的”不够优雅”更致命。</p>
@@ -900,7 +895,7 @@
 
   <div class="license-box my-3">
     <div class="license-title">
-      <div>DDIA-06-多主复制与无主复制：CAP定理的博弈现场</div>
+      <div>DDIA-06：多主复制、无主复制与分区下的取舍</div>
       <div>https://aster-xu-lab.github.io/2024/01/22/2024-01-22-DDIA-06-多主复制与CAP/</div>
     </div>
     <div class="license-meta">

@@ -68,6 +68,10 @@
 
 
 
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
+
+
 
   <script id="theme-configs">
     var AsterXuTheme = window.AsterXuTheme || {};
@@ -637,7 +641,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          3.6k 字
+          3.1k 字
         
       </span>
     
@@ -648,7 +652,7 @@
         
         
         
-          30 分钟
+          26 分钟
         
       </span>
     
@@ -675,9 +679,7 @@
             
               <div class="markdown-body">
                 
-                <blockquote>
-<p>定位：这是一篇学习笔记——我为了搞懂 Agent 原理，自己动手实现了一遍 Function Calling 基础设施。它是个 demo，不是生产框架。</p>
-</blockquote>
+                <p>定位：这是一篇学习笔记——我为了搞懂 Agent 原理，自己动手实现了一遍 Function Calling 基础设施。它是个 demo，不是生产框架。</p>
 <h2 id="一、Function-Calling-到底在做什么"><a href="#一、Function-Calling-到底在做什么" class="headerlink" title="一、Function Calling 到底在做什么"></a>一、Function Calling 到底在做什么</h2><p>概念上，Function Calling 是”让 LLM 输出结构化 JSON，声明要调用哪个函数、传什么参数”（原理我在另一篇《Function Calling：结构化输出的工具调用》里讲透了）。</p>
 <p>但纸上得来终觉浅。我把三个类写出来之后，才真正理解了它的骨架：</p>
 <figure class="highlight mipsasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs mipsasm">Tool           —— 工具接口：Agent 能干什么的最小单元<br>ToolRegistry   —— 工具注册表：Agent 的工具箱<br><span class="hljs-keyword">LlmClient </span>     —— <span class="hljs-keyword">LLM </span>客户端：把工具清单随请求发给模型，解析返回<br></code></pre></td></tr></table></figure>
@@ -739,16 +741,6 @@
 </tbody></table>
 <p><strong>“定义能力 → 按需调度 → 可扩展”这套骨架，和决策者是代码还是 LLM 无关。</strong> 这也是我理解 Agent 最快的捷径——我不是在学一个全新概念，而是在用一个熟悉的架构模式套一个新的决策者。</p>
 <h2 id="六、诚实的边界"><a href="#六、诚实的边界" class="headerlink" title="六、诚实的边界"></a>六、诚实的边界</h2><p>这套代码是<strong>学习 demo</strong>：没有超时、没有重试、没有并发控制、没有日志链路。生产级的 Function Calling 基础设施要补的东西很多，但<strong>骨架是同一副</strong>——Tool 接口 + 注册表 + 客户端。把骨架看懂了，再看 Spring AI、LangChain 的实现，就是看它怎么把这个骨架武装起来了。</p>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
-<li>Tool 接口 4 个方法：<code>name/description/parameters/execute</code>，前两个给 LLM，后两个给程序；</li>
-<li>ToolRegistry 两个关键方法：<code>getDefinitions()</code>（告诉模型有啥）、<code>execute()</code>（执行模型选中的工具）；</li>
-<li>LlmResponse 判定：<code>end_turn</code> &#x3D; 完成，<code>tool_use</code> &#x3D; 想调工具——这是 Agent 循环成立的前提（<code>tool_use</code> 和 <code>input_schema</code> 是 Anthropic 的字段名，OpenAI 不同）；</li>
-<li>回填工具结果要带调用 id（Anthropic <code>tool_use_id</code> &#x2F; OpenAI <code>tool_call_id</code>），否则并行工具结果会串；</li>
-<li>注册表模式与 SyncTask 的 HandlerRegistry <strong>同构</strong>，是迁移理解 Agent 的捷径；</li>
-<li>学习 demo 的骨架，生产级要补超时&#x2F;重试&#x2F;并发&#x2F;日志。</li>
-</ul>
-<hr>
-<p><em>发表于 2026 年 1 月 · 标签: Function Calling, 工具注册表, Java, Agent</em></p>
 
                 
               </div>
