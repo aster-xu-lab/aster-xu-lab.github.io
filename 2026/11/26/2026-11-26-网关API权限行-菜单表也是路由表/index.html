@@ -1,0 +1,1171 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
+  <link rel="icon" href="/img/favicon.png">
+  
+    <link rel="canonical" href="https://aster-xu-lab.github.io/2026/11/26/2026-11-26-%E7%BD%91%E5%85%B3API%E6%9D%83%E9%99%90%E8%A1%8C-%E8%8F%9C%E5%8D%95%E8%A1%A8%E4%B9%9F%E6%98%AF%E8%B7%AF%E7%94%B1%E8%A1%A8/"/>
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
+  <meta name="author" content="AsterXu">
+  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  
+    <meta name="description" content="一个接口加完、代码自测通过，线上却稳定 403。问题不在 Controller，而在网关的一张权限映射表：它把菜单、按钮和 API 三件事塞进了同一张表，查不到映射就直接拒绝。这篇讲这张表怎么工作，以及为什么&quot;映射存在&quot;不等于&quot;权限生效&quot;。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="网关 API 权限行：菜单表也是路由表">
+<meta property="og:url" content="https://aster-xu-lab.github.io/2026/11/26/2026-11-26-%E7%BD%91%E5%85%B3API%E6%9D%83%E9%99%90%E8%A1%8C-%E8%8F%9C%E5%8D%95%E8%A1%A8%E4%B9%9F%E6%98%AF%E8%B7%AF%E7%94%B1%E8%A1%A8/">
+<meta property="og:site_name" content="AsterXu Lab">
+<meta property="og:description" content="一个接口加完、代码自测通过，线上却稳定 403。问题不在 Controller，而在网关的一张权限映射表：它把菜单、按钮和 API 三件事塞进了同一张表，查不到映射就直接拒绝。这篇讲这张表怎么工作，以及为什么&quot;映射存在&quot;不等于&quot;权限生效&quot;。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/2026-12/gateway-permission.light.svg">
+<meta property="article:published_time" content="2026-11-26T12:07:13.000Z">
+<meta property="article:modified_time" content="2026-11-26T12:07:13.000Z">
+<meta property="article:author" content="AsterXu">
+<meta property="article:tag" content="微服务">
+<meta property="article:tag" content="故障排查">
+<meta property="article:tag" content="鉴权">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/images/diagrams/2026-12/gateway-permission.light.svg">
+  
+  
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"网关 API 权限行：菜单表也是路由表","datePublished":"2026-11-26T12:07:13.000Z","dateModified":"2026-11-26T12:07:13.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/11/26/2026-11-26-%E7%BD%91%E5%85%B3API%E6%9D%83%E9%99%90%E8%A1%8C-%E8%8F%9C%E5%8D%95%E8%A1%A8%E4%B9%9F%E6%98%AF%E8%B7%AF%E7%94%B1%E8%A1%A8/"}}</script>
+  
+  
+  
+  <title>网关 API 权限行：菜单表也是路由表 - AsterXu Lab</title>
+
+  <link  rel="stylesheet" href="/lib/bootstrap/4.6.1/css/bootstrap.min.css" integrity="sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx" />
+
+
+
+  <link  rel="stylesheet" href="/lib/github-markdown-css/4.0.0/github-markdown.min.css" integrity="sha384-41TLk51mEPibuqZ3qC5guTOeo30Zt7UUaWLUn0/VdpGRO6b3SXA6AaKxj1mYzgAT" />
+
+  <link  rel="stylesheet" href="/lib/hint.css/2.7.0/hint.min.css" integrity="sha384-U3QS2A+2VCArKSTPvCSvSwqMUhHjJkB3UTS6cWqcnmgeF0A5lwg9FylCL7XcIrKY" />
+
+  <link  rel="stylesheet" href="/lib/fancybox/3.5.7/jquery.fancybox.min.css" integrity="sha384-Q8BgkilbsFGYNNiDqJm69hvDS7NCJWOodvfK/cwTyQD4VQA0qKzuPpvqNER1UC0F" />
+
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
+
+
+
+  <script id="theme-configs">
+    var AsterXuTheme = window.AsterXuTheme || {};
+    AsterXuTheme.ctx = Object.assign({}, AsterXuTheme.ctx)
+    var CONFIG = {"hostname":"aster-xu-lab.github.io","root":"/","version":"1.9.9","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":false,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"expand_all":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"openkounter":{"server_url":"https://open-kounter.mintimate.cn","path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      AsterXuTheme.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 8.1.2"><link rel="alternate" href="/atom.xml" title="AsterXu Lab" type="application/atom+xml">
+<script>window.__SRI__ = {"/lib/anchor-js/5.0.0/anchor.min.js":"sha384-jSRyD8wNnUz5C4NoTBYsKI6tN7xI3kanaqGb3XNbQyioKv0Syqx5uPDEasUzZYGy","/lib/bootstrap/4.6.1/css/bootstrap.min.css":"sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx","/lib/bootstrap/4.6.1/js/bootstrap.min.js":"sha384-VHvPCCyXqtD5DqJeNxl2dtTyhF78xXNXdkwX1CZeRusQfRKp+tA7hAShOK/B/fQ2","/lib/clipboard.js/2.0.11/clipboard.min.js":"sha384-J08i8An/QeARD9ExYpvphB8BsyOj3Gh2TSh1aLINKO3L0cMSH2dN3E22zFoXEi0Q","/lib/fancybox/3.5.7/jquery.fancybox.min.css":"sha384-Q8BgkilbsFGYNNiDqJm69hvDS7NCJWOodvfK/cwTyQD4VQA0qKzuPpvqNER1UC0F","/lib/fancybox/3.5.7/jquery.fancybox.min.js":"sha384-Zm+UU4tdcfAm29vg+MTbfu//q5B/lInMbMCr4T8c9rQFyOv6PlfQYpB5wItcXWe7","/lib/github-markdown-css/4.0.0/github-markdown.min.css":"sha384-41TLk51mEPibuqZ3qC5guTOeo30Zt7UUaWLUn0/VdpGRO6b3SXA6AaKxj1mYzgAT","/lib/hint.css/2.7.0/hint.min.css":"sha384-U3QS2A+2VCArKSTPvCSvSwqMUhHjJkB3UTS6cWqcnmgeF0A5lwg9FylCL7XcIrKY","/lib/jquery/3.6.4/jquery.min.js":"sha384-UG8ao2jwOWB7/oDdObZc6ItJmwUkR/PfMyt9Qs5AwX7PsnYn1CRKCTWyncPTWvaS","/lib/mermaid/8.14.0/mermaid.min.js":"sha384-atOyb0FxAgN9LyAc6PEf9BjgwLISyansgdH8/VXQH8p2o5vfrRgmGIJ2Sg22L0A0","/lib/nprogress/0.2.0/nprogress.min.css":"sha384-QUGa0w7S89w/V+840rnBtrQYyUEd1VHb88E0/8vc9FvgRy7b7wHlk8S+o0bNJcv0","/lib/nprogress/0.2.0/nprogress.min.js":"sha384-WVrcwN/kiINFnwTi170GvMPVLHVBao1WfcXL/BZAK3VaUaaWX0OOsxMgCiFmrIb1","/lib/tocbot/4.20.1/tocbot.min.js":"sha384-eYitcT+zAqBx9Kj6zpAfFjdLfuc4XJxK6abBQrcsSlF3sBSdhtD0pp1ELBnnM9TV","/lib/typed.js/2.0.12/typed.min.js":"sha384-NMn9+T8zIKnDUstqb5le7vdLNSyAgSU9DtEPT/b7ks9NJQpPk4Dc9b1tI8oyzimc"};</script></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 0vh;">
+  <svg class="ax-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="ax-nav-home" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3.5 10.5 12 3.5l8.5 7"></path>
+      <path d="M5.5 9.5V20h13V9.5"></path>
+      <path d="M9.5 20v-6h5v6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-archive" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 8.5h15v11h-15z"></path>
+      <path d="M6.5 5.5h11"></path>
+      <path d="M8.5 12h7M8.5 15.5h7"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-category" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-tag" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 4.5h6l9 9-6 6-9-9z"></path>
+      <circle cx="8.5" cy="8.5" r="1.2"></circle>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-series" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 4.5h4v15H5zM10.5 4.5h4v15h-4z"></path>
+      <path d="M16 6l3.5-.8 2 12.2-3.5.8z"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-skill" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3 20 7.5v9L12 21 4 16.5v-9z"></path>
+      <path d="M4 7.5 12 12 20 7.5"></path>
+      <path d="M12 12v9"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-user" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="8" r="3.2"></circle>
+      <path d="M5.5 20c.5-3.4 3.1-5.5 6.5-5.5s6 2.1 6.5 5.5"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-search" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="10.5" cy="10.5" r="5.5"></circle>
+      <path d="m15 15 4.5 4.5"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-sun" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="12" cy="12" r="3.6"></circle>
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-moon" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"></path>
+  </symbol>
+  <symbol id="ax-nav-github" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M15 21v-3.5a4.8 4.8 0 0 0-1-3.4c3 0 5.5-1.9 5.5-5.4 0-1.1-.4-2.2-1-3 .2-1 .2-2.1 0-3.1 0 0-1 0-3 1.4a10.4 10.4 0 0 0-5 0C8.5 2.6 7.5 2.6 7.5 2.6c-.2 1-.2 2.1 0 3.1-.6.8-1 1.9-1 3 0 3.5 2.5 5.4 5.5 5.4-.4.5-.7 1-.9 1.6-.2.6-.2 1.2-.1 1.8V21"></path>
+      <path d="M9 18.5c-3.8 1.5-4.2-1.9-5.8-1.9"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-arrow-left" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"></path>
+  </symbol>
+  <symbol id="ax-icon-arrow-right" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M9.5 5.5 16 12l-6.5 6.5"></path>
+  </symbol>
+  <symbol id="ax-icon-arrow-up" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 19V5"></path>
+      <path d="m6 11 6-6 6 6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-arrow-down" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 5v14"></path>
+      <path d="m6 13 6 6 6-6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-articles" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 3.5h8l4 4V20H6z"></path>
+      <path d="M14 3.5V8h4"></path>
+      <path d="M9 12h6M9 15.5h6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-date" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="5.5" width="16" height="14.5" rx="2"></rect>
+      <path d="M8 3.5v4M16 3.5v4M4 10h16"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-chart" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 19.5V4.5"></path>
+      <path d="M4.5 19.5H20"></path>
+      <path d="M8 16v-5M12 16V8M16 16v-3"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-clock" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="8.5"></circle>
+      <path d="M12 7v5.5l3.5 2"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-eye" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"></path>
+      <circle cx="12" cy="12" r="2.8"></circle>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-copy" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="8.5" y="8.5" width="11" height="11" rx="1.5"></rect>
+      <path d="M15.5 8.5v-3h-11v11h3"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-success" viewBox="0 0 24 24">
+    <path d="m5 12 4 4 10-10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+  </symbol>
+  <symbol id="ax-icon-link" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10 13.5a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11 6.8"></path>
+      <path d="M14 10.5a4 4 0 0 0-5.7 0L5.5 13.3a4 4 0 0 0 5.7 5.7l1.8-1.8"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-cc-by" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">BY</text>
+  </symbol>
+  <symbol id="ax-icon-cc-sa" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">SA</text>
+  </symbol>
+  <symbol id="ax-icon-cc-nc" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">NC</text>
+  </symbol>
+  <symbol id="ax-icon-cc-nd" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">ND</text>
+  </symbol>
+  <symbol id="ax-icon-cc-zero" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.6" text-anchor="middle" font-size="8" font-family="sans-serif" fill="currentColor">0</text>
+  </symbol>
+</svg>
+
+
+<nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>AsterXu Lab</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content (desktop) -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-home"></use></svg>
+                
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-archive"></use></svg>
+                
+                <span>文章</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-category"></use></svg>
+                
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-tag"></use></svg>
+                
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/series/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-series"></use></svg>
+                
+                <span>系列</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/skills/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
+                
+                <span>技能</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-user"></use></svg>
+                
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+      </ul>
+      <div class="ax-actions">
+        
+          <a class="ax-iconbtn" href="https://github.com/aster-xu-lab" target="_blank" rel="noopener" aria-label="GitHub（在新窗口打开）">
+            <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-github"></use></svg>
+          </a>
+        
+        
+          <button class="ax-iconbtn" type="button" id="search-btn" data-toggle="modal" data-target="#modalSearch" aria-label="搜索" aria-keyshortcuts="Control+K Meta+K" title="搜索（Ctrl/⌘ K）">
+            <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-search"></use></svg>
+          </button>
+          
+        
+        
+          <button class="ax-iconbtn" type="button" id="color-toggle-btn" aria-label="切换深色模式" aria-pressed="false">
+            <svg class="ax-nav-ico ax-theme__sun" aria-hidden="true" focusable="false"><use href="#ax-nav-sun"></use></svg>
+            <svg class="ax-nav-ico ax-theme__moon" aria-hidden="true" focusable="false"><use href="#ax-nav-moon"></use></svg>
+          </button>
+        
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile grid menu overlay -->
+<div id="mobile-grid-menu" class="d-lg-none" aria-hidden="true" inert>
+  <div class="mobile-grid-menu-inner">
+    <div class="container">
+      <div class="row">
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  
+                    <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-home"></use></svg>
+                  
+                  <span>首页</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/archives/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  
+                    <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-archive"></use></svg>
+                  
+                  <span>文章</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/categories/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  
+                    <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-category"></use></svg>
+                  
+                  <span>分类</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/tags/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  
+                    <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-tag"></use></svg>
+                  
+                  <span>标签</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/series/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  
+                    <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-series"></use></svg>
+                  
+                  <span>系列</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/skills/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  
+                    <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
+                  
+                  <span>技能</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-4 mobile-grid-cell">
+              <a href="/about/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  
+                    <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-user"></use></svg>
+                  
+                  <span>关于</span>
+                </div>
+              </a>
+            </div>
+          
+        
+        
+          <div class="col-4 mobile-grid-cell mobile-grid-cell--tool">
+            <a href="https://github.com/aster-xu-lab" target="_blank" rel="noopener" aria-label="GitHub（在新窗口打开）">
+              <div class="mobile-grid-item">
+                <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-github"></use></svg>
+                <span>GitHub</span>
+              </div>
+            </a>
+          </div>
+        
+        
+          <div class="col-4 mobile-grid-cell mobile-grid-cell--tool" id="mobile-search-btn">
+            <a href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="搜索">
+              <div class="mobile-grid-item">
+                <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-search"></use></svg>
+                <span>搜索</span>
+              </div>
+            </a>
+          </div>
+        
+        
+          <div class="col-4 mobile-grid-cell mobile-grid-cell--tool" id="mobile-color-toggle-btn"
+               data-label-light="开灯"
+               data-label-dark="关灯">
+            <a href="javascript:;" aria-label="切换深色模式">
+              <div class="mobile-grid-item">
+                <svg class="ax-nav-ico ax-theme__sun" aria-hidden="true" focusable="false"><use href="#ax-nav-sun"></use></svg>
+                <svg class="ax-nav-ico ax-theme__moon" aria-hidden="true" focusable="false"><use href="#ax-nav-moon"></use></svg>
+                <span id="mobile-color-toggle-label">关灯</span>
+              </div>
+            </a>
+          </div>
+        
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<svg class="ax-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="ax-ico-category" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+    </g>
+  </symbol>
+  <symbol id="ax-ico-tag" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 4.5h6l9 9-6 6-9-9z"></path>
+      <circle cx="8.5" cy="8.5" r="1.2"></circle>
+    </g>
+  </symbol>
+</svg>
+
+<div class="container-full-width nopadding-x ax-page ax-post">
+  <div class="row nomargin-x ax-post-row">
+    <div class="side-col ax-post-aside d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md ax-post-main">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <header class="ax-post-head">
+            <p class="ax-eyebrow">微服务</p>
+            <h1 class="ax-post-head__title">网关 API 权限行：菜单表也是路由表</h1>
+            <div class="ax-post-head__meta">
+              
+  <div>
+    
+    
+      <span class="post-meta">
+        <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-date"></use></svg>
+        <time datetime="2026-11-26 20:07" pubdate>
+          2026年11月26日 晚上
+        </time>
+      </span>
+    
+  </div>
+
+  <div>
+    
+      <span class="post-meta mr-2">
+        <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
+        
+          2k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-clock"></use></svg>
+        
+        
+        
+          17 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+            </div>
+            
+            
+              <p class="ax-post-series">所属系列：<a href="/series/service/">微服务与云原生</a></p>
+            
+          </header>
+          
+            <details class="ax-mobile-toc d-lg-none" id="mobile-toc" hidden>
+              <summary>目录</summary>
+            </details>
+          
+          <article class="post-content ax-prose">
+            <p id="seo-header">网关 API 权限行：菜单表也是路由表</p>
+            
+            
+              <div class="markdown-body">
+                
+                <p>一个接口加完、本地自测通过，到了测试环境却稳定返回 403。业务代码没有改动，日志里只有一句很短的提示：<code>API permission mapping missing</code>。这类问题第一次遇到时很容易往鉴权 token、角色、菜单权限上猜，真正的原因却在网关的一张映射表：<strong>它把菜单、按钮和 API 三件事放进了同一张表</strong>。</p>
+<h2 id="一、现象：403-不是业务抛的"><a href="#一、现象：403-不是业务抛的" class="headerlink" title="一、现象：403 不是业务抛的"></a>一、现象：403 不是业务抛的</h2><p>先排除几个常见方向：</p>
+<ul>
+<li>token 有效，登录态正常；</li>
+<li>角色已经分配，菜单也能看到；</li>
+<li>接口路径没有写错，方法也匹配；</li>
+<li>业务服务日志里没有请求记录。</li>
+</ul>
+<p>请求在网关层就被拦掉了。网关的鉴权过滤器在转发前做一次映射查询，查不到 <code>METHOD:path</code> 对应的权限记录，就直接返回 403，不再往下游转发。所以业务日志里什么都看不到。</p>
+<p>这也解释了一个容易误判的现象：<strong>接口“存在”与接口“可访问”是两件事</strong>。Controller 注册成功、Swagger 能看到，只说明路由存在；网关是否放行，取决于另一张表里有没有这一行。</p>
+<img src="/images/diagrams/2026-12/gateway-permission.light.svg" srcset="/img/loading.gif" lazyload alt="网关 API 权限校验：客户端请求先到网关，查权限映射；未命中直接 403，命中才转发到业务服务" style="width:100%;height:auto;">
+
+<h2 id="二、机制：三合一的那张表"><a href="#二、机制：三合一的那张表" class="headerlink" title="二、机制：三合一的那张表"></a>二、机制：三合一的那张表</h2><p>这张表最初是为后台菜单设计的，一个页面一行，字段里带菜单名、路由、权限码。后来按钮级权限也塞进来，再后来 API 权限也复用同一套结构：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">menu       页面菜单，决定侧边栏显示什么<br>button     页面内按钮，决定某个操作是否可见<br>api        接口权限，决定网关是否放行某个 METHOD:path<br></code></pre></td></tr></table></figure>
+
+<p>三种记录共用一张表，靠类型字段区分。API 记录的关键字段是 <code>METHOD:path</code>，例如 <code>POST:/api/order/query</code>。网关启动或刷新时，会把所有 API 记录加载成一张内存映射：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">key   = &quot;POST:/api/order/query&quot;<br>value = 权限码 / 允许的角色集合<br></code></pre></td></tr></table></figure>
+
+<p>鉴权过滤器拿到请求后，用同样的规则拼出 key 去查。查不到，就是 403。</p>
+<p>这里有两个容易被忽略的细节：</p>
+<ol>
+<li><strong>路径必须和网关看到的一致。</strong> 如果网关配置了 <code>StripPrefix</code>，过滤器用的是剥离前缀之前还是之后的路径，结果会完全不同。一个用入口路径，一个用下游路径，表里填错一种就会查不到。</li>
+<li><strong>映射在启动时整体重建。</strong> 加载逻辑是“先清空、再批量写入”，不是增量更新。所以改完表不重启对应服务，内存里仍是旧映射；重启错服务，也不会生效。</li>
+</ol>
+<p>这两个细节合起来，就是“我明明加了数据，为什么还是 403”的常见答案。</p>
+<h2 id="三、改库为什么要重启"><a href="#三、改库为什么要重启" class="headerlink" title="三、改库为什么要重启"></a>三、改库为什么要重启</h2><p>因为映射不是每次请求都查库，而是启动时加载进内存。这样可以避免每个请求都打一次权限表，但也带来一个运维约束：</p>
+<ul>
+<li>新增 API 权限行后，要重启<strong>加载这张表的服务</strong>，不是重启业务服务；</li>
+<li>如果网关和多实例部署，要确认每个实例都重新加载；</li>
+<li>如果表数据是通过配置中心或初始化脚本写入的，还要确认写入的是当前环境，而不是本地模板。</li>
+</ul>
+<p>当时排查时，最有效的一步不是继续看代码，而是把“请求路径、网关实际查询的 key、表里实际存在的 key”三列并排打印出来。三者一对，问题通常立刻现形。</p>
+<h2 id="四、映射存在，不等于权限生效"><a href="#四、映射存在，不等于权限生效" class="headerlink" title="四、映射存在，不等于权限生效"></a>四、映射存在，不等于权限生效</h2><p>更隐蔽的一层是：<strong>有映射行，只代表网关认识这个接口，不代表权限码真的被校验。</strong></p>
+<p>当时这段代码里，权限码校验逻辑被整段注释掉了；<code>auth_type=2</code> 的记录实际效果接近“登录即可访问”。也就是说：</p>
+<ul>
+<li>没有映射行 → 403，请求进不来；</li>
+<li>有映射行，但权限码校验被注释 → 登录用户都能进；</li>
+<li>真正按角色&#x2F;权限码拦截的逻辑，可能只在部分类型上生效。</li>
+</ul>
+<p>这会制造一种错觉：加了一行数据，接口通了，就以为“权限配好了”。实际上只是从“完全拒绝”变成了“登录即放行”。<strong>映射是路由准入，权限码才是授权</strong>，两者不是一回事。</p>
+<h2 id="五、怎么治理"><a href="#五、怎么治理" class="headerlink" title="五、怎么治理"></a>五、怎么治理</h2><p>这类“菜单表兼路由表”的设计，短期内很难推倒重来，但可以做几件事降低踩坑概率：</p>
+<ol>
+<li><strong>把 API 映射行纳入接口交付清单。</strong> 新增接口时，除了 Controller 和文档，还要有一行可执行的映射数据；没有这一行，联调必然 403。</li>
+<li><strong>启动日志打印加载数量与摘要。</strong> 至少输出“加载了多少条 API 映射、来自哪个环境”，改完能第一眼确认是否生效。</li>
+<li><strong>区分“映射缺失”和“权限不足”的错误码。</strong> 前者是配置问题，后者是授权问题，混在一个 403 里会让排查方向跑偏。</li>
+<li><strong>补一条从网关入口到下游的冒烟用例。</strong> 直接打业务服务通过，不代表经过网关也通过；这两条链路要分开验证。</li>
+<li><strong>如果权限码校验被注释，显式记录原因和恢复条件。</strong> 注释掉的代码最容易被当成“已经生效”，下一次安全审查还会再问一遍。</li>
+</ol>
+<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>这个问题的根因不是某个接口写错了，而是<strong>权限的三种语义被压进了一张表</strong>：菜单决定可见性，按钮决定操作入口，API 映射决定网关准入。三者共用结构，却没有共用同一套校验路径。</p>
+<p>排查时记住两句话：</p>
+<ul>
+<li><strong>403 先看网关，不要先看业务日志；</strong></li>
+<li><strong>有映射行只说明“能进来”，不说明“有权限”。</strong></li>
+</ul>
+<p>边界也要说清楚：不同网关、不同版本的过滤器实现不一样，路径取的是剥离前缀前还是后、映射是启动加载还是实时查询，都要以当前代码为准。上面这些结论来自当时那套实现，不是通用规范。</p>
+
+                
+              </div>
+            
+            <div>
+              <div class="post-metas">
+  
+    <div class="post-meta post-meta--cat mr-3 d-flex align-items-center">
+      <svg class="ax-ico" aria-hidden="true" focusable="false"><use href="#ax-ico-category"></use></svg>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/%E5%BE%AE%E6%9C%8D%E5%8A%A1/" class="category-chain-item">微服务</a>
+  
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta post-meta--tags">
+      <svg class="ax-ico" aria-hidden="true" focusable="false"><use href="#ax-ico-tag"></use></svg>
+      
+        <a href="/tags/%E6%95%85%E9%9A%9C%E6%8E%92%E6%9F%A5/" class="print-no-link">#故障排查</a>
+      
+        <a href="/tags/%E5%BE%AE%E6%9C%8D%E5%8A%A1/" class="print-no-link">#微服务</a>
+      
+        <a href="/tags/%E9%89%B4%E6%9D%83/" class="print-no-link">#鉴权</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>网关 API 权限行：菜单表也是路由表</div>
+      <div>https://aster-xu-lab.github.io/2026/11/26/2026-11-26-网关API权限行-菜单表也是路由表/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>AsterXu</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年11月26日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <svg class="ax-cc-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-cc-by"></use></svg>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/11/27/2026-11-27-%E5%8F%91%E8%B4%A7%E6%A8%A1%E5%BC%8F1-5-2-%E4%B8%80%E4%B8%AA%E5%AD%97%E6%AE%B5%E7%9A%84%E4%B8%89%E7%A7%8D%E5%90%AB%E4%B9%89/" title="发货模式 1/5/2：一个字段的三种含义">
+                        <svg class="ax-inline-ico ax-prevnext-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-left"></use></svg>
+                        <span class="hidden-mobile">发货模式 1/5/2：一个字段的三种含义</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/11/25/2026-11-25-%E6%9C%AC%E5%9C%B0%E5%BA%93%E6%89%93%E4%B8%8D%E5%BC%80%E4%B9%8B%E5%90%8E-%E4%B8%80%E6%AC%A1%E8%A1%A8%E7%BB%93%E6%9E%84%E5%8D%87%E7%BA%A7%E4%BA%8B%E6%95%85%E7%9A%84%E5%A4%8D%E7%9B%98/" title="本地库打不开之后：一次表结构升级事故的复盘">
+                        <span class="hidden-mobile">本地库打不开之后：一次表结构升级事故的复盘</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <svg class="ax-inline-ico ax-prevnext-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-right"></use></svg>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  <span class="sr-only" id="code-copy-status" role="status"></span>
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <svg class="ax-scroll-top-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-up"></use></svg>
+      </a>
+    
+
+    
+  </main>
+
+  
+    <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h2 class="modal-title w-100 font-weight-bold h4" id="ModalLabel">搜索</h2>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate" autocomplete="off"
+                 aria-controls="local-search-result" aria-describedby="local-search-hint">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <p class="sr-only" id="local-search-hint">输入关键词后，按上下方向键选择结果，回车打开。</p>
+        <p class="sr-only" id="local-search-status" role="status" aria-live="polite"></p>
+        <div class="list-group" id="local-search-result" role="region" aria-label="搜索结果"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <span class="ax-footer__brand">AsterXu Lab</span> <span class="ax-footer__sep">·</span> <span>分布式系统 / 中台架构 / AI 系统工程</span> <span class="ax-footer__sep">·</span> <a href="https://github.com/aster-xu-lab" target="_blank" rel="noopener">GitHub</a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="/lib/nprogress/0.2.0/nprogress.min.js" integrity="sha384-WVrcwN/kiINFnwTi170GvMPVLHVBao1WfcXL/BZAK3VaUaaWX0OOsxMgCiFmrIb1" ></script>
+  <link  rel="stylesheet" href="/lib/nprogress/0.2.0/nprogress.min.css" integrity="sha384-QUGa0w7S89w/V+840rnBtrQYyUEd1VHb88E0/8vc9FvgRy7b7wHlk8S+o0bNJcv0" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100,"barSelector":".bar","spinnerSelector":".spinner","template":"<div class=\"bar\" aria-hidden=\"true\"><div class=\"peg\"></div></div><div class=\"spinner\" aria-hidden=\"true\"><div class=\"spinner-icon\"></div></div>"})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="/lib/jquery/3.6.4/jquery.min.js" integrity="sha384-UG8ao2jwOWB7/oDdObZc6ItJmwUkR/PfMyt9Qs5AwX7PsnYn1CRKCTWyncPTWvaS" ></script>
+<script  src="/lib/bootstrap/4.6.1/js/bootstrap.min.js" integrity="sha384-VHvPCCyXqtD5DqJeNxl2dtTyhF78xXNXdkwX1CZeRusQfRKp+tA7hAShOK/B/fQ2" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  AsterXuTheme.utils.createScript('/lib/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+    var mobileToc = document.getElementById('mobile-toc');
+    if (mobileToc) {
+      var desktopSlot = toc[0].parentElement;
+      var mobile = window.matchMedia('(max-width: 991.98px)');
+      function placeToc(event) {
+        (event.matches ? mobileToc : desktopSlot).appendChild(toc[0]);
+      }
+      mobile.addEventListener('change', placeToc);
+      placeToc(mobile);
+    }
+
+    function isExpandAllEnabled() {
+      return CONFIG.toc && CONFIG.toc.expand_all === true;
+    }
+    function expandAllToc() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .tocbot-is-collapsed').removeClass('tocbot-is-collapsed');
+    }
+    function updateTocToggle($li, $childList) {
+      var $toggle = $li.children('.toc-toggle');
+      if ($toggle.length === 0) { return; }
+      var collapsed = $childList.hasClass('tocbot-is-collapsed');
+      $toggle
+        .toggleClass('toc-toggle-collapsed', collapsed)
+        .toggleClass('toc-toggle-expanded', !collapsed)
+        .attr('aria-expanded', collapsed ? 'false' : 'true');
+    }
+    function bindTocToggle() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .toc-list-item').each(function() {
+        var $li = jQuery(this);
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) {
+          if ($li.children('.toc-toggle').length === 0) {
+            $li.prepend('<span class="toc-toggle toc-toggle-placeholder" aria-hidden="true">›</span>');
+          }
+          return;
+        }
+
+        if ($li.children('.toc-toggle').length === 0) {
+          $li.prepend('<button type="button" class="toc-toggle toc-toggle-expanded" aria-label="Toggle table of contents" aria-expanded="true">›</button>');
+        }
+        updateTocToggle($li, $childList);
+      });
+      jQuery('#toc-body').off('click.tocToggle').on('click.tocToggle', '.toc-toggle', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var $li = jQuery(this).parent('.toc-list-item');
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) { return; }
+        $childList.toggleClass('tocbot-is-collapsed');
+        updateTocToggle($li, $childList);
+      });
+      if (!window.__tocToggleObserver) {
+        window.__tocToggleObserver = new MutationObserver(function(mutations) {
+          mutations.forEach(function(mutation) {
+            if (mutation.type !== 'attributes' || mutation.attributeName !== 'class') { return; }
+            var $list = jQuery(mutation.target);
+            var $li = $list.parent('.toc-list-item');
+            if ($li.length === 0) { return; }
+            updateTocToggle($li, $list);
+          });
+        });
+        jQuery('#toc-body ol').each(function() {
+          window.__tocToggleObserver.observe(this, { attributes: true });
+        });
+      }
+    }
+    var tocConfig = Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc);
+    if (isExpandAllEnabled()) {
+      tocConfig.collapseDepth = 6;
+    }
+    window.tocbot.init(tocConfig);
+    function updateTocVisibility() {
+      var hasLinks = toc.find('.toc-list-item').length > 0;
+      toc.css('visibility', hasLinks ? 'visible' : 'hidden');
+      if (mobileToc) mobileToc.hidden = !hasLinks;
+    }
+    updateTocVisibility();
+    expandAllToc();
+    bindTocToggle();
+
+    AsterXuTheme.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        updateTocVisibility();
+        expandAllToc();
+        bindTocToggle();
+      }
+    });
+  });
+</script>
+
+
+  <script src="/lib/clipboard.js/2.0.11/clipboard.min.js" integrity="sha384-J08i8An/QeARD9ExYpvphB8BsyOj3Gh2TSh1aLINKO3L0cMSH2dN3E22zFoXEi0Q"></script>
+
+  <script>AsterXuTheme.plugins.codeWidget();</script>
+
+
+  
+<script>
+  AsterXuTheme.utils.createScript('/lib/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    AsterXuTheme.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  AsterXuTheme.utils.createScript('/lib/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    AsterXuTheme.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>AsterXuTheme.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>
