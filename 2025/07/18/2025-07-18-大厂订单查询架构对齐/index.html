@@ -35,13 +35,9 @@
 <meta property="article:modified_time" content="2026-11-30T06:50:43.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="OLAP">
-<meta property="article:tag" content="京东">
 <meta property="article:tag" content="分库分表">
-<meta property="article:tag" content="抖音">
-<meta property="article:tag" content="拼多多">
 <meta property="article:tag" content="数据库">
 <meta property="article:tag" content="数据采集">
-<meta property="article:tag" content="淘宝">
 <meta property="article:tag" content="订单架构">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
@@ -648,7 +644,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          660 字
+          940 字
         
       </span>
     
@@ -659,7 +655,7 @@
         
         
         
-          6 分钟
+          8 分钟
         
       </span>
     
@@ -687,6 +683,13 @@
               <div class="markdown-body">
                 
                 <p>订单分片后，按单号查详情还能定向到一片，按用户查历史、按多个条件查运营列表则各有不同代价。我会先问三件事：入口都带什么字段、状态允许晚多久、查询量能否支撑另一份数据副本。</p>
+<h2 id="行业共性：三层解耦与-CDC"><a href="#行业共性：三层解耦与-CDC" class="headerlink" title="行业共性：三层解耦与 CDC"></a>行业共性：三层解耦与 CDC</h2><p>公开技术分享里，订单查询通常被拆成三层：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">① 订单写入层（OLTP）   → 订单主库，按唯一单号分库分表<br>② 订单查询层（OLAP/搜索）→ ES / 宽表（Doris、ClickHouse）← 用户列表与运营筛选<br>③ 详情回源层           → 按单号精准回主库读最新状态<br></code></pre></td></tr></table></figure>
+
+<p>宽表数据一般由 CDC 链路同步，而不是定时跑批：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">MySQL binlog → Canal → Kafka → Flink/Doris → ES/Doris 宽表<br></code></pre></td></tr></table></figure>
+
+<p>这里的“三层解耦”是行业公开分享里的共性，不是某家公司的内部实现；具体分片数、同步组件和时效以各自的公开材料为准。下面几节分别讨论这三层在订单中台里的取舍。</p>
 <h2 id="单号详情从哪里读"><a href="#单号详情从哪里读" class="headerlink" title="单号详情从哪里读"></a>单号详情从哪里读</h2><p>这次订单中台选单号主分片，是因为状态变更和详情入口都带单号，读写可定位同一个分片。要求读取最新已提交状态时，还要明确读主库或采用有相应新鲜度保证的读路径。按单号路由解决的是定位，读到什么版本取决于读策略。</p>
 <h2 id="用户列表值不值得再建一份索引"><a href="#用户列表值不值得再建一份索引" class="headerlink" title="用户列表值不值得再建一份索引"></a>用户列表值不值得再建一份索引</h2><p>如果需求主要是按用户和时间查，可以维护一张按用户路由的反向索引，先取得单号和排序字段，再回主库读详情。代价是索引写入与追平，补偿流程需要标记缺失或延迟。</p>
 <p>当同一个入口需要全文、多个筛选条件和多种排序，一份搜索索引可能更合算。它同样会增加写入和运维成本，还要处理同步失败与读到旧状态。是否引入取决于查询形态、读写规模和新鲜度要求。</p>
@@ -734,14 +737,6 @@
         <a href="/tags/%E6%95%B0%E6%8D%AE%E9%87%87%E9%9B%86/" class="print-no-link">#数据采集</a>
       
         <a href="/tags/%E8%AE%A2%E5%8D%95%E6%9E%B6%E6%9E%84/" class="print-no-link">#订单架构</a>
-      
-        <a href="/tags/%E6%B7%98%E5%AE%9D/" class="print-no-link">#淘宝</a>
-      
-        <a href="/tags/%E4%BA%AC%E4%B8%9C/" class="print-no-link">#京东</a>
-      
-        <a href="/tags/%E6%8B%BC%E5%A4%9A%E5%A4%9A/" class="print-no-link">#拼多多</a>
-      
-        <a href="/tags/%E6%8A%96%E9%9F%B3/" class="print-no-link">#抖音</a>
       
     </div>
   

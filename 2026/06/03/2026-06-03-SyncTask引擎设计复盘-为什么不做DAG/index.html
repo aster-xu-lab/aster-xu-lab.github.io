@@ -643,7 +643,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          2k 字
+          2.1k 字
         
       </span>
     
@@ -654,7 +654,7 @@
         
         
         
-          17 分钟
+          18 分钟
         
       </span>
     
@@ -681,7 +681,10 @@
             
               <div class="markdown-body">
                 
-                <p>订单中台有 49 个同步 Handler，仓储系统有 44 个。两边都要拉取、校验、落库和记录失败。公共部分可以抽成引擎，少量有依赖的任务仍需要明确下一步怎么触发。</p>
+                <blockquote>
+<p>本文更新&#x2F;替代 2024-03-22 <a href="/2024/03/22/2024-03-22-%E6%94%BE%E5%BC%83DAG%E9%80%89%E6%8B%A9Choreography/">《放弃 DAG：为什么我用 afterExecute 埋点替代了编排引擎》</a> 和 2024-03-01 <a href="/2024/03/01/2024-03-01-sync-task-engine-design/">《轻量级业务任务编排引擎 SyncTask Engine 设计手记》</a>；时间线与统计口径以本文为准。</p>
+</blockquote>
+<p>订单中台有 49 个同步 Handler，仓储系统有 44 个。两边都要拉取、校验、落库和记录失败。公共部分可以抽成引擎，少量有依赖的任务仍需要明确下一步怎么触发。</p>
 <p>早期方案见<a href="/2024/03/22/2024-03-22-%E6%94%BE%E5%BC%83DAG%E9%80%89%E6%8B%A9Choreography/">执行链设计</a>和<a href="/2024/03/01/2024-03-01-sync-task-engine-design/">引擎设计手记</a>。</p>
 <h2 id="一、两套-Handler-的公共部分"><a href="#一、两套-Handler-的公共部分" class="headerlink" title="一、两套 Handler 的公共部分"></a>一、两套 Handler 的公共部分</h2><p>订单中台和仓储系统都有大量”对异构下游同步”的任务：取参 → 拉数 → 加锁 → 执行业务 → 更新状态，两套系统的主干流程相同，业务规则留在各自的 Handler。</p>
 <p><strong>解法不是”再写一套”，是抽离引擎</strong>：把重复的执行逻辑抽成 SyncTask Engine，业务方只实现 Handler，其余用默认。</p>

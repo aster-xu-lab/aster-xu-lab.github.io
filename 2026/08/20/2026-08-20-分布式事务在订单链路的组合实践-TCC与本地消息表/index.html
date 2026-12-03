@@ -642,7 +642,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          1.1k 字
+          1.2k 字
         
       </span>
     
@@ -653,7 +653,7 @@
         
         
         
-          10 分钟
+          11 分钟
         
       </span>
     
@@ -695,7 +695,7 @@
 <li><strong>幂等</strong>：重复的 Confirm 或 Cancel 返回该分支已完成的结果。只有合法的状态迁移能修改资源。</li>
 </ol>
 <p>实现示例可对照 <a target="_blank" rel="noopener" href="https://seata.apache.org/blog/seata-tcc-fence/">Seata TCC Fence</a>。</p>
-<h2 id="二、用本地消息表记录待发事件"><a href="#二、用本地消息表记录待发事件" class="headerlink" title="二、用本地消息表记录待发事件"></a>二、用本地消息表记录待发事件</h2><p>订单下发下游、状态回传这类”可以延迟但不能丢”的场景，用<strong>本地消息表</strong>：</p>
+<h2 id="二、用本地消息表记录待发事件"><a href="#二、用本地消息表记录待发事件" class="headerlink" title="二、用本地消息表记录待发事件"></a>二、用本地消息表记录待发事件</h2><p>订单下发下游、状态回传这类”可以延迟但不能丢”的场景，用<strong>本地消息表</strong>。直接发 MQ 的问题是：本地事务和发送不是原子操作。业务提交成功但消息没发出去，下游就漏了；先发消息再提交，又可能消息到了而业务回滚。本地消息表把”待发”和业务变更放进同一个本地事务，业务成功就意味着消息一定在表里。</p>
 <figure class="highlight 1c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs 1c">① 业务操作 <span class="hljs-punctuation">+</span> 写<span class="hljs-string">&quot;待发消息表&quot;</span>在同一个本地事务（要么都成功要么都失败）<br>② 定时任务扫消息表 → 发 MQ → 发送成功标记<br>③ 消费端幂等 <span class="hljs-punctuation">+</span> ack（处理成功才确认）<br></code></pre></td></tr></table></figure>
 
 <p>本地事务原子提交的是业务变更和待发记录。向 Broker 投递在事务提交以后执行。收到确认再标记已发，确认丢失时可能重投。保留待发记录、恢复投递和处理持续失败，都是这条链路能收敛的条件。</p>
