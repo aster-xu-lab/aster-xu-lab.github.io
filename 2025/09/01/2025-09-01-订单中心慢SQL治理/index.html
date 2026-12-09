@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -32,7 +32,7 @@
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/5211b0102a5c20308d68d8717c872250.png">
 <meta property="article:published_time" content="2025-08-31T17:54:56.000Z">
-<meta property="article:modified_time" content="2026-11-19T11:31:15.000Z">
+<meta property="article:modified_time" content="2026-12-09T08:41:53.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="MySQL">
 <meta property="article:tag" content="OLAP">
@@ -42,9 +42,16 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/5211b0102a5c20308d68d8717c872250.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"订单中心慢SQL治理：1124→6 之后的机制化运营","datePublished":"2025-08-31T17:54:56.000Z","dateModified":"2026-11-19T11:31:15.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2025/09/01/2025-09-01-%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%BF%83%E6%85%A2SQL%E6%B2%BB%E7%90%86/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"订单中心慢SQL治理：1124→6 之后的机制化运营","datePublished":"2025-08-31T17:54:56.000Z","dateModified":"2026-12-09T08:41:53.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2025/09/01/2025-09-01-%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%BF%83%E6%85%A2SQL%E6%B2%BB%E7%90%86/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"基于 2023 年底将订单中心日均慢 SQL 从 1124 条压降到 6 条的首轮治理基线，复盘核心优化手段及 2025 年落地的常态化监控与防回归机制。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"性能优化","item":"https://aster-xu-lab.github.io/categories/%E6%80%A7%E8%83%BD%E4%BC%98%E5%8C%96/"},{"@type":"ListItem","position":3,"name":"订单中心慢SQL治理：1124→6 之后的机制化运营","item":"https://aster-xu-lab.github.io/2025/09/01/2025-09-01-%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%BF%83%E6%85%A2SQL%E6%B2%BB%E7%90%86/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>订单中心慢SQL治理：1124→6 之后的机制化运营 - AsterXu Lab</title>
 
@@ -61,6 +68,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -96,6 +105,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -590,7 +600,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -681,30 +691,30 @@
             
               <div class="markdown-body">
                 
-                <h3 id="背景"><a href="#背景" class="headerlink" title="背景"></a>背景</h3><p>订单中心日常日均约 15 万单（大促峰值 50 万），2023 年 11 月治理前慢 SQL 日志高峰日均达 <strong>1124 条</strong>，Doris 慢查询日均<strong>约 8700 条</strong>，系统可用性当时在 99.9% 附近徘徊。</p>
+                <h2 id="背景"><a href="#背景" class="headerlink" title="背景"></a>背景</h2><p>订单中心日常日均约 15 万单（大促峰值 50 万），2023 年 11 月治理前慢 SQL 日志高峰日均达 <strong>1124 条</strong>，Doris 慢查询日均<strong>约 8700 条</strong>，系统可用性当时在 99.9% 附近徘徊。</p>
 <p>首轮将慢 SQL 从 1124 条压到 6 条的单点优化发生在 2023 年底（原理见<a href="/2023/11/09/2023-11-09-DDIA-04-%E6%85%A2SQL%E4%BC%98%E5%8C%96%E5%8E%9F%E7%90%86/">《慢 SQL 优化原理》</a>）；本文复盘核心治理手段，以及 2025 年补齐的常态化监控与防回归机制（整体可用性提升见<a href="/2025/09/10/2025-09-10-%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%8F%B0%E5%A4%A7%E4%BF%83%E5%A4%8D%E7%9B%98-%E5%8F%AF%E7%94%A8%E6%80%A7%E4%BB%8E999%E5%88%B09999/">《订单中台大促复盘》</a>）。</p>
-<h3 id="一、先看问题：慢SQL从哪里来？"><a href="#一、先看问题：慢SQL从哪里来？" class="headerlink" title="一、先看问题：慢SQL从哪里来？"></a>一、先看问题：慢SQL从哪里来？</h3><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/5211b0102a5c20308d68d8717c872250.png#pic_center" srcset="/img/loading.gif" lazyload alt="订单中心慢 SQL 治理：1124 → 6" width="1520" height="860"></p>
-<h4 id="1-1-缺失索引"><a href="#1-1-缺失索引" class="headerlink" title="1.1 缺失索引"></a>1.1 缺失索引</h4><p>这是最常见的慢SQL原因。我们通过慢查询日志聚合发现，Top 10 慢SQL中有 7 条是走全表扫描：</p>
+<h2 id="一、先看问题：慢SQL从哪里来？"><a href="#一、先看问题：慢SQL从哪里来？" class="headerlink" title="一、先看问题：慢SQL从哪里来？"></a>一、先看问题：慢SQL从哪里来？</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/5211b0102a5c20308d68d8717c872250.png#pic_center" alt="订单中心慢 SQL 治理：1124 → 6" width="1520" height="860"></p>
+<h3 id="1-1-缺失索引"><a href="#1-1-缺失索引" class="headerlink" title="1.1 缺失索引"></a>1.1 缺失索引</h3><p>这是最常见的慢SQL原因。我们通过慢查询日志聚合发现，Top 10 慢SQL中有 7 条是走全表扫描：</p>
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-comment">-- 典型问题：订单号查询走了全表扫描</span><br><span class="hljs-keyword">SELECT</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">FROM</span> or_sales_info <span class="hljs-keyword">WHERE</span> order_no <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;20230101000001&#x27;</span>;<br><span class="hljs-comment">-- explain 显示 rows=2300000, type=ALL</span><br></code></pre></td></tr></table></figure>
 
 <p><strong>修复</strong>：新增联合索引 30+ 处，原则是”高频查询条件+排序字段”。</p>
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-comment">-- 逻辑表不能直接建索引：对每个物理分片表执行（或由 DBA 广播 DDL）</span><br><span class="hljs-keyword">ALTER TABLE</span> or_sales_info_0 <span class="hljs-keyword">ADD</span> INDEX idx_order_no(order_no);<br><span class="hljs-comment">-- 其余物理分片表同样处理</span><br><span class="hljs-keyword">ALTER TABLE</span> or_sales_item <span class="hljs-keyword">ADD</span> INDEX idx_order_id_sku(order_id, sku_code);  <span class="hljs-comment">-- 同样按物理分片表/广播 DDL 处理</span><br></code></pre></td></tr></table></figure>
 
-<h4 id="1-2-大-IN-查询"><a href="#1-2-大-IN-查询" class="headerlink" title="1.2 大 IN 查询"></a>1.2 大 IN 查询</h4><p>渠道订单表经常出现 <code>WHERE channel IN (1,2,3,...,20)</code> 的场景，IN 列表过长导致 MySQL 优化器选择了错误的执行计划：</p>
+<h3 id="1-2-大-IN-查询"><a href="#1-2-大-IN-查询" class="headerlink" title="1.2 大 IN 查询"></a>1.2 大 IN 查询</h3><p>渠道订单表经常出现 <code>WHERE channel IN (1,2,3,...,20)</code> 的场景，IN 列表过长导致 MySQL 优化器选择了错误的执行计划：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">// 问题代码</span><br>List&lt;Long&gt; channelIds = channelService.getAllIds();  <span class="hljs-comment">// 返回50+个ID</span><br>orderMapper.selectByChannelIds(channelIds);           <span class="hljs-comment">// IN子句爆炸</span><br></code></pre></td></tr></table></figure>
 
 <p><strong>修复</strong>：大 IN 拆分为多批次查询，每批控制在 10 个以内，或改为 JOIN 方式。</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">// 修复后</span><br>List&lt;List&lt;Long&gt;&gt; batches = partition(channelIds, <span class="hljs-number">10</span>);<br>List&lt;Order&gt; result = batches.stream()<br>    .flatMap(batch -&gt; orderMapper.selectByChannelIds(batch).stream())<br>    .collect(toList());<br></code></pre></td></tr></table></figure>
 
-<h4 id="1-3-未命中分区——Doris慢查询的根源"><a href="#1-3-未命中分区——Doris慢查询的根源" class="headerlink" title="1.3 未命中分区——Doris慢查询的根源"></a>1.3 未命中分区——Doris慢查询的根源</h4><p>Doris 的约 8700 条慢查询中，超过 80% 是因为 SQL 没有带分区字段。Doris 分区剪枝是性能的关键，不带分区键等于全表扫描所有分区。</p>
+<h3 id="1-3-未命中分区——Doris慢查询的根源"><a href="#1-3-未命中分区——Doris慢查询的根源" class="headerlink" title="1.3 未命中分区——Doris慢查询的根源"></a>1.3 未命中分区——Doris慢查询的根源</h3><p>Doris 的约 8700 条慢查询中，超过 80% 是因为 SQL 没有带分区字段。Doris 分区剪枝是性能的关键，不带分区键等于全表扫描所有分区。</p>
 <p><strong>修复</strong>：强制所有 OLAP 查询必须带上 <code>dt</code>（日期分区）条件，在 DAO 层增加拦截校验。</p>
-<h3 id="二、连接池隔离——舱壁模式的应用"><a href="#二、连接池隔离——舱壁模式的应用" class="headerlink" title="二、连接池隔离——舱壁模式的应用"></a>二、连接池隔离——舱壁模式的应用</h3><h4 id="问题"><a href="#问题" class="headerlink" title="问题"></a>问题</h4><p>所有业务模块共用一个数据库连接池，一个慢查询就能拖垮整个服务——线程池耗尽，其他正常请求全部阻塞。</p>
-<h4 id="方案：舱壁模式（Bulkhead-Pattern）"><a href="#方案：舱壁模式（Bulkhead-Pattern）" class="headerlink" title="方案：舱壁模式（Bulkhead Pattern）"></a>方案：舱壁模式（Bulkhead Pattern）</h4><figure class="highlight"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs">┌─────────────────────────────────────────┐<br>│              应用实例                     │<br>│  ┌──────────┐ ┌──────────┐ ┌──────────┐ │<br>│  │ 订单查询  │ │ 库存同步  │ │ 报表导出  │ │<br>│  │ 20连接   │ │ 15连接   │ │ 5连接    │ │<br>│  └──────────┘ └──────────┘ └──────────┘ │<br>└─────────────────────────────────────────┘<br></code></pre></td></tr></table></figure>
+<h2 id="二、连接池隔离——舱壁模式的应用"><a href="#二、连接池隔离——舱壁模式的应用" class="headerlink" title="二、连接池隔离——舱壁模式的应用"></a>二、连接池隔离——舱壁模式的应用</h2><h3 id="问题"><a href="#问题" class="headerlink" title="问题"></a>问题</h3><p>所有业务模块共用一个数据库连接池，一个慢查询就能拖垮整个服务——线程池耗尽，其他正常请求全部阻塞。</p>
+<h3 id="方案：舱壁模式（Bulkhead-Pattern）"><a href="#方案：舱壁模式（Bulkhead-Pattern）" class="headerlink" title="方案：舱壁模式（Bulkhead Pattern）"></a>方案：舱壁模式（Bulkhead Pattern）</h3><figure class="highlight"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs">┌─────────────────────────────────────────┐<br>│              应用实例                     │<br>│  ┌──────────┐ ┌──────────┐ ┌──────────┐ │<br>│  │ 订单查询  │ │ 库存同步  │ │ 报表导出  │ │<br>│  │ 20连接   │ │ 15连接   │ │ 5连接    │ │<br>│  └──────────┘ └──────────┘ └──────────┘ │<br>└─────────────────────────────────────────┘<br></code></pre></td></tr></table></figure>
 
 <p>使用 Druid 多数据源配置，为核心链路（订单查询&#x2F;写入）分配独立连接池；报表导出等重查询走单独的只读连接池，即使堵死也不影响核心链路。</p>
 <figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs yaml"><span class="hljs-attr">spring:</span><br>  <span class="hljs-attr">datasource:</span><br>    <span class="hljs-attr">order:</span><br>      <span class="hljs-attr">url:</span> <span class="hljs-string">jdbc:mysql://xxx/order_db</span><br>      <span class="hljs-attr">druid:</span><br>        <span class="hljs-attr">max-active:</span> <span class="hljs-number">20</span><br>    <span class="hljs-attr">report:</span><br>      <span class="hljs-attr">url:</span> <span class="hljs-string">jdbc:mysql://xxx/order_db</span><br>      <span class="hljs-attr">druid:</span><br>        <span class="hljs-attr">max-active:</span> <span class="hljs-number">5</span><br></code></pre></td></tr></table></figure>
 
-<h3 id="三、事务粒度控制"><a href="#三、事务粒度控制" class="headerlink" title="三、事务粒度控制"></a>三、事务粒度控制</h3><p>我们发现了大量”长事务”——一个事务里夹杂了 RPC 调用、文件操作甚至发MQ消息：</p>
+<h2 id="三、事务粒度控制"><a href="#三、事务粒度控制" class="headerlink" title="三、事务粒度控制"></a>三、事务粒度控制</h2><p>我们发现了大量”长事务”——一个事务里夹杂了 RPC 调用、文件操作甚至发MQ消息：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-meta">@Transactional</span><br><span class="hljs-keyword">public</span> <span class="hljs-keyword">void</span> <span class="hljs-title function_">processOrder</span><span class="hljs-params">(Long orderId)</span> &#123;<br>    <span class="hljs-type">Order</span> <span class="hljs-variable">order</span> <span class="hljs-operator">=</span> orderMapper.selectById(orderId);     <span class="hljs-comment">// SQL</span><br>    inventoryService.deduct(order.getSkuCode());        <span class="hljs-comment">// RPC</span><br>    logisticsService.createWaybill(order);              <span class="hljs-comment">// RPC</span><br>    orderMapper.updateStatus(orderId, <span class="hljs-string">&quot;SHIPPED&quot;</span>);       <span class="hljs-comment">// SQL</span><br>    rocketMQTemplate.send(<span class="hljs-string">&quot;order_topic&quot;</span>, msg);          <span class="hljs-comment">// MQ</span><br>&#125;<br></code></pre></td></tr></table></figure>
 
 <p>一个事务锁持有时间 &#x3D; 两次SQL + 两次RPC + 一次MQ ≈ 500ms。高并发下数据库连接迅速耗光。</p>
@@ -716,15 +726,15 @@
 </ol>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">void</span> <span class="hljs-title function_">processOrder</span><span class="hljs-params">(Long orderId)</span> &#123;<br>    <span class="hljs-comment">// 先做外部调用</span><br>    inventoryService.deduct(order.getSkuCode());    <span class="hljs-comment">// RPC在事务外</span><br>    logisticsService.createWaybill(order);           <span class="hljs-comment">// RPC在事务外</span><br>    <br>    <span class="hljs-comment">// 再开事务写库</span><br>    transactionalService.updateOrderStatus(orderId);<br>    <span class="hljs-comment">// 事务提交后再发MQ</span><br>    rocketMQTemplate.send(<span class="hljs-string">&quot;order_topic&quot;</span>, msg);<br>&#125;<br></code></pre></td></tr></table></figure>
 
-<h3 id="四、ThreadLocal-泄漏修复"><a href="#四、ThreadLocal-泄漏修复" class="headerlink" title="四、ThreadLocal 泄漏修复"></a>四、ThreadLocal 泄漏修复</h3><p>在 SyncTask 引擎中，<code>JobContext</code> 使用 ThreadLocal 存放批次上下文。由于线程池复用，前一个任务的 ThreadLocal 没有清理干净，导致后续任务拿到了”脏”上下文，产生了诡异的慢查询——SQL走了错误的参数。</p>
+<h2 id="四、ThreadLocal-泄漏修复"><a href="#四、ThreadLocal-泄漏修复" class="headerlink" title="四、ThreadLocal 泄漏修复"></a>四、ThreadLocal 泄漏修复</h2><p>在 SyncTask 引擎中，<code>JobContext</code> 使用 ThreadLocal 存放批次上下文。由于线程池复用，前一个任务的 ThreadLocal 没有清理干净，导致后续任务拿到了”脏”上下文，产生了诡异的慢查询——SQL走了错误的参数。</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">// 修复：finally 块清理</span><br><span class="hljs-keyword">try</span> &#123;<br>    JobContext.set(currentContext);<br>    handler.execute(batch);<br>&#125; <span class="hljs-keyword">finally</span> &#123;<br>    JobContext.clear();  <span class="hljs-comment">// 必须清理！</span><br>&#125;<br></code></pre></td></tr></table></figure>
 
-<h3 id="五、Doris-分区和物化视图"><a href="#五、Doris-分区和物化视图" class="headerlink" title="五、Doris 分区和物化视图"></a>五、Doris 分区和物化视图</h3><p>Doris 慢查询治理的核心就两个字：<strong>分区</strong>。</p>
+<h2 id="五、Doris-分区和物化视图"><a href="#五、Doris-分区和物化视图" class="headerlink" title="五、Doris 分区和物化视图"></a>五、Doris 分区和物化视图</h2><p>Doris 慢查询治理的核心就两个字：<strong>分区</strong>。</p>
 <p>我们对所有核心表按 <code>dt</code> 字段做了 Range 分区，并且为高频聚合查询（渠道日报、状态汇总）创建了物化视图，把聚合计算从查询时挪到了写入时。</p>
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-comment">-- 分区策略</span><br><span class="hljs-keyword">PARTITION</span> <span class="hljs-keyword">BY</span> <span class="hljs-keyword">RANGE</span>(dt) (<br>    <span class="hljs-keyword">PARTITION</span> p202301 <span class="hljs-keyword">VALUES</span> LESS THAN (<span class="hljs-string">&#x27;2023-02-01&#x27;</span>),<br>    ...<br>)<br><br><span class="hljs-comment">-- 物化视图</span><br><span class="hljs-keyword">CREATE</span> MATERIALIZED <span class="hljs-keyword">VIEW</span> order_channel_daily <span class="hljs-keyword">AS</span><br><span class="hljs-keyword">SELECT</span> dt, channel, <span class="hljs-built_in">COUNT</span>(<span class="hljs-operator">*</span>) <span class="hljs-keyword">as</span> cnt, <span class="hljs-built_in">SUM</span>(amount) <span class="hljs-keyword">as</span> total<br><span class="hljs-keyword">FROM</span> or_sales_info<br><span class="hljs-keyword">GROUP</span> <span class="hljs-keyword">BY</span> dt, channel;<br></code></pre></td></tr></table></figure>
 
 <p><strong>本文新增的是什么</strong>：1124→6 的索引&#x2F;SQL 改写等原始手段发生在 2023-11；2025 年新增的是把治理机制化——连接池隔离、ThreadLocal 清理、Doris 分区校验、监控与上线评审，以及大促前的专项清剿。</p>
-<h3 id="量化成果"><a href="#量化成果" class="headerlink" title="量化成果"></a>量化成果</h3><table>
+<h2 id="量化成果"><a href="#量化成果" class="headerlink" title="量化成果"></a>量化成果</h2><table>
 <thead>
 <tr>
 <th>指标</th>
@@ -764,7 +774,7 @@
 <td>↑1个9</td>
 </tr>
 </tbody></table>
-<h3 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h3><p>慢 SQL 治理看似是 DBA 的活，但在业务开发中，开发人员写出来的 SQL 才是根源。几个核心原则：</p>
+<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>慢 SQL 治理看似是 DBA 的活，但在业务开发中，开发人员写出来的 SQL 才是根源。几个核心原则：</p>
 <ol>
 <li><strong>索引跟着查询走</strong>——分析慢日志，找到高频查询，建立覆盖索引</li>
 <li><strong>连接池隔离</strong>——重查询和核心查询不能共用同一批连接</li>
@@ -1014,12 +1024,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

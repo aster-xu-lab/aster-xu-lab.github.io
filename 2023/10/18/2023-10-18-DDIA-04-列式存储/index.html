@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -41,9 +41,16 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d0a5acafe8d6cd09c1c75a5819dde38d.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-04-列式存储：为什么SELECT *在数仓里是性能杀手","datePublished":"2023-10-18T14:00:33.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/10/18/2023-10-18-DDIA-04-%E5%88%97%E5%BC%8F%E5%AD%98%E5%82%A8/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-04-列式存储：为什么SELECT *在数仓里是性能杀手","datePublished":"2023-10-18T14:00:33.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/10/18/2023-10-18-DDIA-04-%E5%88%97%E5%BC%8F%E5%AD%98%E5%82%A8/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"行存和列存的根本分歧不在于\"谁更好\"，而在于\"你打算怎么用\"。本文从存储方向、压缩原理、SELECT *的灾难性后果三个维度拆解列式存储，并结合供应链计划报表从MySQL全量扫描到HBase列存的实战经验，讲清楚OLTP和OLAP存储选型的底层逻辑。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"DDIA","item":"https://aster-xu-lab.github.io/categories/DDIA/"},{"@type":"ListItem","position":3,"name":"DDIA-04-列式存储：为什么SELECT *在数仓里是性能杀手","item":"https://aster-xu-lab.github.io/2023/10/18/2023-10-18-DDIA-04-%E5%88%97%E5%BC%8F%E5%AD%98%E5%82%A8/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>DDIA-04-列式存储：为什么SELECT *在数仓里是性能杀手 - AsterXu Lab</title>
 
@@ -60,6 +67,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -95,6 +104,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -589,7 +599,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -688,7 +698,7 @@
 <p>为什么？因为MySQL的数据是按行组织的。一行的所有字段存储在连续的磁盘页上。当你读一行时，整行都被加载到Buffer Pool。不是你不想只读3个字段——是行式存储的物理布局决定了你做不到。</p>
 <p><strong>这就是列式存储存在的根本原因。</strong></p>
 <hr>
-<h2 id="二、行存和列存：存储方向的根本分歧"><a href="#二、行存和列存：存储方向的根本分歧" class="headerlink" title="二、行存和列存：存储方向的根本分歧"></a>二、行存和列存：存储方向的根本分歧</h2><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d0a5acafe8d6cd09c1c75a5819dde38d.png#pic_center" srcset="/img/loading.gif" lazyload alt="行存 vs 列存：存储方向决定查询效率" width="1520" height="860"></p>
+<h2 id="二、行存和列存：存储方向的根本分歧"><a href="#二、行存和列存：存储方向的根本分歧" class="headerlink" title="二、行存和列存：存储方向的根本分歧"></a>二、行存和列存：存储方向的根本分歧</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d0a5acafe8d6cd09c1c75a5819dde38d.png#pic_center" alt="行存 vs 列存：存储方向决定查询效率" width="1520" height="860"></p>
 <h3 id="2-1-行式存储（Row-Oriented-Storage）"><a href="#2-1-行式存储（Row-Oriented-Storage）" class="headerlink" title="2.1 行式存储（Row-Oriented Storage）"></a>2.1 行式存储（Row-Oriented Storage）</h3><p>行式存储将同一行的所有列连续存放。下图所示，一行的 <code>order_id</code>、<code>user_id</code>、<code>amount</code>、<code>status</code>、<code>create_time</code> 等字段紧挨着存放在磁盘上：</p>
 <figure class="highlight gherkin"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs gherkin">[第1行: order_id|<span class="hljs-string">user_id</span>|<span class="hljs-string">amount</span>|<span class="hljs-string">status</span>|<span class="hljs-string">...</span>|<span class="hljs-string">create_time]</span><br><span class="hljs-string">[第2行: order_id</span>|<span class="hljs-string">user_id</span>|<span class="hljs-string">amount</span>|<span class="hljs-string">status</span>|<span class="hljs-string">...</span>|<span class="hljs-string">create_time]</span><br><span class="hljs-string">[第3行: order_id</span>|<span class="hljs-string">user_id</span>|<span class="hljs-string">amount</span>|<span class="hljs-string">status</span>|<span class="hljs-string">...</span>|<span class="hljs-string">create_time]</span><br><span class="hljs-string">...</span><br></code></pre></td></tr></table></figure>
 
@@ -1137,12 +1147,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

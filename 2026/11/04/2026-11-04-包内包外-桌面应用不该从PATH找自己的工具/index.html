@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -30,20 +30,27 @@
 <meta property="og:site_name" content="AsterXu Lab">
 <meta property="og:description" content="开发时一切正常，打包后行为却变了——这类问题通常不在业务代码里，而在「运行时到底加载了哪个文件」。这轮修了两个边界：发布日志被打进 app.asar，以及打包版会从 cwd &#x2F; PATH 找到用户自己装的同名 CLI。它们都不是功能 bug，而是包内包外的信任边界。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
 <meta property="article:published_time" content="2026-11-04T12:12:26.000Z">
-<meta property="article:modified_time" content="2026-11-04T12:12:26.000Z">
+<meta property="article:modified_time" content="2026-11-30T07:21:03.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Electron">
 <meta property="article:tag" content="安全">
 <meta property="article:tag" content="工程实践">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"包内包外：桌面应用不该从 PATH 找自己的工具","datePublished":"2026-11-04T12:12:26.000Z","dateModified":"2026-11-04T12:12:26.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/11/04/2026-11-04-%E5%8C%85%E5%86%85%E5%8C%85%E5%A4%96-%E6%A1%8C%E9%9D%A2%E5%BA%94%E7%94%A8%E4%B8%8D%E8%AF%A5%E4%BB%8EPATH%E6%89%BE%E8%87%AA%E5%B7%B1%E7%9A%84%E5%B7%A5%E5%85%B7/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"包内包外：桌面应用不该从 PATH 找自己的工具","datePublished":"2026-11-04T12:12:26.000Z","dateModified":"2026-11-30T07:21:03.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/11/04/2026-11-04-%E5%8C%85%E5%86%85%E5%8C%85%E5%A4%96-%E6%A1%8C%E9%9D%A2%E5%BA%94%E7%94%A8%E4%B8%8D%E8%AF%A5%E4%BB%8EPATH%E6%89%BE%E8%87%AA%E5%B7%B1%E7%9A%84%E5%B7%A5%E5%85%B7/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"开发时一切正常，打包后行为却变了——这类问题通常不在业务代码里，而在「运行时到底加载了哪个文件」。这轮修了两个边界：发布日志被打进 app.asar，以及打包版会从 cwd / PATH 找到用户自己装的同名 CLI。它们都不是功能 bug，而是包内包外的信任边界。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"架构设计","item":"https://aster-xu-lab.github.io/categories/%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1/"},{"@type":"ListItem","position":3,"name":"包内包外：桌面应用不该从 PATH 找自己的工具","item":"https://aster-xu-lab.github.io/2026/11/04/2026-11-04-%E5%8C%85%E5%86%85%E5%8C%85%E5%A4%96-%E6%A1%8C%E9%9D%A2%E5%BA%94%E7%94%A8%E4%B8%8D%E8%AF%A5%E4%BB%8EPATH%E6%89%BE%E8%87%AA%E5%B7%B1%E7%9A%84%E5%B7%A5%E5%85%B7/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>包内包外：桌面应用不该从 PATH 找自己的工具 - AsterXu Lab</title>
 
@@ -60,6 +67,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -95,6 +104,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -589,7 +599,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -985,12 +995,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -23,27 +23,34 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="电商供应链中台, 分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
-    <meta name="description" content="全称是AbstractQueuedSynchronizer，是阻塞式锁和相关同步器工具的框架 特点： 用state属性来表示资源的状态（分独占模式和共享模式），子类需要定义如何维护这个状态，控制如何获取锁和释放锁 getState - 获取state状态">
+    <meta name="description" content="从 state、FIFO 等待队列和条件变量三个设计点拆解 AQS，并手写一个不可重入锁验证 tryAcquire&#x2F;tryRelease 的扩展方式，帮助理解 ReentrantLock、Semaphore 等同步器的共同底座。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="JUC-AQS(AbstractQueuedSynchronizer)原理">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2021/11/17/2021-11-17-JUC-AQS(AbstractQueuedSynchronizer)%E5%8E%9F%E7%90%86/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="全称是AbstractQueuedSynchronizer，是阻塞式锁和相关同步器工具的框架 特点： 用state属性来表示资源的状态（分独占模式和共享模式），子类需要定义如何维护这个状态，控制如何获取锁和释放锁 getState - 获取state状态">
+<meta property="og:description" content="从 state、FIFO 等待队列和条件变量三个设计点拆解 AQS，并手写一个不可重入锁验证 tryAcquire&#x2F;tryRelease 的扩展方式，帮助理解 ReentrantLock、Semaphore 等同步器的共同底座。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/b59aae9866cf8daaf84c8facc827ce6c.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6e2947faefc3b50caadc6089ecffa823.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/047adb05ab88df40b53021f360498cc1.png">
 <meta property="article:published_time" content="2021-11-17T13:39:48.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-11-19T11:31:15.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Java并发">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/b59aae9866cf8daaf84c8facc827ce6c.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"JUC-AQS(AbstractQueuedSynchronizer)原理","datePublished":"2021-11-17T13:39:48.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/11/17/2021-11-17-JUC-AQS(AbstractQueuedSynchronizer)%E5%8E%9F%E7%90%86/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"JUC-AQS(AbstractQueuedSynchronizer)原理","datePublished":"2021-11-17T13:39:48.000Z","dateModified":"2026-11-19T11:31:15.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/11/17/2021-11-17-JUC-AQS(AbstractQueuedSynchronizer)%E5%8E%9F%E7%90%86/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"从 state、FIFO 等待队列和条件变量三个设计点拆解 AQS，并手写一个不可重入锁验证 tryAcquire/tryRelease 的扩展方式，帮助理解 ReentrantLock、Semaphore 等同步器的共同底座。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"Java并发编程","item":"https://aster-xu-lab.github.io/categories/Java%E5%B9%B6%E5%8F%91%E7%BC%96%E7%A8%8B/"},{"@type":"ListItem","position":3,"name":"JUC-AQS(AbstractQueuedSynchronizer)原理","item":"https://aster-xu-lab.github.io/2021/11/17/2021-11-17-JUC-AQS(AbstractQueuedSynchronizer)%E5%8E%9F%E7%90%86/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>JUC-AQS(AbstractQueuedSynchronizer)原理 - AsterXu Lab</title>
 
@@ -60,6 +67,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -95,6 +104,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -589,7 +599,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -753,7 +763,7 @@
 <li>使用了FIFO先入先出队列，并不支持优先级队列</li>
 <li>设计时借鉴了CLH队列，它是一种单向无锁队列</li>
 </ul>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/b59aae9866cf8daaf84c8facc827ce6c.png" srcset="/img/loading.gif" lazyload alt="CLH 单向队列结构示意图" width="459" height="464"><br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6e2947faefc3b50caadc6089ecffa823.png" srcset="/img/loading.gif" lazyload alt="AQS 同步队列指针结构图" width="796" height="485"><br>队列中有head和tail两个指针结点，都用volatile修饰配合cas使用，每个结点有state维护结点状态</p>
+<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/b59aae9866cf8daaf84c8facc827ce6c.png" alt="CLH 单向队列结构示意图" width="459" height="464"><br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6e2947faefc3b50caadc6089ecffa823.png" alt="AQS 同步队列指针结构图" width="796" height="485"><br>队列中有head和tail两个指针结点，都用volatile修饰配合cas使用，每个结点有state维护结点状态</p>
 <p>入队伪代码</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">do</span> &#123;<br>	<span class="hljs-comment">// 原来的tail</span><br>	<span class="hljs-type">Node</span> <span class="hljs-variable">prev</span> <span class="hljs-operator">=</span> tail;<br>	<span class="hljs-comment">// 用cas在原来的tail基础上改为node</span><br>&#125; <span class="hljs-keyword">while</span>(!tail.compareAndSet(prev, node));<br></code></pre></td></tr></table></figure>
 <p>出队伪代码</p>
@@ -766,7 +776,7 @@
 <p>AQS在一些方面改进了CLH</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">private</span> Node <span class="hljs-title function_">enq</span><span class="hljs-params">(<span class="hljs-keyword">final</span> Node node)</span> &#123;<br>       <span class="hljs-keyword">for</span> (;;) &#123;<br>           <span class="hljs-type">Node</span> <span class="hljs-variable">t</span> <span class="hljs-operator">=</span> tail;<br>           <span class="hljs-comment">// 队列中还没有元素 tail 为 null</span><br>           <span class="hljs-keyword">if</span> (t == <span class="hljs-literal">null</span>) &#123;<br>               <span class="hljs-comment">// 将 head 从 null -&gt; dummy</span><br>               <span class="hljs-keyword">if</span> (compareAndSetHead(<span class="hljs-keyword">new</span> <span class="hljs-title class_">Node</span>()))<br>                   tail = head;<br>           &#125; <span class="hljs-keyword">else</span> &#123;<br>               <span class="hljs-comment">// 将 node 的 prev 设置为原来的 tail</span><br>               node.prev = t;<br>               <span class="hljs-comment">// 将 tail 从原来的 tail 设置为 node</span><br>               <span class="hljs-keyword">if</span> (compareAndSetTail(t, node)) &#123;<br>                   <span class="hljs-comment">// 原来 tail 的 next 设置为 node</span><br>                   t.next = node;<br>                   <span class="hljs-keyword">return</span> t;<br>               &#125;<br>           &#125;<br>       &#125;<br>   &#125;<br></code></pre></td></tr></table></figure>
 
-<p><strong>主要用到AQS的并发工具类</strong><br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/047adb05ab88df40b53021f360498cc1.png" srcset="/img/loading.gif" lazyload alt="基于 AQS 的并发工具类图" width="1312" height="531"></p>
+<p><strong>主要用到AQS的并发工具类</strong><br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/047adb05ab88df40b53021f360498cc1.png" alt="基于 AQS 的并发工具类图" width="1312" height="531"></p>
 
                 
               </div>
@@ -1002,12 +1012,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

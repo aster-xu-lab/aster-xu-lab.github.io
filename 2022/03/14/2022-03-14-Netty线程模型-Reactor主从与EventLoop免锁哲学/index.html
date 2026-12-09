@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -32,16 +32,23 @@
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/e85dba5a0e5981e7c71fec4d1806bf0f.png">
 <meta property="article:published_time" content="2022-03-14T14:48:30.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-11-30T07:21:03.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="网络编程">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/e85dba5a0e5981e7c71fec4d1806bf0f.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Netty线程模型：Reactor主从与\"一连接一EventLoop\"的免锁哲学","datePublished":"2022-03-14T14:48:30.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2022/03/14/2022-03-14-Netty%E7%BA%BF%E7%A8%8B%E6%A8%A1%E5%9E%8B-Reactor%E4%B8%BB%E4%BB%8E%E4%B8%8EEventLoop%E5%85%8D%E9%94%81%E5%93%B2%E5%AD%A6/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Netty线程模型：Reactor主从与\"一连接一EventLoop\"的免锁哲学","datePublished":"2022-03-14T14:48:30.000Z","dateModified":"2026-11-30T07:21:03.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2022/03/14/2022-03-14-Netty%E7%BA%BF%E7%A8%8B%E6%A8%A1%E5%9E%8B-Reactor%E4%B8%BB%E4%BB%8E%E4%B8%8EEventLoop%E5%85%8D%E9%94%81%E5%93%B2%E5%AD%A6/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"写在前面：我的简历没有 Netty 实战经历，这是一篇原理学习笔记。但 Netty 离我并不远——订单系统内部 RPC 用的 Dubbo，传输层就是 Netty。所以理解它的线程模型，对理解自己系统里\"高并发 IO 到底怎么扛\"是必要的。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"网络与操作系统","item":"https://aster-xu-lab.github.io/categories/%E7%BD%91%E7%BB%9C%E4%B8%8E%E6%93%8D%E4%BD%9C%E7%B3%BB%E7%BB%9F/"},{"@type":"ListItem","position":3,"name":"Netty线程模型：Reactor主从与\"一连接一EventLoop\"的免锁哲学","item":"https://aster-xu-lab.github.io/2022/03/14/2022-03-14-Netty%E7%BA%BF%E7%A8%8B%E6%A8%A1%E5%9E%8B-Reactor%E4%B8%BB%E4%BB%8E%E4%B8%8EEventLoop%E5%85%8D%E9%94%81%E5%93%B2%E5%AD%A6/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>Netty线程模型：Reactor主从与&#34;一连接一EventLoop&#34;的免锁哲学 - AsterXu Lab</title>
 
@@ -58,6 +65,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -93,6 +102,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -587,7 +597,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -681,7 +691,7 @@
                 <blockquote>
 <p>写在前面：我的简历没有 Netty 实战经历，这是一篇<strong>原理学习笔记</strong>。但 Netty 离我并不远——订单系统内部 RPC 用的 Dubbo，传输层就是 Netty。所以理解它的线程模型，对理解自己系统里”高并发 IO 到底怎么扛”是必要的。</p>
 </blockquote>
-<h2 id="一、Netty-解决了什么问题"><a href="#一、Netty-解决了什么问题" class="headerlink" title="一、Netty 解决了什么问题"></a>一、Netty 解决了什么问题</h2><p>回顾上一篇 IO 模型的结论：BIO 一连接一线程，连接多就线程爆炸；epoll 让一个线程可以盯 N 个连接。</p>
+<h2 id="一、Netty-解决了什么问题"><a href="#一、Netty-解决了什么问题" class="headerlink" title="一、Netty 解决了什么问题"></a>一、Netty 解决了什么问题</h2><p>回顾<a href="/2022/03/02/2022-03-02-IO%E6%A8%A1%E5%9E%8B%E6%BC%94%E8%BF%9B-%E4%BB%8EBIO%E5%88%B0epoll/">上一篇 IO 模型</a>的结论：BIO 一连接一线程，连接多就线程爆炸；epoll 让一个线程可以盯 N 个连接。</p>
 <p>Netty 就是站在这个基础上的<strong>异步事件驱动网络框架</strong>——它把 Java NIO 最难写的部分（线程模型、Selector 管理、缓冲区）全部封装好，业务代码只写 Handler：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">// Netty 服务端启动：几行代码完成 Boss + Worker 分工</span><br><span class="hljs-type">ServerBootstrap</span> <span class="hljs-variable">bootstrap</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ServerBootstrap</span>()<br>    .group(bossGroup, workerGroup)                    <span class="hljs-comment">// 主从线程组</span><br>    .channel(NioServerSocketChannel.class)<br>    .childHandler(<span class="hljs-keyword">new</span> <span class="hljs-title class_">ChannelInitializer</span>&lt;SocketChannel&gt;() &#123;<br>        <span class="hljs-meta">@Override</span><br>        <span class="hljs-keyword">protected</span> <span class="hljs-keyword">void</span> <span class="hljs-title function_">initChannel</span><span class="hljs-params">(SocketChannel ch)</span> &#123;<br>            ch.pipeline().addLast(<span class="hljs-keyword">new</span> <span class="hljs-title class_">MyHandler</span>());   <span class="hljs-comment">// 只管加业务 Handler</span><br>        &#125;<br>    &#125;);<br>bootstrap.bind(<span class="hljs-number">8080</span>);<br></code></pre></td></tr></table></figure>
 
@@ -690,7 +700,7 @@
 <p><strong>WorkerGroup（从）</strong>：N 个 EventLoop，负责已建立连接的<strong>读写事件</strong>。业务 Handler 都跑在这里。</p>
 <figure class="highlight inform7"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs inform7">Boss（accept）──▶ Worker<span class="hljs-comment">[0]</span> ◀─┐<br>             └──▶ Worker<span class="hljs-comment">[1]</span> ◀─┼── 每个 Worker = 一个线程 + 一个 Selector<br>             └──▶ Worker<span class="hljs-comment">[2]</span> ◀─┘    一个连接固定绑定到一个 Worker<br></code></pre></td></tr></table></figure>
 
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/e85dba5a0e5981e7c71fec4d1806bf0f.png#pic_center" srcset="/img/loading.gif" lazyload alt="主从 Reactor：Boss 管连接，Worker 管读写" width="1600" height="900"></p>
+<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/e85dba5a0e5981e7c71fec4d1806bf0f.png#pic_center" alt="主从 Reactor：Boss 管连接，Worker 管读写" width="1600" height="900"></p>
 <h2 id="三、EventLoop：Netty-的灵魂"><a href="#三、EventLoop：Netty-的灵魂" class="headerlink" title="三、EventLoop：Netty 的灵魂"></a>三、EventLoop：Netty 的灵魂</h2><p><strong>一个 EventLoop &#x3D; 一个绑定线程 + 一个 Selector</strong>，线程长期跑在自己的 EventLoop 里，不断循环：</p>
 <figure class="highlight ada"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs ada"><span class="hljs-keyword">select</span> 拿就绪事件 → 处理 IO → 执行任务队列 → 回到 <span class="hljs-keyword">select</span><br></code></pre></td></tr></table></figure>
 
@@ -712,14 +722,14 @@
 <li><strong>读写双指针</strong>（readerIndex &#x2F; writerIndex）自动推进，不用手算偏移；</li>
 <li><strong>动态扩容</strong>；</li>
 <li><strong>池化（Pooled）</strong>：从对象池取、用完回收，减少频繁创建&#x2F;销毁缓冲的 <strong>GC 压力</strong>；</li>
-<li><strong>零拷贝</strong>：<code>CompositeByteBuf</code> 把多个缓冲<strong>逻辑拼成</strong>一块、<code>slice</code> 逻辑切一段，<strong>都不真的复制数据</strong>——注意这是应用层的”避免内存复制”，跟上一篇 sendfile 那种 OS 层零拷贝是两回事。</li>
+<li><strong>零拷贝</strong>：<code>CompositeByteBuf</code> 把多个缓冲<strong>逻辑拼成</strong>一块、<code>slice</code> 逻辑切一段，<strong>都不真的复制数据</strong>——注意这是应用层的”避免内存复制”，跟<a href="/2022/03/06/2022-03-06-%E9%9B%B6%E6%8B%B7%E8%B4%9D-4%E6%AC%A1%E6%8B%B7%E8%B4%9D%E5%8F%982%E6%AC%A1/">上一篇 sendfile 那种 OS 层零拷贝</a>是两回事。</li>
 </ul>
 <p>池化减 GC + 零拷贝省复制，两个点合起来就是高吞吐 IO 场景的关键优化。</p>
 <h2 id="六、诚实边界与我的连接"><a href="#六、诚实边界与我的连接" class="headerlink" title="六、诚实边界与我的连接"></a>六、诚实边界与我的连接</h2><p>我给自己标了诚实边界：<strong>简历没写 Netty 实战，被问就说”了解原理、项目里没直接硬造 Netty，但 Dubbo&#x2F;网关的传输层常见它，原理我清楚”</strong>。这篇博客同样是这个定位——它是加分深挖项，不是主打项目。</p>
 <p>但有两层真实的连接值得记住：</p>
 <ol>
 <li><strong>Dubbo 传输层 &#x3D; Netty</strong>。订单系统内部 RPC 全是 Dubbo，所以我每天调用的 RPC 底层就是这个模型；</li>
-<li><strong>Netty 的 EventLoop 串行免锁 ≈ Redis 的单线程事件循环</strong>。它们本质都是”单线程避免竞争 + IO 多路复用扛并发”——上一篇讲的 epoll 在这里无缝衔接。</li>
+<li><strong>Netty 的 EventLoop 串行免锁 ≈ Redis 的单线程事件循环</strong>。它们本质都是”单线程避免竞争 + IO 多路复用扛并发”——<a href="/2022/03/02/2022-03-02-IO%E6%A8%A1%E5%9E%8B%E6%BC%94%E8%BF%9B-%E4%BB%8EBIO%E5%88%B0epoll/">上一篇讲的 epoll</a> 在这里无缝衔接。</li>
 </ol>
 <h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
 <li>Netty &#x3D; 主从 Reactor：Boss 管 accept，Worker 管读写；</li>
@@ -963,12 +973,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

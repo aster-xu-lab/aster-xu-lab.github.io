@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -42,9 +42,16 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/9e8af76c72c997bb721c24f348356f7a.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"分片扩容不重来：反向索引表用双写 + 灰度切流优雅扩容","datePublished":"2025-07-05T10:41:50.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2025/07/05/2025-07-05-%E5%88%86%E7%89%87%E6%89%A9%E5%AE%B9%E4%B8%8D%E9%87%8D%E6%9D%A5-%E5%8F%8D%E5%90%91%E7%B4%A2%E5%BC%95%E8%A1%A8%E5%8F%8C%E5%86%99%E7%81%B0%E5%BA%A6%E6%89%A9%E5%AE%B9/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"分片扩容不重来：反向索引表用双写 + 灰度切流优雅扩容","datePublished":"2025-07-05T10:41:50.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2025/07/05/2025-07-05-%E5%88%86%E7%89%87%E6%89%A9%E5%AE%B9%E4%B8%8D%E9%87%8D%E6%9D%A5-%E5%8F%8D%E5%90%91%E7%B4%A2%E5%BC%95%E8%A1%A8%E5%8F%8C%E5%86%99%E7%81%B0%E5%BA%A6%E6%89%A9%E5%AE%B9/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"边界：本项目 or_sales_info 最终采用单号主分片，因此不建 order_no 反向索引表（见《分片键怎么选》）。本文讨论的是备选路线——主表按时间/渠道分片、需要单号反向索引时，如何扩容这张索引表；8→16 为推演，生产未执行。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"数据库","item":"https://aster-xu-lab.github.io/categories/%E6%95%B0%E6%8D%AE%E5%BA%93/"},{"@type":"ListItem","position":3,"name":"分片扩容不重来：反向索引表用双写 + 灰度切流优雅扩容","item":"https://aster-xu-lab.github.io/2025/07/05/2025-07-05-%E5%88%86%E7%89%87%E6%89%A9%E5%AE%B9%E4%B8%8D%E9%87%8D%E6%9D%A5-%E5%8F%8D%E5%90%91%E7%B4%A2%E5%BC%95%E8%A1%A8%E5%8F%8C%E5%86%99%E7%81%B0%E5%BA%A6%E6%89%A9%E5%AE%B9/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>分片扩容不重来：反向索引表用双写 + 灰度切流优雅扩容 - AsterXu Lab</title>
 
@@ -61,6 +68,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -96,6 +105,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -590,7 +600,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -696,7 +706,7 @@
 <li><strong>单号分片</strong>：业务事件精准路由，但扩容（8→16 片）需 <strong>rehash 约一半数据（约 3000 万行换片）</strong></li>
 </ul>
 <p>交易系统（订单）通常选<strong>单号主分片</strong>（业务事件是主维度），所以<strong>扩容走下面的双写+灰度流程</strong>——这是单号分片的必要代价，换来所有事件的精准路由。</p>
-<h2 id="无感扩容：双写-回填-对账-灰度切流"><a href="#无感扩容：双写-回填-对账-灰度切流" class="headerlink" title="无感扩容：双写 + 回填 + 对账 + 灰度切流"></a>无感扩容：双写 + 回填 + 对账 + 灰度切流</h2><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/9e8af76c72c997bb721c24f348356f7a.png#pic_center" srcset="/img/loading.gif" lazyload alt="分片扩容不重来：双写 + 回填 + 对账 + 灰度切流" width="1520" height="860"></p>
+<h2 id="无感扩容：双写-回填-对账-灰度切流"><a href="#无感扩容：双写-回填-对账-灰度切流" class="headerlink" title="无感扩容：双写 + 回填 + 对账 + 灰度切流"></a>无感扩容：双写 + 回填 + 对账 + 灰度切流</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/9e8af76c72c997bb721c24f348356f7a.png#pic_center" alt="分片扩容不重来：双写 + 回填 + 对账 + 灰度切流" width="1520" height="860"></p>
 <p>业界标准四步（全程不停服）：</p>
 <h3 id="1-双写（保证在线数据两边一致）"><a href="#1-双写（保证在线数据两边一致）" class="headerlink" title="1. 双写（保证在线数据两边一致）"></a>1. 双写（保证在线数据两边一致）</h3><p>新增单号同时写旧8片 + 新16片：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs java">writeOldIndex(orderNo);   <span class="hljs-comment">// 旧分片</span><br>writeNewIndex(orderNo);   <span class="hljs-comment">// 新分片(幂等)</span><br></code></pre></td></tr></table></figure>
@@ -987,12 +997,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

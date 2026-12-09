@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -32,7 +32,7 @@
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/57f372a4aae36d9df0636dc091881a04.png">
 <meta property="article:published_time" content="2023-08-03T17:57:13.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-12-09T08:41:53.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="DDIA">
 <meta property="article:tag" content="MySQL">
@@ -43,9 +43,16 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/57f372a4aae36d9df0636dc091881a04.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-03-关系模型vs文档模型：电商订单该存MySQL还是MongoDB","datePublished":"2023-08-03T17:57:13.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/08/04/2023-08-04-DDIA-03-%E5%85%B3%E7%B3%BB%E6%A8%A1%E5%9E%8Bvs%E6%96%87%E6%A1%A3%E6%A8%A1%E5%9E%8B/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-03-关系模型vs文档模型：电商订单该存MySQL还是MongoDB","datePublished":"2023-08-03T17:57:13.000Z","dateModified":"2026-12-09T08:41:53.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/08/04/2023-08-04-DDIA-03-%E5%85%B3%E7%B3%BB%E6%A8%A1%E5%9E%8Bvs%E6%96%87%E6%A1%A3%E6%A8%A1%E5%9E%8B/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"结合早年峰值约 130 万日订单的电商场景，对比关系模型与文档模型的选型边界——不是二选一，而是看访问模式与事务约束。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"DDIA","item":"https://aster-xu-lab.github.io/categories/DDIA/"},{"@type":"ListItem","position":3,"name":"DDIA-03-关系模型vs文档模型：电商订单该存MySQL还是MongoDB","item":"https://aster-xu-lab.github.io/2023/08/04/2023-08-04-DDIA-03-%E5%85%B3%E7%B3%BB%E6%A8%A1%E5%9E%8Bvs%E6%96%87%E6%A1%A3%E6%A8%A1%E5%9E%8B/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>DDIA-03-关系模型vs文档模型：电商订单该存MySQL还是MongoDB - AsterXu Lab</title>
 
@@ -62,6 +69,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -97,6 +106,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -591,7 +601,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -689,7 +699,7 @@
 <p>听起来很诱人。但真相远比直觉复杂。</p>
 <p>这就是本文要讨论的核心：<strong>关系模型和文档模型的本质差异是什么？在电商订单这个具体场景下，你该怎么选？</strong></p>
 <hr>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/57f372a4aae36d9df0636dc091881a04.png#pic_center" srcset="/img/loading.gif" lazyload alt="关系模型 vs 文档模型：为关联还是为读一次" width="1520" height="860"></p>
+<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/57f372a4aae36d9df0636dc091881a04.png#pic_center" alt="关系模型 vs 文档模型：为关联还是为读一次" width="1520" height="860"></p>
 <h2 id="二、关系模型：为「关联」而生的模型"><a href="#二、关系模型：为「关联」而生的模型" class="headerlink" title="二、关系模型：为「关联」而生的模型"></a>二、关系模型：为「关联」而生的模型</h2><h3 id="2-1-订单不是一条数据，是一张关系网"><a href="#2-1-订单不是一条数据，是一张关系网" class="headerlink" title="2.1 订单不是一条数据，是一张关系网"></a>2.1 订单不是一条数据，是一张关系网</h3><p>电商订单长什么样？一个完整的下单流程涉及至少这些表：</p>
 <figure class="highlight mipsasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs mipsasm"><span class="hljs-keyword">order </span>           -- 订单主表（<span class="hljs-keyword">order_id, </span>user_id, total_amount, status, created_at）<br><span class="hljs-keyword">order_item </span>      -- 订单商品行（item_id, <span class="hljs-keyword">order_id, </span>sku_id, quantity, unit_price）<br><span class="hljs-keyword">order_payment </span>   -- 支付流水（payment_id, <span class="hljs-keyword">order_id, </span>pay_channel, pay_amount, pay_time）<br><span class="hljs-keyword">order_logistics </span> -- 物流信息（logistics_id, <span class="hljs-keyword">order_id, </span>tracking_no, carrier, status）<br><span class="hljs-keyword">order_invoice </span>   -- 发票信息（invoice_id, <span class="hljs-keyword">order_id, </span>invoice_type, tax_no, title）<br></code></pre></td></tr></table></figure>
 
@@ -1104,12 +1114,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

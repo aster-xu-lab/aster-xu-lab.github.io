@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -41,9 +41,16 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6bde2d79162f1a764986ee48f9c2e04a.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"SyncTaskJob vs nFlow：自己手写的任务编排引擎，和业界方案差距在哪","datePublished":"2024-04-16T15:27:29.000Z","dateModified":"2026-11-19T10:45:10.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/04/16/2024-04-16-synctask-vs-nflow/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"SyncTaskJob vs nFlow：自己手写的任务编排引擎，和业界方案差距在哪","datePublished":"2024-04-16T15:27:29.000Z","dateModified":"2026-11-19T10:45:10.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/04/16/2024-04-16-synctask-vs-nflow/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"从代码细节到设计思想，对比订单中心自研的 SyncTaskJob 和北欧开源引擎 nFlow 的异同与差距。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"架构设计","item":"https://aster-xu-lab.github.io/categories/%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1/"},{"@type":"ListItem","position":3,"name":"SyncTaskJob vs nFlow：自己手写的任务编排引擎，和业界方案差距在哪","item":"https://aster-xu-lab.github.io/2024/04/16/2024-04-16-synctask-vs-nflow/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>SyncTaskJob vs nFlow：自己手写的任务编排引擎，和业界方案差距在哪 - AsterXu Lab</title>
 
@@ -60,6 +67,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -95,6 +104,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -589,7 +599,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -711,7 +721,7 @@
 </tr>
 </tbody></table>
 <hr>
-<h2 id="SyncTaskJob-vs-nFlow：相同点"><a href="#SyncTaskJob-vs-nFlow：相同点" class="headerlink" title="SyncTaskJob vs nFlow：相同点"></a>SyncTaskJob vs nFlow：相同点</h2><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6bde2d79162f1a764986ee48f9c2e04a.png#pic_center" srcset="/img/loading.gif" lazyload alt="SyncTaskJob vs nFlow：自研与开源的架构对照" width="1520" height="860"></p>
+<h2 id="SyncTaskJob-vs-nFlow：相同点"><a href="#SyncTaskJob-vs-nFlow：相同点" class="headerlink" title="SyncTaskJob vs nFlow：相同点"></a>SyncTaskJob vs nFlow：相同点</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6bde2d79162f1a764986ee48f9c2e04a.png#pic_center" alt="SyncTaskJob vs nFlow：自研与开源的架构对照" width="1520" height="860"></p>
 <p>分析过程中发现，SyncTaskJob 和 nFlow 在多个关键设计上<strong>独立走到了同一个方向</strong>：</p>
 <h3 id="1-启动时自动注册-Handler"><a href="#1-启动时自动注册-Handler" class="headerlink" title="1. 启动时自动注册 Handler"></a>1. 启动时自动注册 Handler</h3><p><strong>nFlow</strong>：<code>WorkflowDefinition</code> 子类在启动时被扫描，按 workflow type name 自动注册：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-meta">@Component</span><br><span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">MyWorkflow</span> <span class="hljs-keyword">extends</span> <span class="hljs-title class_">WorkflowDefinition</span> &#123;<br>    <span class="hljs-keyword">public</span> <span class="hljs-title function_">MyWorkflow</span><span class="hljs-params">()</span> &#123;<br>        <span class="hljs-built_in">super</span>(<span class="hljs-string">&quot;myWorkflow&quot;</span>, BEGIN, ERROR);<br>    &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
@@ -1045,12 +1055,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

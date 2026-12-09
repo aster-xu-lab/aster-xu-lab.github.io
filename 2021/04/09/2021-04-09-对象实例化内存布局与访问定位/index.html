@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -23,12 +23,12 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="电商供应链中台, 分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
-    <meta name="description" content="对象在JVM中是怎么存储的？ 对象头信息里面有哪些东西？ Java对象头有什么？ 从对象创建的方式 和 步骤开始说 new：最常见的方式、单例类中调用getInstance的静态类方法，XXXFactory的静态方法 Class的newInstance方法：在JDK9里面被标记为过时的方法，因为只能">
+    <meta name="description" content="从 new 指令开始拆对象创建全流程：类加载检查、指针碰撞或空闲列表分配内存、CAS 或 TLAB 处理并发，再讲对象头、实例数据与对齐填充，并对比句柄访问与 HotSpot 的直接指针访问。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="对象实例化内存布局与访问定位">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2021/04/09/2021-04-09-%E5%AF%B9%E8%B1%A1%E5%AE%9E%E4%BE%8B%E5%8C%96%E5%86%85%E5%AD%98%E5%B8%83%E5%B1%80%E4%B8%8E%E8%AE%BF%E9%97%AE%E5%AE%9A%E4%BD%8D/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="对象在JVM中是怎么存储的？ 对象头信息里面有哪些东西？ Java对象头有什么？ 从对象创建的方式 和 步骤开始说 new：最常见的方式、单例类中调用getInstance的静态类方法，XXXFactory的静态方法 Class的newInstance方法：在JDK9里面被标记为过时的方法，因为只能">
+<meta property="og:description" content="从 new 指令开始拆对象创建全流程：类加载检查、指针碰撞或空闲列表分配内存、CAS 或 TLAB 处理并发，再讲对象头、实例数据与对齐填充，并对比句柄访问与 HotSpot 的直接指针访问。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f6e609d24c9801f4e6879d36f5dd0098.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/17844283941cb36e89731acb0cb4a68a.png">
@@ -37,16 +37,23 @@
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/899dea5272ca6dcad87dae0b19e351d4.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/720b495982884ce83d6ba4a7750fcae9.png">
 <meta property="article:published_time" content="2021-04-09T13:12:23.000Z">
-<meta property="article:modified_time" content="2021-04-09T13:12:23.000Z">
+<meta property="article:modified_time" content="2026-11-19T11:31:15.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="JVM">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f6e609d24c9801f4e6879d36f5dd0098.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"对象实例化内存布局与访问定位","datePublished":"2021-04-09T13:12:23.000Z","dateModified":"2021-04-09T13:12:23.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/04/09/2021-04-09-%E5%AF%B9%E8%B1%A1%E5%AE%9E%E4%BE%8B%E5%8C%96%E5%86%85%E5%AD%98%E5%B8%83%E5%B1%80%E4%B8%8E%E8%AE%BF%E9%97%AE%E5%AE%9A%E4%BD%8D/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"对象实例化内存布局与访问定位","datePublished":"2021-04-09T13:12:23.000Z","dateModified":"2026-11-19T11:31:15.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/04/09/2021-04-09-%E5%AF%B9%E8%B1%A1%E5%AE%9E%E4%BE%8B%E5%8C%96%E5%86%85%E5%AD%98%E5%B8%83%E5%B1%80%E4%B8%8E%E8%AE%BF%E9%97%AE%E5%AE%9A%E4%BD%8D/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"从 new 指令开始拆对象创建全流程：类加载检查、指针碰撞或空闲列表分配内存、CAS 或 TLAB 处理并发，再讲对象头、实例数据与对齐填充，并对比句柄访问与 HotSpot 的直接指针访问。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"JVM学习","item":"https://aster-xu-lab.github.io/categories/JVM%E5%AD%A6%E4%B9%A0/"},{"@type":"ListItem","position":3,"name":"对象实例化内存布局与访问定位","item":"https://aster-xu-lab.github.io/2021/04/09/2021-04-09-%E5%AF%B9%E8%B1%A1%E5%AE%9E%E4%BE%8B%E5%8C%96%E5%86%85%E5%AD%98%E5%B8%83%E5%B1%80%E4%B8%8E%E8%AE%BF%E9%97%AE%E5%AE%9A%E4%BD%8D/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>对象实例化内存布局与访问定位 - AsterXu Lab</title>
 
@@ -63,6 +70,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -98,6 +107,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -592,7 +602,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -688,7 +698,7 @@
 <li>对象头信息里面有哪些东西？</li>
 <li>Java对象头有什么？</li>
 </ul>
-<p>从对象创建的方式 和 步骤开始说<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f6e609d24c9801f4e6879d36f5dd0098.png" srcset="/img/loading.gif" lazyload alt="对象创建方式与步骤概览图" width="1110" height="591"></p>
+<p>从对象创建的方式 和 步骤开始说<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f6e609d24c9801f4e6879d36f5dd0098.png" alt="对象创建方式与步骤概览图" width="1110" height="591"></p>
 <h2 id="对象创建方式"><a href="#对象创建方式" class="headerlink" title="对象创建方式"></a>对象创建方式</h2><ul>
 <li>new：最常见的方式、单例类中调用getInstance的静态类方法，XXXFactory的静态方法</li>
 <li>Class的newInstance方法：在JDK9里面被标记为过时的方法，因为只能调用空参构造器</li>
@@ -733,7 +743,7 @@
 <li><p>所有属性设置默认值，保证对象实例字段在不赋值可以直接使用</p>
 </li>
 </ul>
-<h2 id="对象内存布局"><a href="#对象内存布局" class="headerlink" title="对象内存布局"></a>对象内存布局</h2><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/17844283941cb36e89731acb0cb4a68a.png" srcset="/img/loading.gif" lazyload alt="Java对象内存布局结构图" width="1414" height="645"></p>
+<h2 id="对象内存布局"><a href="#对象内存布局" class="headerlink" title="对象内存布局"></a>对象内存布局</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/17844283941cb36e89731acb0cb4a68a.png" alt="Java对象内存布局结构图" width="1414" height="645"></p>
 <h3 id="对象头"><a href="#对象头" class="headerlink" title="对象头"></a>对象头</h3><p>对象头包含了两部分，分别是 运行时元数据（Mark Word）和 类型指针</p>
 <figure class="highlight"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs">如果是数组，还需要记录数组的长度<br></code></pre></td></tr></table></figure>
 <h4 id="运行时元数据"><a href="#运行时元数据" class="headerlink" title="运行时元数据"></a>运行时元数据</h4><ul>
@@ -747,12 +757,12 @@
 <h4 id="类型指针"><a href="#类型指针" class="headerlink" title="类型指针"></a>类型指针</h4><p>指向类元数据InstanceClass，确定该对象所属的类型。指向的其实是方法区中存放的类元信息</p>
 <h4 id="实例数据（Instance-Data）"><a href="#实例数据（Instance-Data）" class="headerlink" title="实例数据（Instance Data）"></a>实例数据（Instance Data）</h4><p><strong>说明</strong></p>
 <p>不是必须的，也没有特别的含义，仅仅起到占位符的作用</p>
-<h3 id="小结"><a href="#小结" class="headerlink" title="小结"></a>小结</h3><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6f921d42da33ce06920ea8868f766252.png" srcset="/img/loading.gif" lazyload alt="对象内存布局小结示意图" width="1188" height="621"></p>
+<h3 id="小结"><a href="#小结" class="headerlink" title="小结"></a>小结</h3><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6f921d42da33ce06920ea8868f766252.png" alt="对象内存布局小结示意图" width="1188" height="621"></p>
 <h2 id="对象的访问定位"><a href="#对象的访问定位" class="headerlink" title="对象的访问定位"></a>对象的访问定位</h2><p><strong>图示</strong></p>
-<p>JVM是如何通过栈帧中的对象引用访问到其内部的对象实例呢？<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/3c47ce4a909c1ea5e480c3eb1410c84a.png" srcset="/img/loading.gif" lazyload alt="栈帧引用访问对象实例示意图" width="631" height="346"></p>
-<h3 id="对象访问的两种方式"><a href="#对象访问的两种方式" class="headerlink" title="对象访问的两种方式"></a>对象访问的两种方式</h3><h4 id="句柄访问"><a href="#句柄访问" class="headerlink" title="句柄访问"></a>句柄访问</h4><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/899dea5272ca6dcad87dae0b19e351d4.png" srcset="/img/loading.gif" lazyload alt="句柄访问对象结构示意图" width="1035" height="591"><br>句柄访问就是说栈的局部变量表中，记录的对象的引用，然后在堆空间中开辟了一块空间，也就是句柄池</p>
+<p>JVM是如何通过栈帧中的对象引用访问到其内部的对象实例呢？<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/3c47ce4a909c1ea5e480c3eb1410c84a.png" alt="栈帧引用访问对象实例示意图" width="631" height="346"></p>
+<h3 id="对象访问的两种方式"><a href="#对象访问的两种方式" class="headerlink" title="对象访问的两种方式"></a>对象访问的两种方式</h3><h4 id="句柄访问"><a href="#句柄访问" class="headerlink" title="句柄访问"></a>句柄访问</h4><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/899dea5272ca6dcad87dae0b19e351d4.png" alt="句柄访问对象结构示意图" width="1035" height="591"><br>句柄访问就是说栈的局部变量表中，记录的对象的引用，然后在堆空间中开辟了一块空间，也就是句柄池</p>
 <h5 id="优点"><a href="#优点" class="headerlink" title="优点"></a>优点</h5><p>reference中存储稳定句柄地址，对象被移动（垃圾收集时移动对象很普遍）时只会改变句柄中实例数据指针即可，reference本身不需要被修改</p>
-<h4 id="直接指针（HotSpot采用）"><a href="#直接指针（HotSpot采用）" class="headerlink" title="直接指针（HotSpot采用）"></a>直接指针（HotSpot采用）</h4><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/720b495982884ce83d6ba4a7750fcae9.png" srcset="/img/loading.gif" lazyload alt="直接指针访问对象结构示意图" width="986" height="590"><br>直接指针是局部变量表中的引用，直接指向堆中的实例，在对象实例中有类型指针，指向的是方法区中的对象类型数据</p>
+<h4 id="直接指针（HotSpot采用）"><a href="#直接指针（HotSpot采用）" class="headerlink" title="直接指针（HotSpot采用）"></a>直接指针（HotSpot采用）</h4><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/720b495982884ce83d6ba4a7750fcae9.png" alt="直接指针访问对象结构示意图" width="986" height="590"><br>直接指针是局部变量表中的引用，直接指向堆中的实例，在对象实例中有类型指针，指向的是方法区中的对象类型数据</p>
 
                 
               </div>
@@ -988,12 +998,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

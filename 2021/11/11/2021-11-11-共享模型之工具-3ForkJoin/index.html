@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -23,25 +23,32 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="电商供应链中台, 分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
-    <meta name="description" content="Fork&#x2F;Join是JDK1.7加入的新的线程池实现，它体现的是一种分治思想，适用于能够进行任务拆分的CPU密集型运算 所谓的任务拆分，是将一个大任务拆分为算法上相同的小任务，直至不能呢个拆分可以直接求解。跟递归相关的一些计算，如归并排序、斐波那契数列，都可以用分支思想进行求解">
+    <meta name="description" content="Fork&#x2F;Join 用分治加多线程处理可拆分的 CPU 密集任务：把任务拆成子任务 fork 出去、再 join 合并结果，线程池默认按 CPU 核数创建；文章以 1 到 n 求和为例演示执行顺序与工作窃取。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="7、共享模型之工具 - 3、Fork&#x2F;Join">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2021/11/11/2021-11-11-%E5%85%B1%E4%BA%AB%E6%A8%A1%E5%9E%8B%E4%B9%8B%E5%B7%A5%E5%85%B7-3ForkJoin/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="Fork&#x2F;Join是JDK1.7加入的新的线程池实现，它体现的是一种分治思想，适用于能够进行任务拆分的CPU密集型运算 所谓的任务拆分，是将一个大任务拆分为算法上相同的小任务，直至不能呢个拆分可以直接求解。跟递归相关的一些计算，如归并排序、斐波那契数列，都可以用分支思想进行求解">
+<meta property="og:description" content="Fork&#x2F;Join 用分治加多线程处理可拆分的 CPU 密集任务：把任务拆成子任务 fork 出去、再 join 合并结果，线程池默认按 CPU 核数创建；文章以 1 到 n 求和为例演示执行顺序与工作窃取。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d53d5b4daa7aa42b72ec904d0c536c72.png">
 <meta property="article:published_time" content="2021-11-11T14:48:31.000Z">
-<meta property="article:modified_time" content="2021-11-11T14:48:31.000Z">
+<meta property="article:modified_time" content="2026-11-19T11:31:15.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Java并发">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d53d5b4daa7aa42b72ec904d0c536c72.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"7、共享模型之工具 - 3、Fork/Join","datePublished":"2021-11-11T14:48:31.000Z","dateModified":"2021-11-11T14:48:31.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/11/11/2021-11-11-%E5%85%B1%E4%BA%AB%E6%A8%A1%E5%9E%8B%E4%B9%8B%E5%B7%A5%E5%85%B7-3ForkJoin/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"7、共享模型之工具 - 3、Fork/Join","datePublished":"2021-11-11T14:48:31.000Z","dateModified":"2026-11-19T11:31:15.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/11/11/2021-11-11-%E5%85%B1%E4%BA%AB%E6%A8%A1%E5%9E%8B%E4%B9%8B%E5%B7%A5%E5%85%B7-3ForkJoin/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"Fork/Join 用分治加多线程处理可拆分的 CPU 密集任务：把任务拆成子任务 fork 出去、再 join 合并结果，线程池默认按 CPU 核数创建；文章以 1 到 n 求和为例演示执行顺序与工作窃取。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"Java并发编程","item":"https://aster-xu-lab.github.io/categories/Java%E5%B9%B6%E5%8F%91%E7%BC%96%E7%A8%8B/"},{"@type":"ListItem","position":3,"name":"7、共享模型之工具 - 3、Fork/Join","item":"https://aster-xu-lab.github.io/2021/11/11/2021-11-11-%E5%85%B1%E4%BA%AB%E6%A8%A1%E5%9E%8B%E4%B9%8B%E5%B7%A5%E5%85%B7-3ForkJoin/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>7、共享模型之工具 - 3、Fork/Join - AsterXu Lab</title>
 
@@ -58,6 +65,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -93,6 +102,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -587,7 +597,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -688,7 +698,7 @@
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">void</span> <span class="hljs-title function_">main</span><span class="hljs-params">(String[] args)</span> &#123;<br>        <span class="hljs-type">ForkJoinPool</span> <span class="hljs-variable">pool</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ForkJoinPool</span>(<span class="hljs-number">4</span>);<br>        System.out.println(pool.invoke(<span class="hljs-keyword">new</span> <span class="hljs-title class_">AddTask1</span>(<span class="hljs-number">5</span>)));<br>    &#125;<br></code></pre></td></tr></table></figure>
 <p>输出</p>
 <figure class="highlight subunit"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs subunit">2022/03/26<span class="hljs-string">-23</span>:12:33.029 [ForkJoinPool<span class="hljs-string">-1</span>-worker<span class="hljs-string">-2</span>] c.AddTask1 - fork 4 + AddTask1&#123;n=3&#125; <br>2022/03/26<span class="hljs-string">-23</span>:12:33.029 [ForkJoinPool<span class="hljs-string">-1</span>-worker<span class="hljs-string">-1</span>] c.AddTask1 - fork 5 + AddTask1&#123;n=4&#125; <br>2022/03/26<span class="hljs-string">-23</span>:12:33.029 [ForkJoinPool<span class="hljs-string">-1</span>-worker<span class="hljs-string">-3</span>] c.AddTask1 - fork 3 + AddTask1&#123;n=2&#125; <br>2022/03/26<span class="hljs-string">-23</span>:12:33.029 [ForkJoinPool<span class="hljs-string">-1</span>-worker<span class="hljs-string">-0</span>] c.AddTask1 - fork 2 + AddTask1&#123;n=1&#125; <br>2022/03/26<span class="hljs-string">-23</span>:12:33.032 [ForkJoinPool<span class="hljs-string">-1</span>-worker<span class="hljs-string">-3</span>] c.AddTask1 - join 1<br>2022/03/26<span class="hljs-string">-23</span>:12:33.032 [ForkJoinPool<span class="hljs-string">-1</span>-worker<span class="hljs-string">-0</span>] c.AddTask1 - join 2 + AddTask1&#123;n=1&#125; = 3<br>2022/03/26<span class="hljs-string">-23</span>:12:33.032 [ForkJoinPool<span class="hljs-string">-1</span>-worker<span class="hljs-string">-3</span>] c.AddTask1 - join 3 + AddTask1&#123;n=2&#125; = 6<br>2022/03/26<span class="hljs-string">-23</span>:12:33.032 [ForkJoinPool<span class="hljs-string">-1</span>-worker<span class="hljs-string">-2</span>] c.AddTask1 - join 4 + AddTask1&#123;n=3&#125; = 10<br>2022/03/26<span class="hljs-string">-23</span>:12:33.032 [ForkJoinPool<span class="hljs-string">-1</span>-worker<span class="hljs-string">-1</span>] c.AddTask1 - join 5 + AddTask1&#123;n=4&#125; = 15<br>15<br></code></pre></td></tr></table></figure>
-<p>用图来表示<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d53d5b4daa7aa42b72ec904d0c536c72.png" srcset="/img/loading.gif" lazyload alt="Fork&#x2F;Join 任务分治执行示意图" width="1157" height="338"></p>
+<p>用图来表示<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d53d5b4daa7aa42b72ec904d0c536c72.png" alt="Fork&#x2F;Join 任务分治执行示意图" width="1157" height="338"></p>
 
                 
               </div>
@@ -924,12 +934,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -34,7 +34,7 @@
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f431da785ea7d26a60da0cc031338cca.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/4d3034369eabda6fddf901dbeff4fbc9.png">
 <meta property="article:published_time" content="2024-07-22T12:11:55.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-11-26T09:14:07.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="DDIA">
 <meta property="article:tag" content="一致性">
@@ -43,9 +43,16 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f4696969d4800cfb81b51cd08d1750f0.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-10-两阶段提交与共识的边界：电商库存扣减为什么不能偷懒","datePublished":"2024-07-22T12:11:55.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/07/22/2024-07-22-DDIA-10-2PC%E4%B8%8E%E5%85%B1%E8%AF%86/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-10-两阶段提交与共识的边界：电商库存扣减为什么不能偷懒","datePublished":"2024-07-22T12:11:55.000Z","dateModified":"2026-11-26T09:14:07.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/07/22/2024-07-22-DDIA-10-2PC%E4%B8%8E%E5%85%B1%E8%AF%86/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"两阶段提交(2PC)和Raft/Paxos共识算法看起来都涉及多节点协调，但它们的本质完全不同。本文从电商库存扣减场景切入，厘清原子提交与共识的边界。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"DDIA","item":"https://aster-xu-lab.github.io/categories/DDIA/"},{"@type":"ListItem","position":3,"name":"DDIA-10-两阶段提交与共识的边界：电商库存扣减为什么不能偷懒","item":"https://aster-xu-lab.github.io/2024/07/22/2024-07-22-DDIA-10-2PC%E4%B8%8E%E5%85%B1%E8%AF%86/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>DDIA-10-两阶段提交与共识的边界：电商库存扣减为什么不能偷懒 - AsterXu Lab</title>
 
@@ -62,6 +69,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -97,6 +106,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -591,7 +601,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -686,7 +696,7 @@
 <p>这个场景对我们来说是再熟悉不过的现场了——跨库操作、分布式事务、故障恢复，全是课后留堂的经典题目。当时团队讨论了一个看似合理的问题：<strong>能不能用Raft把订单库和库存库做成一个复制组，让它自动脑裂恢复，然后就不用管2PC了？</strong></p>
 <p>这个问题听起来有理有据。Raft提供强一致性、自动故障切换，Log Replication保证了复制组内所有节点的操作顺序完全一致。如果让订单和库存都在同一个Raft组里，提交就变成了一次分布式日志追加——这和2PC的”所有人同意才提交”听起来是一回事。</p>
 <p>但这个直觉是错的。Raft和2PC解决的是完全不同层次的问题，把其中一个当另一个的替代品，就像用电焊修水管——工具很牛，但用错了地方。今天这篇文章，就从这个边界开始聊起。</p>
-<h2 id="二、2PC的本质：原子提交，不是共识"><a href="#二、2PC的本质：原子提交，不是共识" class="headerlink" title="二、2PC的本质：原子提交，不是共识"></a>二、2PC的本质：原子提交，不是共识</h2><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f4696969d4800cfb81b51cd08d1750f0.png#pic_center" srcset="/img/loading.gif" lazyload alt="2PC 与共识：两个层次的边界" width="1520" height="860"></p>
+<h2 id="二、2PC的本质：原子提交，不是共识"><a href="#二、2PC的本质：原子提交，不是共识" class="headerlink" title="二、2PC的本质：原子提交，不是共识"></a>二、2PC的本质：原子提交，不是共识</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f4696969d4800cfb81b51cd08d1750f0.png#pic_center" alt="2PC 与共识：两个层次的边界" width="1520" height="860"></p>
 <p>很多人（包括当年的我）把2PC理解为一个投票协议——协调者（Coordinator）问所有参与者（Participant）：准备好没？所有人都说OK就提交，有人说不OK就回滚。这个理解不算错，但它掩盖了2PC最核心的本质：<strong>2PC是一个原子提交协议（Atomic Commit Protocol），它要做的是让一组参与者对一个”要么全部提交、要么全部回滚”的决定达成一致。</strong></p>
 <p>关键词是”原子提交”，不是”共识”。</p>
 <p>我们看2PC的执行流程：</p>
@@ -700,7 +710,7 @@
 <p>这里有一个容易混淆的点：2PC确实也有投票和多数派的概念（所有参与者都YES才提交），这和Paxos的Prepare&#x2F;Promise机制看似相似。但区别在于——2PC的”投票”是为了<strong>原子性的决策</strong>（全局是commit还是abort），而Paxos&#x2F;Raft的”投票”是为了<strong>在多个副本之间选出一个值</strong>，保证读到同一个值的人不会读到不同版本。目标和语义完全不同。</p>
 <h2 id="三、2PC的致命弱点：容错"><a href="#三、2PC的致命弱点：容错" class="headerlink" title="三、2PC的致命弱点：容错"></a>三、2PC的致命弱点：容错</h2><p>DDIA用了一整节讲2PC的容错问题，核心就一句话：<strong>2PC在协调者故障时，参与者会陷入in-doubt状态，无法自主恢复。</strong></p>
 <p>具体展开一下。假设协调者在发送了”YES”投票后崩溃，参与者就处于一个尴尬的位置：</p>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f431da785ea7d26a60da0cc031338cca.png#pic_center" srcset="/img/loading.gif" lazyload alt="2PC：协调者崩溃后的 in-doubt 阻塞" width="1600" height="900"></p>
+<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/f431da785ea7d26a60da0cc031338cca.png#pic_center" alt="2PC：协调者崩溃后的 in-doubt 阻塞" width="1600" height="900"></p>
 <ul>
 <li>它不知道其他参与者投了什么票。</li>
 <li>如果它自己投了YES，它既不能单方面提交（万一别人投了NO，协调者最终要Abort），也不能单方面回滚（万一所有人都投了YES，协调者最终要Commit）。</li>
@@ -778,7 +788,7 @@
 <p><strong>第二层：配置中心。</strong> 配置下发需要保证每个服务实例看到的配置是一致的。Apollo用Eureka做注册、数据库做存储，但新一代配置中心（如K&#x2F;V Store生态）用Raft做配置更新的原子广播。这不是事务，但确实依赖共识来保证一致性。</p>
 <p><strong>第三层：事务协调器本身。</strong> 这个比较有意思。如果你的TCC框架里有一个统一的”事务协调器”维护全局事务状态，那这个协调器的高可用可以用Raft来保证——多个协调器实例之间通过Raft复制状态，任意一个挂了其他的顶上。<strong>但这是为了让协调器不成为单点，而不是用Raft替代TCC。</strong> 协调器做了高可用之后，执行Confirm&#x2F;Cancel的还是TCC协议本身。</p>
 <p>把这个图景画出来就是：</p>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/4d3034369eabda6fddf901dbeff4fbc9.png#pic_center" srcset="/img/loading.gif" lazyload alt="2PC 与共识：三层协议栈与跨库原子性的空缺" width="1600" height="900"></p>
+<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/4d3034369eabda6fddf901dbeff4fbc9.png#pic_center" alt="2PC 与共识：三层协议栈与跨库原子性的空缺" width="1600" height="900"></p>
 <p>每一层都由不同的协议支撑，顶层和下层的关注点完全不交叉。这就是”偷懒”想用一层协议解决所有问题的荒谬之处——它把不同抽象层次的问题强行坍缩成了一个。</p>
 <h2 id="七、DDIA第8章与第10章的中心论题：从原子提交到共识的跃迁"><a href="#七、DDIA第8章与第10章的中心论题：从原子提交到共识的跃迁" class="headerlink" title="七、DDIA第8章与第10章的中心论题：从原子提交到共识的跃迁"></a>七、DDIA第8章与第10章的中心论题：从原子提交到共识的跃迁</h2><p>DDIA的第8章（事务）用一节讲2PC与原子提交，第10章（一致性与共识）讨论共识，两者其实是一个递进结构。第8章的结论是：2PC的提交决策绑定在协调者上，协调者故障会让参与者陷入in-doubt。第10章则把这个结论反过来：<strong>原子提交可以转化为共识问题——让多个节点对一个二值结果（commit&#x2F;abort）达成一致。</strong></p>
 <p>这句话很漂亮，但需要细品。它不是说2PC可以当共识协议用（因为2PC不解决容错），而是说如果有一个足够健壮的共识协议，原子提交可以转化为共识问题。DDIA举的例子是ZooKeeper的原子广播（ZAB）和Google Spanner的TrueTime+Paxos组合。这些系统的做法是：<strong>把”所有参与者是否同意的决策”变成”把决策写入共识日志”</strong>——只要共识层保证了日志的一致性和容错，上层就不再需要协调者了，也不用担心in-doubt。</p>
@@ -1037,12 +1047,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

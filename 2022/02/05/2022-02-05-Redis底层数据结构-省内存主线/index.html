@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -32,7 +32,7 @@
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/c66704f45794127bf9b37c365fc7f8ce.png">
 <meta property="article:published_time" content="2022-02-05T02:53:40.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-11-30T07:21:03.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Redis">
 <meta property="article:tag" content="算法">
@@ -40,9 +40,16 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/c66704f45794127bf9b37c365fc7f8ce.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Redis 底层数据结构：一条\"省内存\"的主线","datePublished":"2022-02-05T02:53:40.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2022/02/05/2022-02-05-Redis%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84-%E7%9C%81%E5%86%85%E5%AD%98%E4%B8%BB%E7%BA%BF/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Redis 底层数据结构：一条\"省内存\"的主线","datePublished":"2022-02-05T02:53:40.000Z","dateModified":"2026-11-30T07:21:03.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2022/02/05/2022-02-05-Redis%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84-%E7%9C%81%E5%86%85%E5%AD%98%E4%B8%BB%E7%BA%BF/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"按 Redis 7.x 梳理 String、Hash、List、Set、ZSet 的底层编码结构演进（SDS、listpack、intset、skiplist）与紧凑内存布局。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"Redis","item":"https://aster-xu-lab.github.io/categories/Redis/"},{"@type":"ListItem","position":3,"name":"Redis 底层数据结构：一条\"省内存\"的主线","item":"https://aster-xu-lab.github.io/2022/02/05/2022-02-05-Redis%E5%BA%95%E5%B1%82%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84-%E7%9C%81%E5%86%85%E5%AD%98%E4%B8%BB%E7%BA%BF/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>Redis 底层数据结构：一条&#34;省内存&#34;的主线 - AsterXu Lab</title>
 
@@ -59,6 +66,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -94,6 +103,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -588,7 +598,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -709,7 +719,7 @@
 </tr>
 </tbody></table>
 <p>两张表放在一起，能看出一条清晰的主线——<strong>“数据小用紧凑编码省内存，数据大升级成哈希表&#x2F;跳表换性能”</strong>。</p>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/c66704f45794127bf9b37c365fc7f8ce.png#pic_center" srcset="/img/loading.gif" lazyload alt="Redis 五种类型：紧凑编码与升级阈值" width="1600" height="900">这是理解 Redis 内存设计的关键。</p>
+<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/c66704f45794127bf9b37c365fc7f8ce.png#pic_center" alt="Redis 五种类型：紧凑编码与升级阈值" width="1600" height="900">这是理解 Redis 内存设计的关键。</p>
 <h2 id="二、String-→-SDS：比-C-字符串聪明在哪"><a href="#二、String-→-SDS：比-C-字符串聪明在哪" class="headerlink" title="二、String → SDS：比 C 字符串聪明在哪"></a>二、String → SDS：比 C 字符串聪明在哪</h2><p>Redis 的 String 不用普通 C 字符串（<code>\0</code> 结尾），而是 SDS，三个核心点：</p>
 <ol>
 <li><strong>显式记录长度</strong>：SDS 头部存了长度字段，<strong>O(1) 拿到长度</strong>，不用 <code>strlen</code> 从头数到 <code>\0</code>；</li>
@@ -1011,12 +1021,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -23,25 +23,32 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="电商供应链中台, 分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
-    <meta name="description" content="该类自JDK8加入，是为了进一步优化读性能，他的特点是在使用读锁、写锁时都必须配合【戳】使用 加解读锁 加解写锁 乐观读，StampedLock支持tryOptimisticRead()方法（乐观读），读取完毕之后需要做一次戳校验，如果校验通过，表示这期间确实没有写操作，数据可以安全使用，如果校验没">
+    <meta name="description" content="JDK8 引入的 StampedLock 用读锁、写锁和乐观读三种模式优化读性能：每次加解锁都返回戳，乐观读后需 validate 校验，失败再升级为读锁；文章用容器示例演示并说明它不支持重入与条件变量。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="JUC-StampedLock">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2021/12/12/2021-12-12-JUC-StampedLock/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="该类自JDK8加入，是为了进一步优化读性能，他的特点是在使用读锁、写锁时都必须配合【戳】使用 加解读锁 加解写锁 乐观读，StampedLock支持tryOptimisticRead()方法（乐观读），读取完毕之后需要做一次戳校验，如果校验通过，表示这期间确实没有写操作，数据可以安全使用，如果校验没">
+<meta property="og:description" content="JDK8 引入的 StampedLock 用读锁、写锁和乐观读三种模式优化读性能：每次加解锁都返回戳，乐观读后需 validate 校验，失败再升级为读锁；文章用容器示例演示并说明它不支持重入与条件变量。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
 <meta property="article:published_time" content="2021-12-11T16:37:41.000Z">
 <meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Java并发">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"JUC-StampedLock","datePublished":"2021-12-11T16:37:41.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/12/12/2021-12-12-JUC-StampedLock/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"JUC-StampedLock","datePublished":"2021-12-11T16:37:41.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/12/12/2021-12-12-JUC-StampedLock/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"JDK8 引入的 StampedLock 用读锁、写锁和乐观读三种模式优化读性能：每次加解锁都返回戳，乐观读后需 validate 校验，失败再升级为读锁；文章用容器示例演示并说明它不支持重入与条件变量。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"Java并发编程","item":"https://aster-xu-lab.github.io/categories/Java%E5%B9%B6%E5%8F%91%E7%BC%96%E7%A8%8B/"},{"@type":"ListItem","position":3,"name":"JUC-StampedLock","item":"https://aster-xu-lab.github.io/2021/12/12/2021-12-12-JUC-StampedLock/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>JUC-StampedLock - AsterXu Lab</title>
 
@@ -58,6 +65,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -93,6 +102,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -587,7 +597,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -941,12 +951,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

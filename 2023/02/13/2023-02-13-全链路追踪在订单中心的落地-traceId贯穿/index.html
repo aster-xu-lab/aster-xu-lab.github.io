@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -32,16 +32,23 @@
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/31c2bf8993c4e416b21e06a41148e3ba.png">
 <meta property="article:published_time" content="2023-02-13T14:10:59.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-11-30T07:21:03.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="可观测性">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/31c2bf8993c4e416b21e06a41148e3ba.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"全链路追踪在订单中心的落地：traceId 贯穿每一次调用","datePublished":"2023-02-13T14:10:59.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/02/13/2023-02-13-%E5%85%A8%E9%93%BE%E8%B7%AF%E8%BF%BD%E8%B8%AA%E5%9C%A8%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%BF%83%E7%9A%84%E8%90%BD%E5%9C%B0-traceId%E8%B4%AF%E7%A9%BF/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"全链路追踪在订单中心的落地：traceId 贯穿每一次调用","datePublished":"2023-02-13T14:10:59.000Z","dateModified":"2026-11-30T07:21:03.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/02/13/2023-02-13-%E5%85%A8%E9%93%BE%E8%B7%AF%E8%BF%BD%E8%B8%AA%E5%9C%A8%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%BF%83%E7%9A%84%E8%90%BD%E5%9C%B0-traceId%E8%B4%AF%E7%A9%BF/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"在 20+ 微服务的订单中心里落地全链路追踪：梳理 traceId 跨网关、RPC、线程池与 MQ 的透传方式及调用链聚合排查。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"微服务","item":"https://aster-xu-lab.github.io/categories/%E5%BE%AE%E6%9C%8D%E5%8A%A1/"},{"@type":"ListItem","position":3,"name":"全链路追踪在订单中心的落地：traceId 贯穿每一次调用","item":"https://aster-xu-lab.github.io/2023/02/13/2023-02-13-%E5%85%A8%E9%93%BE%E8%B7%AF%E8%BF%BD%E8%B8%AA%E5%9C%A8%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%BF%83%E7%9A%84%E8%90%BD%E5%9C%B0-traceId%E8%B4%AF%E7%A9%BF/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>全链路追踪在订单中心的落地：traceId 贯穿每一次调用 - AsterXu Lab</title>
 
@@ -58,6 +65,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -93,6 +102,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -587,7 +597,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -685,7 +695,7 @@
 <figure class="highlight"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs">网关 → 订单服务 → 库存服务<br>            ↘ 仓储服务<br>            ↘ 财务服务<br></code></pre></td></tr></table></figure>
 
 <p>接口慢了，是订单服务慢？还是某个下游慢？<strong>没有全链路追踪，只能一个个服务翻日志</strong>——大海捞针。</p>
-<h2 id="二、核心机制：traceId-spanId"><a href="#二、核心机制：traceId-spanId" class="headerlink" title="二、核心机制：traceId + spanId"></a>二、核心机制：traceId + spanId</h2><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/31c2bf8993c4e416b21e06a41148e3ba.png#pic_center" srcset="/img/loading.gif" lazyload alt="全链路追踪：一个 traceId 串起整条调用链" width="1520" height="900"></p>
+<h2 id="二、核心机制：traceId-spanId"><a href="#二、核心机制：traceId-spanId" class="headerlink" title="二、核心机制：traceId + spanId"></a>二、核心机制：traceId + spanId</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/31c2bf8993c4e416b21e06a41148e3ba.png#pic_center" alt="全链路追踪：一个 traceId 串起整条调用链" width="1520" height="900"></p>
 <p>全链路追踪的两个核心概念：</p>
 <ul>
 <li><strong>traceId</strong>：一次请求的全局唯一 ID，<strong>贯穿整个调用链</strong>（所有服务共享同一个）；</li>
@@ -969,12 +979,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

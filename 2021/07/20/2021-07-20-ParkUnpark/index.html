@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -23,27 +23,34 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="电商供应链中台, 分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
-    <meta name="description" content="基本使用它们是LockSupport类中的方法 1234&#x2F;&#x2F; 暂停当前线程LockSupport.park();&#x2F;&#x2F; 回复某个线程的运行LockSupport.unpark(暂停线程对象) 先park再unpark 1234567891011121314151617public static void main(String[] args) throws InterruptedException">
+    <meta name="description" content="对比 LockSupport 的 park&#x2F;unpark 与 wait&#x2F;notify：许可机制让 unpark 可以先于 park 生效，每个线程最多保留一份许可；文章用示例演示两种顺序的输出，并解释 _counter 与条件变量的实现。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="3.7、Park Unpark">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2021/07/20/2021-07-20-ParkUnpark/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="基本使用它们是LockSupport类中的方法 1234&#x2F;&#x2F; 暂停当前线程LockSupport.park();&#x2F;&#x2F; 回复某个线程的运行LockSupport.unpark(暂停线程对象) 先park再unpark 1234567891011121314151617public static void main(String[] args) throws InterruptedException">
+<meta property="og:description" content="对比 LockSupport 的 park&#x2F;unpark 与 wait&#x2F;notify：许可机制让 unpark 可以先于 park 生效，每个线程最多保留一份许可；文章用示例演示两种顺序的输出，并解释 _counter 与条件变量的实现。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7862e35961227c16208c82e6e1f3f850.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/78bbf6de90556950d500cde01ba20bbd.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d4f16e5fb6084e30a99db109bf6631cd.png">
 <meta property="article:published_time" content="2021-07-19T16:52:02.000Z">
-<meta property="article:modified_time" content="2021-07-19T16:52:02.000Z">
+<meta property="article:modified_time" content="2026-11-19T11:31:15.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Java并发">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7862e35961227c16208c82e6e1f3f850.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"3.7、Park Unpark","datePublished":"2021-07-19T16:52:02.000Z","dateModified":"2021-07-19T16:52:02.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/07/20/2021-07-20-ParkUnpark/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"3.7、Park Unpark","datePublished":"2021-07-19T16:52:02.000Z","dateModified":"2026-11-19T11:31:15.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/07/20/2021-07-20-ParkUnpark/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"对比 LockSupport 的 park/unpark 与 wait/notify：许可机制让 unpark 可以先于 park 生效，每个线程最多保留一份许可；文章用示例演示两种顺序的输出，并解释 _counter 与条件变量的实现。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"Java并发编程","item":"https://aster-xu-lab.github.io/categories/Java%E5%B9%B6%E5%8F%91%E7%BC%96%E7%A8%8B/"},{"@type":"ListItem","position":3,"name":"3.7、Park Unpark","item":"https://aster-xu-lab.github.io/2021/07/20/2021-07-20-ParkUnpark/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>3.7、Park Unpark - AsterXu Lab</title>
 
@@ -60,6 +67,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -95,6 +104,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -589,7 +599,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -706,21 +716,21 @@
 </li>
 <li>调用unpark，就好比令干粮充足<br>  如果这时线程还在帐篷，就唤醒让他继续前进<br>  如果这时线程还在运行，那么下次他调用park时，仅消耗干粮，不需要停留，继续前行<br>  -    因为背包空间有限，多次调用unpark仅会补充一份干粮</li>
 </ul>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7862e35961227c16208c82e6e1f3f850.png" srcset="/img/loading.gif" lazyload alt="park 线程阻塞流程示意图" width="1014" height="562"></p>
+<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7862e35961227c16208c82e6e1f3f850.png" alt="park 线程阻塞流程示意图" width="1014" height="562"></p>
 <ol>
 <li>当前线程调用Unsafe.park()方法</li>
 <li>检查_counter，本情况为0，这时，获得_mutex互斥锁</li>
 <li>线程进入_cond条件变量阻塞</li>
 <li>设置_counter&#x3D;0</li>
 </ol>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/78bbf6de90556950d500cde01ba20bbd.png" srcset="/img/loading.gif" lazyload alt="unpark 唤醒线程流程示意图" width="995" height="615"></p>
+<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/78bbf6de90556950d500cde01ba20bbd.png" alt="unpark 唤醒线程流程示意图" width="995" height="615"></p>
 <ol>
 <li>调用Unsafe.unpark(Thread-0)方法，设置_counter为1</li>
 <li>.唤醒_cond条件变量中的Thread-0</li>
 <li>Thread-0恢复运行</li>
 <li>设置_counter为0</li>
 </ol>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d4f16e5fb6084e30a99db109bf6631cd.png" srcset="/img/loading.gif" lazyload alt="unpark 先行执行流程示意图" width="1027" height="531"></p>
+<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d4f16e5fb6084e30a99db109bf6631cd.png" alt="unpark 先行执行流程示意图" width="1027" height="531"></p>
 <ol>
 <li>调用Unsafe.unpark(Thread-0)方法，设置_counter为1</li>
 <li>当前线程调用Unsafe.park()方法</li>
@@ -962,12 +972,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

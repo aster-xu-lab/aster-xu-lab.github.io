@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -30,19 +30,26 @@
 <meta property="og:site_name" content="AsterXu Lab">
 <meta property="og:description" content="梳理微服务拆分后的五项治理基础：调用超时与幂等重试、舱壁隔离、配置管理、链路可观测性与优雅停机发布。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
 <meta property="article:published_time" content="2023-02-09T14:46:09.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:10.000Z">
+<meta property="article:modified_time" content="2026-11-30T07:21:03.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="可观测性">
 <meta property="article:tag" content="微服务">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"微服务治理：超时重试、配置中心、链路追踪与优雅下线","datePublished":"2023-02-09T14:46:09.000Z","dateModified":"2026-11-19T10:45:10.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/02/09/2023-02-09-%E5%BE%AE%E6%9C%8D%E5%8A%A1%E6%B2%BB%E7%90%86-%E8%B6%85%E6%97%B6%E9%87%8D%E8%AF%95%E9%9A%94%E7%A6%BB%E4%B8%8E%E9%93%BE%E8%B7%AF%E8%BF%BD%E8%B8%AA/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"微服务治理：超时重试、配置中心、链路追踪与优雅下线","datePublished":"2023-02-09T14:46:09.000Z","dateModified":"2026-11-30T07:21:03.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/02/09/2023-02-09-%E5%BE%AE%E6%9C%8D%E5%8A%A1%E6%B2%BB%E7%90%86-%E8%B6%85%E6%97%B6%E9%87%8D%E8%AF%95%E9%9A%94%E7%A6%BB%E4%B8%8E%E9%93%BE%E8%B7%AF%E8%BF%BD%E8%B8%AA/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"梳理微服务拆分后的五项治理基础：调用超时与幂等重试、舱壁隔离、配置管理、链路可观测性与优雅停机发布。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"微服务","item":"https://aster-xu-lab.github.io/categories/%E5%BE%AE%E6%9C%8D%E5%8A%A1/"},{"@type":"ListItem","position":3,"name":"微服务治理：超时重试、配置中心、链路追踪与优雅下线","item":"https://aster-xu-lab.github.io/2023/02/09/2023-02-09-%E5%BE%AE%E6%9C%8D%E5%8A%A1%E6%B2%BB%E7%90%86-%E8%B6%85%E6%97%B6%E9%87%8D%E8%AF%95%E9%9A%94%E7%A6%BB%E4%B8%8E%E9%93%BE%E8%B7%AF%E8%BF%BD%E8%B8%AA/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>微服务治理：超时重试、配置中心、链路追踪与优雅下线 - AsterXu Lab</title>
 
@@ -59,6 +66,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -94,6 +103,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -588,7 +598,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -684,7 +694,7 @@
 <li><strong>超时</strong>：Feign&#x2F;Dubbo 设置超时，分<strong>连接超时 + 读超时</strong>。每个调用都必须有超时——这是雪崩打断的第一道底线；</li>
 <li><strong>重试</strong>：注意<strong>幂等</strong>——只有幂等接口才能重试，非幂等重试会造成重复扣款&#x2F;重复下单。Dubbo 默认重试 2 次，<strong>非幂等要关重试</strong>。</li>
 </ul>
-<p>一个坑（上一篇提过）：<strong>Dubbo 超时消费方优先</strong>——在 Reference 上配的 timeout 优先级最高，提供方配的会被覆盖。所以超时统一在消费方配。</p>
+<p>一个坑（<a href="/2023/02/01/2023-02-01-%E5%BE%AE%E6%9C%8D%E5%8A%A1%E6%B3%A8%E5%86%8C%E5%8F%91%E7%8E%B0%E4%B8%8E%E7%BD%91%E5%85%B3-Nacos%E4%B8%8EDubbo/">上一篇</a>提过）：<strong>Dubbo 超时消费方优先</strong>——在 Reference 上配的 timeout 优先级最高，提供方配的会被覆盖。所以超时统一在消费方配。</p>
 <h2 id="三、配置中心：Nacos-动态配置"><a href="#三、配置中心：Nacos-动态配置" class="headerlink" title="三、配置中心：Nacos 动态配置"></a>三、配置中心：Nacos 动态配置</h2><p>配置中心解决”改配置要重启”的问题：</p>
 <figure class="highlight aspectj"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs aspectj">改配置 → Nacos 推变更给服务 → 服务用 <span class="hljs-meta">@RefreshScope</span>/监听刷新 Bean → 不停机生效<br></code></pre></td></tr></table></figure>
 
@@ -949,12 +959,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -32,7 +32,7 @@
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/2b5edefc2f9cf6c921910374ef2c640b.png">
 <meta property="article:published_time" content="2024-02-05T13:22:57.000Z">
-<meta property="article:modified_time" content="2026-11-30T06:49:41.000Z">
+<meta property="article:modified_time" content="2026-12-09T08:41:53.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Redis">
 <meta property="article:tag" content="一致性">
@@ -41,9 +41,16 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/2b5edefc2f9cf6c921910374ef2c640b.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Redis 分布式锁与高可用：三大坑、Redisson、主从哨兵 Cluster","datePublished":"2024-02-05T13:22:57.000Z","dateModified":"2026-11-30T06:49:41.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/02/05/2024-02-05-Redis%E5%88%86%E5%B8%83%E5%BC%8F%E9%94%81%E4%B8%8E%E9%AB%98%E5%8F%AF%E7%94%A8-%E4%B8%89%E5%A4%A7%E5%9D%91%E4%B8%8E%E9%9B%86%E7%BE%A4%E6%BC%94%E8%BF%9B/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Redis 分布式锁与高可用：三大坑、Redisson、主从哨兵 Cluster","datePublished":"2024-02-05T13:22:57.000Z","dateModified":"2026-12-09T08:41:53.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/02/05/2024-02-05-Redis%E5%88%86%E5%B8%83%E5%BC%8F%E9%94%81%E4%B8%8E%E9%AB%98%E5%8F%AF%E7%94%A8-%E4%B8%89%E5%A4%A7%E5%9D%91%E4%B8%8E%E9%9B%86%E7%BE%A4%E6%BC%94%E8%BF%9B/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"梳理 Redis 分布式锁的三大常见陷阱（误删、过期失效、主从异步复制丢锁）、Redisson 看门狗续期与哨兵/Cluster 高可用边界。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"Redis","item":"https://aster-xu-lab.github.io/categories/Redis/"},{"@type":"ListItem","position":3,"name":"Redis 分布式锁与高可用：三大坑、Redisson、主从哨兵 Cluster","item":"https://aster-xu-lab.github.io/2024/02/05/2024-02-05-Redis%E5%88%86%E5%B8%83%E5%BC%8F%E9%94%81%E4%B8%8E%E9%AB%98%E5%8F%AF%E7%94%A8-%E4%B8%89%E5%A4%A7%E5%9D%91%E4%B8%8E%E9%9B%86%E7%BE%A4%E6%BC%94%E8%BF%9B/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>Redis 分布式锁与高可用：三大坑、Redisson、主从哨兵 Cluster - AsterXu Lab</title>
 
@@ -60,6 +67,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -95,6 +104,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -589,7 +599,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -703,7 +713,7 @@
 <li><strong>看门狗</strong>：未显式指定 lease time 时续租，默认超时 30 秒，调度间隔以对应版本为准。线程或进程长暂停、网络中断、主从切换都可能使续期失效；</li>
 <li><strong>可重入</strong>：同一线程可重复加锁，计数。</li>
 </ul>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/2b5edefc2f9cf6c921910374ef2c640b.png#pic_center" srcset="/img/loading.gif" lazyload alt="watchDog 续期时序：默认租约 30 秒，约每 10 秒续期（随版本&#x2F;配置）" width="1600" height="900"></p>
+<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/2b5edefc2f9cf6c921910374ef2c640b.png#pic_center" alt="watchDog 续期时序：默认租约 30 秒，约每 10 秒续期（随版本&#x2F;配置）" width="1600" height="900"></p>
 <p>我在订单中台把它封装成了 <code>XLock</code>，业务侧只需要声明式调用，锁的续期&#x2F;释放&#x2F;重入全交给 Redisson。</p>
 <h2 id="四、深水区：主从切换，锁会丢吗"><a href="#四、深水区：主从切换，锁会丢吗" class="headerlink" title="四、深水区：主从切换，锁会丢吗"></a>四、深水区：主从切换，锁会丢吗</h2><p>单机&#x2F;主从 Redis 上有个致命问题：<strong>锁写在主节点，主挂了没同步到从节点 → 从节点成为新主，那把锁丢了</strong>——两个客户端都可能以为自己持锁，出现并发。</p>
 <p><strong>RedLock 的思路</strong>：向 <strong>N 个独立 Redis 节点</strong>（通常 3~5 个）逐个加锁，<strong>过半节点成功 + 总耗时 &lt; 锁有效期</strong>，才算拿到锁。这样即使某个主挂了，多数节点还持锁，别人拿不到过半数。</p>
@@ -990,12 +1000,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

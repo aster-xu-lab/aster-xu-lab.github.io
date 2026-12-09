@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -30,7 +30,7 @@
 <meta property="og:site_name" content="AsterXu Lab">
 <meta property="og:description" content="打包与公证都通过后，413MB 双制品上传偶发 503，根因是操作员短期令牌有效期仅 300 秒。记录后台定时续期、三阶段幂等上传及发布通知的设计细节。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
 <meta property="article:published_time" content="2026-12-13T12:31:19.000Z">
 <meta property="article:modified_time" content="2026-12-13T12:31:19.000Z">
 <meta property="article:author" content="AsterXu">
@@ -39,12 +39,19 @@
 <meta property="article:tag" content="运维实战">
 <meta property="article:tag" content="鉴权">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"发布链路的最后一公里：300 秒令牌与 413MB 安装包","datePublished":"2026-12-13T12:31:19.000Z","dateModified":"2026-12-13T12:31:19.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/12/13/2026-12-13-%E5%8F%91%E5%B8%83%E9%93%BE%E8%B7%AF%E7%9A%84%E6%9C%80%E5%90%8E%E4%B8%80%E5%85%AC%E9%87%8C-300%E7%A7%92%E4%BB%A4%E7%89%8C%E4%B8%8E413MB%E5%AE%89%E8%A3%85%E5%8C%85/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"发布链路的最后一公里：300 秒令牌与 413MB 安装包","datePublished":"2026-12-13T12:31:19.000Z","dateModified":"2026-12-13T12:31:19.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/12/13/2026-12-13-%E5%8F%91%E5%B8%83%E9%93%BE%E8%B7%AF%E7%9A%84%E6%9C%80%E5%90%8E%E4%B8%80%E5%85%AC%E9%87%8C-300%E7%A7%92%E4%BB%A4%E7%89%8C%E4%B8%8E413MB%E5%AE%89%E8%A3%85%E5%8C%85/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"打包与公证都通过后，413MB 双制品上传偶发 503，根因是操作员短期令牌有效期仅 300 秒。记录后台定时续期、三阶段幂等上传及发布通知的设计细节。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"运维实战","item":"https://aster-xu-lab.github.io/categories/%E8%BF%90%E7%BB%B4%E5%AE%9E%E6%88%98/"},{"@type":"ListItem","position":3,"name":"发布链路的最后一公里：300 秒令牌与 413MB 安装包","item":"https://aster-xu-lab.github.io/2026/12/13/2026-12-13-%E5%8F%91%E5%B8%83%E9%93%BE%E8%B7%AF%E7%9A%84%E6%9C%80%E5%90%8E%E4%B8%80%E5%85%AC%E9%87%8C-300%E7%A7%92%E4%BB%A4%E7%89%8C%E4%B8%8E413MB%E5%AE%89%E8%A3%85%E5%8C%85/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>发布链路的最后一公里：300 秒令牌与 413MB 安装包 - AsterXu Lab</title>
 
@@ -61,6 +68,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -96,6 +105,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -590,7 +600,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -986,12 +996,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

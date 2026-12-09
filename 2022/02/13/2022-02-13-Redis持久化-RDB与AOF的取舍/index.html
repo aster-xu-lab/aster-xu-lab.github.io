@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -30,18 +30,25 @@
 <meta property="og:site_name" content="AsterXu Lab">
 <meta property="og:description" content="Redis 持久化两种方式，解决不同的问题： RDB：某一时刻的完整快照，恢复快，但快照间隔内的写入会丢； AOF：每一条写命令，恢复慢，但按策略（每秒&#x2F;每次写）几乎不丢数据。 组合用法：RDB 做快照备份&#x2F;副本初始化（恢复快），AOF 保数据（丢得少）。生产通常两个都开。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
 <meta property="article:published_time" content="2022-02-13T02:08:34.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-11-30T07:21:03.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Redis">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Redis 持久化：RDB 与 AOF 的取舍，fork+COW 为什么不停顿","datePublished":"2022-02-13T02:08:34.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2022/02/13/2022-02-13-Redis%E6%8C%81%E4%B9%85%E5%8C%96-RDB%E4%B8%8EAOF%E7%9A%84%E5%8F%96%E8%88%8D/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Redis 持久化：RDB 与 AOF 的取舍，fork+COW 为什么不停顿","datePublished":"2022-02-13T02:08:34.000Z","dateModified":"2026-11-30T07:21:03.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2022/02/13/2022-02-13-Redis%E6%8C%81%E4%B9%85%E5%8C%96-RDB%E4%B8%8EAOF%E7%9A%84%E5%8F%96%E8%88%8D/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"Redis 持久化两种方式，解决不同的问题： RDB：某一时刻的完整快照，恢复快，但快照间隔内的写入会丢； AOF：每一条写命令，恢复慢，但按策略（每秒/每次写）几乎不丢数据。 组合用法：RDB 做快照备份/副本初始化（恢复快），AOF 保数据（丢得少）。生产通常两个都开。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"Redis","item":"https://aster-xu-lab.github.io/categories/Redis/"},{"@type":"ListItem","position":3,"name":"Redis 持久化：RDB 与 AOF 的取舍，fork+COW 为什么不停顿","item":"https://aster-xu-lab.github.io/2022/02/13/2022-02-13-Redis%E6%8C%81%E4%B9%85%E5%8C%96-RDB%E4%B8%8EAOF%E7%9A%84%E5%8F%96%E8%88%8D/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>Redis 持久化：RDB 与 AOF 的取舍，fork+COW 为什么不停顿 - AsterXu Lab</title>
 
@@ -58,6 +65,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -93,6 +102,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -587,7 +597,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -989,12 +999,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -23,12 +23,12 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="电商供应链中台, 分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
-    <meta name="description" content="运行时数据区，也就是下图这部分，它是在类加载完成后的阶段 当我们通过前面的：类的加载-&gt; 验证 -&gt; 准备 -&gt; 解析 -&gt; 初始化 这几个阶段完成后，就会用到执行引擎对我们的类进行使用，同时执行引擎将会使用到我们运行时数据区 也就是大厨做饭，我们把大厨后面的东西（切好的菜，刀，调料），比作是运行时">
+    <meta name="description" content="梳理 JVM 运行时数据区：线程私有的程序计数器、虚拟机栈、本地方法栈，与线程共享的堆、方法区（元空间），并说明 HotSpot 的后台系统线程及各自职责，为后续内存结构分析打基础。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="运行时数据区概述及线程">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2021/02/16/2021-02-16-%E8%BF%90%E8%A1%8C%E6%97%B6%E6%95%B0%E6%8D%AE%E5%8C%BA%E6%A6%82%E8%BF%B0%E5%8F%8A%E7%BA%BF%E7%A8%8B/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="运行时数据区，也就是下图这部分，它是在类加载完成后的阶段 当我们通过前面的：类的加载-&gt; 验证 -&gt; 准备 -&gt; 解析 -&gt; 初始化 这几个阶段完成后，就会用到执行引擎对我们的类进行使用，同时执行引擎将会使用到我们运行时数据区 也就是大厨做饭，我们把大厨后面的东西（切好的菜，刀，调料），比作是运行时">
+<meta property="og:description" content="梳理 JVM 运行时数据区：线程私有的程序计数器、虚拟机栈、本地方法栈，与线程共享的堆、方法区（元空间），并说明 HotSpot 的后台系统线程及各自职责，为后续内存结构分析打基础。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6756bd367254f3188ed0393a827fa0c1.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/10f21d07ec45901c6b75b25420d3e58d.png">
@@ -37,7 +37,7 @@
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/06c1ffc10d5e264b985353269bbc2481.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/13fd6851ce9f3612320a02cb02ce92a0.png">
 <meta property="article:published_time" content="2021-02-15T16:38:09.000Z">
-<meta property="article:modified_time" content="2021-02-15T16:38:09.000Z">
+<meta property="article:modified_time" content="2026-11-19T11:31:15.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="JVM">
 <meta property="article:tag" content="Java并发">
@@ -45,9 +45,16 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6756bd367254f3188ed0393a827fa0c1.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"运行时数据区概述及线程","datePublished":"2021-02-15T16:38:09.000Z","dateModified":"2021-02-15T16:38:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/02/16/2021-02-16-%E8%BF%90%E8%A1%8C%E6%97%B6%E6%95%B0%E6%8D%AE%E5%8C%BA%E6%A6%82%E8%BF%B0%E5%8F%8A%E7%BA%BF%E7%A8%8B/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"运行时数据区概述及线程","datePublished":"2021-02-15T16:38:09.000Z","dateModified":"2026-11-19T11:31:15.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/02/16/2021-02-16-%E8%BF%90%E8%A1%8C%E6%97%B6%E6%95%B0%E6%8D%AE%E5%8C%BA%E6%A6%82%E8%BF%B0%E5%8F%8A%E7%BA%BF%E7%A8%8B/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"梳理 JVM 运行时数据区：线程私有的程序计数器、虚拟机栈、本地方法栈，与线程共享的堆、方法区（元空间），并说明 HotSpot 的后台系统线程及各自职责，为后续内存结构分析打基础。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"JVM学习","item":"https://aster-xu-lab.github.io/categories/JVM%E5%AD%A6%E4%B9%A0/"},{"@type":"ListItem","position":3,"name":"运行时数据区概述及线程","item":"https://aster-xu-lab.github.io/2021/02/16/2021-02-16-%E8%BF%90%E8%A1%8C%E6%97%B6%E6%95%B0%E6%8D%AE%E5%8C%BA%E6%A6%82%E8%BF%B0%E5%8F%8A%E7%BA%BF%E7%A8%8B/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>运行时数据区概述及线程 - AsterXu Lab</title>
 
@@ -64,6 +71,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -99,6 +108,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -593,7 +603,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -684,11 +694,11 @@
             
               <div class="markdown-body">
                 
-                <h2 id="概述"><a href="#概述" class="headerlink" title="概述"></a>概述</h2><p>运行时数据区，也就是下图这部分，它是在类加载完成后的阶段<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6756bd367254f3188ed0393a827fa0c1.png#pic_center" srcset="/img/loading.gif" lazyload alt="运行时数据区在JVM中的位置图" width="867" height="509"><br>当我们通过前面的：类的加载-&gt; 验证 -&gt; 准备 -&gt; 解析 -&gt; 初始化 这几个阶段完成后，就会用到执行引擎对我们的类进行使用，同时执行引擎将会使用到我们运行时数据区<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/10f21d07ec45901c6b75b25420d3e58d.png#pic_center" srcset="/img/loading.gif" lazyload alt="类加载与执行引擎关系示意图" width="820" height="428"><br>也就是大厨做饭，我们把大厨后面的东西（切好的菜，刀，调料），比作是运行时数据区。而厨师可以类比于执行引擎，将通过准备的东西进行制作成精美的菜品<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/e9fda2a4d41d2c2a1b788a4f9d001576.png#pic_center" srcset="/img/loading.gif" lazyload alt="运行时数据区大厨类比示意图" width="701" height="544"><br>内存是非常重要的系统资源，是硬盘和CPU的中间仓库及桥梁，承载着操作系统和应用程序的实时运行JVM内存布局规定了Java在运行过程中内存申请、分配、管理的策略，保证了JVM的高效稳定运行。不同的JVM对于内存的划分方式和管理机制存在着部分差异。结合JVM虚拟机规范，来探讨一下经典的JVM内存布局。<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/573b39370e64c2940ea0600566be0fea.png#pic_center" srcset="/img/loading.gif" lazyload alt="经典JVM内存布局示意图" width="1052" height="479"><br>Java虚拟机定义了若干种程序运行期间会使用到的运行时数据区（如下所示），其中有一些会随着虚拟机启动而创建，随着虚拟机退出而销毁。另外一些则是与线程一一对应的，这些与线程对应的数据区域会随着线程开始和结束而创建和销毁。</p>
+                <h2 id="概述"><a href="#概述" class="headerlink" title="概述"></a>概述</h2><p>运行时数据区，也就是下图这部分，它是在类加载完成后的阶段<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6756bd367254f3188ed0393a827fa0c1.png#pic_center" alt="运行时数据区在JVM中的位置图" width="867" height="509"><br>当我们通过前面的：类的加载-&gt; 验证 -&gt; 准备 -&gt; 解析 -&gt; 初始化 这几个阶段完成后，就会用到执行引擎对我们的类进行使用，同时执行引擎将会使用到我们运行时数据区<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/10f21d07ec45901c6b75b25420d3e58d.png#pic_center" alt="类加载与执行引擎关系示意图" width="820" height="428"><br>也就是大厨做饭，我们把大厨后面的东西（切好的菜，刀，调料），比作是运行时数据区。而厨师可以类比于执行引擎，将通过准备的东西进行制作成精美的菜品<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/e9fda2a4d41d2c2a1b788a4f9d001576.png#pic_center" alt="运行时数据区大厨类比示意图" width="701" height="544"><br>内存是非常重要的系统资源，是硬盘和CPU的中间仓库及桥梁，承载着操作系统和应用程序的实时运行JVM内存布局规定了Java在运行过程中内存申请、分配、管理的策略，保证了JVM的高效稳定运行。不同的JVM对于内存的划分方式和管理机制存在着部分差异。结合JVM虚拟机规范，来探讨一下经典的JVM内存布局。<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/573b39370e64c2940ea0600566be0fea.png#pic_center" alt="经典JVM内存布局示意图" width="1052" height="479"><br>Java虚拟机定义了若干种程序运行期间会使用到的运行时数据区（如下所示），其中有一些会随着虚拟机启动而创建，随着虚拟机退出而销毁。另外一些则是与线程一一对应的，这些与线程对应的数据区域会随着线程开始和结束而创建和销毁。</p>
 <p>灰色的为单独线程私有的，红色的为多个线程共享的。即：</p>
 <ul>
 <li>每个线程：独立包括程序计数器、栈、本地栈。</li>
-<li>线程间共享：堆、堆外内存（永久代或元空间、代码缓存）<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/06c1ffc10d5e264b985353269bbc2481.png#pic_center" srcset="/img/loading.gif" lazyload alt="线程私有与共享区域划分图" width="367" height="360"><br>关于内存间共享的说明<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/13fd6851ce9f3612320a02cb02ce92a0.png#pic_center" srcset="/img/loading.gif" lazyload alt="运行时数据区共享内存说明图" width="563" height="214"><br>每个JVM只有一个Runtime实例。即运行时环境，相当于内存结构中的框框：运行时环境</li>
+<li>线程间共享：堆、堆外内存（永久代或元空间、代码缓存）<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/06c1ffc10d5e264b985353269bbc2481.png#pic_center" alt="线程私有与共享区域划分图" width="367" height="360"><br>关于内存间共享的说明<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/13fd6851ce9f3612320a02cb02ce92a0.png#pic_center" alt="运行时数据区共享内存说明图" width="563" height="214"><br>每个JVM只有一个Runtime实例。即运行时环境，相当于内存结构中的框框：运行时环境</li>
 </ul>
 <h2 id="线程"><a href="#线程" class="headerlink" title="线程"></a>线程</h2><p>线程是一个程序里的运行单元。JVM允许一个应用有多个线程并行的执行。 在Hotspot JVM里，每个线程都与操作系统的本地线程直接映射。</p>
 <ul>
@@ -940,12 +950,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

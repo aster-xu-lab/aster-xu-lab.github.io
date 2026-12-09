@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -41,9 +41,16 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d496474e6c8ab38a06ed142e5b1d65cd.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-07-分片键的选择艺术：为什么user_id比order_id更适合","datePublished":"2024-03-16T13:55:19.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/03/16/2024-03-16-DDIA-07-%E5%88%86%E7%89%87%E9%94%AE%E9%80%89%E6%8B%A9%E8%89%BA%E6%9C%AF/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-07-分片键的选择艺术：为什么user_id比order_id更适合","datePublished":"2024-03-16T13:55:19.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/03/16/2024-03-16-DDIA-07-%E5%88%86%E7%89%87%E9%94%AE%E9%80%89%E6%8B%A9%E8%89%BA%E6%9C%AF/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"分片键绝不是随便挑一个字段就行的，它决定了你未来两年的系统容量上限和运维复杂度。本文从查询模式、数据均匀性、扩缩容三个维度拆解分片键选择，并以电商订单系统为实战场景，推演user_id vs order_id的取舍与异构索引补偿方案。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"DDIA","item":"https://aster-xu-lab.github.io/categories/DDIA/"},{"@type":"ListItem","position":3,"name":"DDIA-07-分片键的选择艺术：为什么user_id比order_id更适合","item":"https://aster-xu-lab.github.io/2024/03/16/2024-03-16-DDIA-07-%E5%88%86%E7%89%87%E9%94%AE%E9%80%89%E6%8B%A9%E8%89%BA%E6%9C%AF/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>DDIA-07-分片键的选择艺术：为什么user_id比order_id更适合 - AsterXu Lab</title>
 
@@ -60,6 +67,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -95,6 +104,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -589,7 +599,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -688,7 +698,7 @@
 <blockquote>
 <p>边界说明：本文结论仅针对 C 端订单主表 <code>t_order</code>。订单中台销售信息表 <code>or_sales_info</code> 以 <code>order_no</code> 为主分片键、<code>user_id</code> 只做辅助查询的场景，见 <a href="/2025/04/19/2025-04-19-%E5%88%86%E7%89%87%E9%94%AE%E6%80%8E%E4%B9%88%E9%80%89-%E6%97%B6%E9%97%B4%E4%B8%8E%E5%8D%95%E5%8F%B7%E5%8F%8C%E6%9F%A5%E8%AF%A2%E5%85%A5%E5%8F%A3/">分片键怎么选：时间与单号双查询入口</a>。</p>
 </blockquote>
-<h2 id="二、分片键选择的三个维度"><a href="#二、分片键选择的三个维度" class="headerlink" title="二、分片键选择的三个维度"></a>二、分片键选择的三个维度</h2><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d496474e6c8ab38a06ed142e5b1d65cd.png#pic_center" srcset="/img/loading.gif" lazyload alt="分片键选择：查询模式 &#x2F; 数据均匀 &#x2F; 扩缩容" width="1520" height="860"></p>
+<h2 id="二、分片键选择的三个维度"><a href="#二、分片键选择的三个维度" class="headerlink" title="二、分片键选择的三个维度"></a>二、分片键选择的三个维度</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d496474e6c8ab38a06ed142e5b1d65cd.png#pic_center" alt="分片键选择：查询模式 &#x2F; 数据均匀 &#x2F; 扩缩容" width="1520" height="860"></p>
 <p>选分片键之前，先建立评估框架。我把所有考量归纳为三个维度，任何一个维度不及格，这把钥匙就不对。</p>
 <h3 id="2-1-维度一：查询模式——WHERE条件决定了分片命中率"><a href="#2-1-维度一：查询模式——WHERE条件决定了分片命中率" class="headerlink" title="2.1 维度一：查询模式——WHERE条件决定了分片命中率"></a>2.1 维度一：查询模式——WHERE条件决定了分片命中率</h3><p>这是最重要的维度。分片的本质是把数据按规则散列到不同的物理节点，查询时如果知道分片键的值，路由器就能精准定位到唯一的分片；不知道，就只能广播到所有分片，然后在内存中合并结果。</p>
 <p>判断标准很直接：把你的系统中TOP 5高频查询的WHERE条件列出来，看哪个字段出现频率最高。</p>
@@ -870,7 +880,7 @@
 </tr>
 </tbody></table>
 <p>关于异构索引的普适建议：<strong>MySQL主表负责带分片键的OLTP查询，ES负责灵活维度的OLAP查询</strong>。不要在MySQL里建一堆索引表企图包揽所有场景——那是2005年的架构思维。今天Canal + ES的同步链路已经非常成熟，把搜索类查询卸载到ES上，才是现代架构的合理选择。</p>
-<p>DDIA系列下一篇聊跨分片查询的七大解法。</p>
+<p>DDIA系列下一篇聊<a href="/2024/03/27/2024-03-27-DDIA-07-%E8%B7%A8%E5%88%86%E7%89%87%E6%9F%A5%E8%AF%A2%E4%B8%83%E5%A4%A7%E8%A7%A3%E6%B3%95/">跨分片查询的七大解法</a>。</p>
 <hr>
 <p><em>本文首发于 AsterXu Lab，转载请注明出处。</em></p>
 
@@ -1112,12 +1122,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

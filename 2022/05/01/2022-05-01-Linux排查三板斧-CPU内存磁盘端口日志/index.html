@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -30,21 +30,28 @@
 <meta property="og:site_name" content="AsterXu Lab">
 <meta property="og:description" content="线上出了问题，第一步永远是看资源： load average 高要分清是 CPU 爆还是 IO 爆——top 看 CPU 占用，iostat 看 IO 等待，定位到是计算密集还是磁盘瓶颈。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
 <meta property="article:published_time" content="2022-04-30T18:26:06.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-11-30T07:21:03.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Linux">
 <meta property="article:tag" content="命令">
 <meta property="article:tag" content="故障排查">
 <meta property="article:tag" content="运维">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Linux 排查：CPU、内存、磁盘、端口、日志","datePublished":"2022-04-30T18:26:06.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2022/05/01/2022-05-01-Linux%E6%8E%92%E6%9F%A5%E4%B8%89%E6%9D%BF%E6%96%A7-CPU%E5%86%85%E5%AD%98%E7%A3%81%E7%9B%98%E7%AB%AF%E5%8F%A3%E6%97%A5%E5%BF%97/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Linux 排查：CPU、内存、磁盘、端口、日志","datePublished":"2022-04-30T18:26:06.000Z","dateModified":"2026-11-30T07:21:03.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2022/05/01/2022-05-01-Linux%E6%8E%92%E6%9F%A5%E4%B8%89%E6%9D%BF%E6%96%A7-CPU%E5%86%85%E5%AD%98%E7%A3%81%E7%9B%98%E7%AB%AF%E5%8F%A3%E6%97%A5%E5%BF%97/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"线上出了问题，第一步永远是看资源： load average 高要分清是 CPU 爆还是 IO 爆——top 看 CPU 占用，iostat 看 IO 等待，定位到是计算密集还是磁盘瓶颈。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"运维实战","item":"https://aster-xu-lab.github.io/categories/%E8%BF%90%E7%BB%B4%E5%AE%9E%E6%88%98/"},{"@type":"ListItem","position":3,"name":"Linux 排查：CPU、内存、磁盘、端口、日志","item":"https://aster-xu-lab.github.io/2022/05/01/2022-05-01-Linux%E6%8E%92%E6%9F%A5%E4%B8%89%E6%9D%BF%E6%96%A7-CPU%E5%86%85%E5%AD%98%E7%A3%81%E7%9B%98%E7%AB%AF%E5%8F%A3%E6%97%A5%E5%BF%97/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>Linux 排查：CPU、内存、磁盘、端口、日志 - AsterXu Lab</title>
 
@@ -61,6 +68,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -96,6 +105,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -590,7 +600,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -654,7 +664,7 @@
         
         
         
-          11 分钟
+          12 分钟
         
       </span>
     
@@ -773,10 +783,10 @@
 <li>Docker：<code>docker ps / logs / exec</code>——<code>docker logs 容器</code> 看容器日志。</li>
 </ul>
 <h2 id="六、排查套路：一套完整流程"><a href="#六、排查套路：一套完整流程" class="headerlink" title="六、排查套路：一套完整流程"></a>六、排查套路：一套完整流程</h2><p>线上问题定位的标准流程：</p>
-<figure class="highlight x86asm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs x86asm">① 看资源：top → 负载高？<span class="hljs-meta">CPU</span> 爆还是 IO 爆？<br>② 找进程：top 里看到哪个进程高 → ps 确认<br>③ 看端口/连接：netstat/<span class="hljs-built_in">ss</span><br>④ 看日志：tail -f / grep error<br>⑤ 定位代码：如果高 <span class="hljs-meta">CPU</span> 是 Java → jstack（下一篇讲）<br></code></pre></td></tr></table></figure>
+<figure class="highlight gradle"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs gradle">① 看资源：top → 负载高？CPU 爆还是 IO 爆？<br>② 找进程：top 里看到哪个进程高 → ps 确认<br>③ 看端口<span class="hljs-regexp">/连接：netstat/</span>ss<br>④ 看日志：tail -f / <span class="hljs-keyword">grep</span> error<br>⑤ 定位代码：如果高 CPU 是 Java → jstack（[下一篇讲](<span class="hljs-regexp">/2022/</span><span class="hljs-number">05</span><span class="hljs-regexp">/06/</span><span class="hljs-number">2022</span>-<span class="hljs-number">05</span>-<span class="hljs-number">06</span>-JVM线上排查-jstack-jstat-jmap套路/)）<br></code></pre></td></tr></table></figure>
 
 <p><strong>先资源、再进程、再日志、最后代码</strong>——不要一上来就翻日志，先看整体再聚焦。</p>
-<h2 id="七、和我的项目"><a href="#七、和我的项目" class="headerlink" title="七、和我的项目"></a>七、和我的项目</h2><p>线上排查我做过不少（ThreadLocal 泄漏、连接池隔离、慢 SQL），这套命令是支撑。最典型的例子：<strong>高 CPU 排查</strong>——top 找进程 → top -Hp 找线程 → jstack 看线程栈 → 定位代码，一条链走完（下一篇展开 JVM 排查）。</p>
+<h2 id="七、和我的项目"><a href="#七、和我的项目" class="headerlink" title="七、和我的项目"></a>七、和我的项目</h2><p>线上排查我做过不少（ThreadLocal 泄漏、连接池隔离、慢 SQL），这套命令是支撑。最典型的例子：<strong>高 CPU 排查</strong>——top 找进程 → top -Hp 找线程 → jstack 看线程栈 → 定位代码，一条链走完（下一篇展开 <a href="/2022/05/06/2022-05-06-JVM%E7%BA%BF%E4%B8%8A%E6%8E%92%E6%9F%A5-jstack-jstat-jmap%E5%A5%97%E8%B7%AF/">JVM 排查</a>）。</p>
 <h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
 <li>看资源：<code>top</code> &#x2F; <code>free -m</code> &#x2F; <code>df -h</code> &#x2F; <code>iostat</code>；</li>
 <li>找进程端口：<code>ps -ef</code> &#x2F; <code>netstat -tlnp</code> &#x2F; <code>lsof -i</code>；</li>
@@ -1026,12 +1036,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

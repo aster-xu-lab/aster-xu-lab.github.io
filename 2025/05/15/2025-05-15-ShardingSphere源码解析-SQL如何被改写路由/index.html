@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -32,7 +32,7 @@
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/0ad034bcc24b9f711f4161e36b839441.png">
 <meta property="article:published_time" content="2025-05-15T13:51:08.000Z">
-<meta property="article:modified_time" content="2025-05-15T13:51:08.000Z">
+<meta property="article:modified_time" content="2026-11-02T10:17:15.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="ShardingSphere">
 <meta property="article:tag" content="工程实践">
@@ -42,9 +42,16 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/0ad034bcc24b9f711f4161e36b839441.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"ShardingSphere 源码解析：SQL 分片路由与改写","datePublished":"2025-05-15T13:51:08.000Z","dateModified":"2025-05-15T13:51:08.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2025/05/15/2025-05-15-ShardingSphere%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90-SQL%E5%A6%82%E4%BD%95%E8%A2%AB%E6%94%B9%E5%86%99%E8%B7%AF%E7%94%B1/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"ShardingSphere 源码解析：SQL 分片路由与改写","datePublished":"2025-05-15T13:51:08.000Z","dateModified":"2026-11-02T10:17:15.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2025/05/15/2025-05-15-ShardingSphere%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90-SQL%E5%A6%82%E4%BD%95%E8%A2%AB%E6%94%B9%E5%86%99%E8%B7%AF%E7%94%B1/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"知其然也要知其所以然。前面用 ShardingSphere 把分片跑通了，我进一步读了源码，搞清楚一条 SQL 在 ShardingSphere 内部到底经历了什么。本文基于 5.4.1 源码，拆解调用链。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"数据库","item":"https://aster-xu-lab.github.io/categories/%E6%95%B0%E6%8D%AE%E5%BA%93/"},{"@type":"ListItem","position":3,"name":"ShardingSphere 源码解析：SQL 分片路由与改写","item":"https://aster-xu-lab.github.io/2025/05/15/2025-05-15-ShardingSphere%E6%BA%90%E7%A0%81%E8%A7%A3%E6%9E%90-SQL%E5%A6%82%E4%BD%95%E8%A2%AB%E6%94%B9%E5%86%99%E8%B7%AF%E7%94%B1/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>ShardingSphere 源码解析：SQL 分片路由与改写 - AsterXu Lab</title>
 
@@ -61,6 +68,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -96,6 +105,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -590,7 +600,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -708,7 +718,7 @@
 <p>它<strong>不直接改 SQL</strong>，而是标记出”逻辑表在 SQL 文本中的位置”，然后改写引擎按 RouteContext 的映射替换。</p>
 <figure class="highlight vbnet"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs vbnet">原始: <span class="hljs-keyword">SELECT</span> * <span class="hljs-keyword">FROM</span> t_order <span class="hljs-keyword">WHERE</span> order_id = <span class="hljs-number">12345</span><br><span class="hljs-symbol">TableToken:</span> 位置<span class="hljs-number">14</span>~<span class="hljs-number">20</span> 是 <span class="hljs-string">&quot;t_order&quot;</span> → 换成 <span class="hljs-string">&quot;t_order_1&quot;</span><br>改写: <span class="hljs-keyword">SELECT</span> * <span class="hljs-keyword">FROM</span> t_order_1 <span class="hljs-keyword">WHERE</span> order_id = <span class="hljs-number">12345</span><br></code></pre></td></tr></table></figure>
 
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/0ad034bcc24b9f711f4161e36b839441.png#pic_center" srcset="/img/loading.gif" lazyload alt="一条 SQL 的 ShardingSphere 路由链路" width="1520" height="860"></p>
+<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/0ad034bcc24b9f711f4161e36b839441.png#pic_center" alt="一条 SQL 的 ShardingSphere 路由链路" width="1520" height="860"></p>
 <h2 id="精准路由-vs-广播路由对比"><a href="#精准路由-vs-广播路由对比" class="headerlink" title="精准路由 vs 广播路由对比"></a>精准路由 vs 广播路由对比</h2><p><strong>精准路由</strong>（带分片键）：</p>
 <figure class="highlight routeros"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs routeros">SELECT * <span class="hljs-keyword">FROM</span> t_order WHERE order_id = 12345<br>→ 提取 <span class="hljs-attribute">order_id</span>=12345 → 12345%<span class="hljs-attribute">4</span>=1 → t_order_1 → 只执行1条<br></code></pre></td></tr></table></figure>
 
@@ -973,12 +983,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

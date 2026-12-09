@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -32,7 +32,7 @@
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/a168d1b158741fe5935583eb0dd57613.png">
 <meta property="article:published_time" content="2023-09-26T17:07:44.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-12-09T08:41:53.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="DDIA">
 <meta property="article:tag" content="MySQL">
@@ -43,9 +43,16 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/a168d1b158741fe5935583eb0dd57613.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-04-B-Tree：数据库索引的基础设施，为什么它60岁了还在用","datePublished":"2023-09-26T17:07:44.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/09/27/2023-09-27-DDIA-04-B-Tree%E7%B4%A2%E5%BC%95%E5%9F%BA%E7%A1%80%E8%AE%BE%E6%96%BD/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-04-B-Tree：数据库索引的基础设施，为什么它60岁了还在用","datePublished":"2023-09-26T17:07:44.000Z","dateModified":"2026-12-09T08:41:53.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/09/27/2023-09-27-DDIA-04-B-Tree%E7%B4%A2%E5%BC%95%E5%9F%BA%E7%A1%80%E8%AE%BE%E6%96%BD/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"深度拆解B-Tree的设计哲学、B+Tree的范围查询优化、InnoDB索引实现细节，并结合日均慢SQL 1124→6条的实战经验，讲透索引优化的核心思想。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"DDIA","item":"https://aster-xu-lab.github.io/categories/DDIA/"},{"@type":"ListItem","position":3,"name":"DDIA-04-B-Tree：数据库索引的基础设施，为什么它60岁了还在用","item":"https://aster-xu-lab.github.io/2023/09/27/2023-09-27-DDIA-04-B-Tree%E7%B4%A2%E5%BC%95%E5%9F%BA%E7%A1%80%E8%AE%BE%E6%96%BD/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>DDIA-04-B-Tree：数据库索引的基础设施，为什么它60岁了还在用 - AsterXu Lab</title>
 
@@ -62,6 +69,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -97,6 +106,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -591,7 +601,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -759,7 +769,7 @@
 <li>拿到主键 id 后，<strong>再去聚簇索引的 B+Tree 中查一遍</strong>，取出完整的行数据</li>
 <li>这就是「回表」</li>
 </ol>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/a168d1b158741fe5935583eb0dd57613.png#pic_center" srcset="/img/loading.gif" lazyload alt="回表：二级索引 B+Tree 到聚簇索引 B+Tree 的两次查找" width="1600" height="900"></p>
+<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/a168d1b158741fe5935583eb0dd57613.png#pic_center" alt="回表：二级索引 B+Tree 到聚簇索引 B+Tree 的两次查找" width="1600" height="900"></p>
 <p><strong>回表问题是慢 SQL 优化的核心战场。</strong> 一次查询需要两颗 B+Tree、两次 IO 遍历。如果你查 1000 条数据，就是 1000 次随机 IO 回表——在 QPS 高的场景下直接打垮数据库。</p>
 <p>如何避免回表？答案是<strong>覆盖索引</strong>。</p>
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-comment">-- 覆盖索引：查询的列全部在二级索引中，不需要回表</span><br><span class="hljs-keyword">CREATE</span> INDEX idx_merchant_status_cover <span class="hljs-keyword">ON</span> t_order(merchant_id, status, order_no, amount, create_time);<br></code></pre></td></tr></table></figure>
@@ -902,7 +912,7 @@
 <p><strong>一个数据结构能活 60 年，不是因为它没有被替换，而是因为它足够好——好到每次有人想替换它（LSM-Tree、Fractal Tree、Bw-Tree），最后都只是证明了它在 OLTP 场景下的不可替代性。</strong></p>
 <p>B-Tree 是数据库的心脏，理解了它，你就理解了这个行业半个世纪的智慧结晶。</p>
 <hr>
-<p><em>下一篇：DDIA-04-LSM-Tree——为什么日志和消息中间件都选它，B-Tree 的镜像世界。</em></p>
+<p><em>下一篇：<a href="/2023/10/07/2023-10-07-DDIA-04-LSM-Tree%E5%AD%98%E5%82%A8%E5%BC%95%E6%93%8E/">DDIA-04-LSM-Tree——为什么日志和消息中间件都选它，B-Tree 的镜像世界</a>。</em></p>
 
                 
               </div>
@@ -1146,12 +1156,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

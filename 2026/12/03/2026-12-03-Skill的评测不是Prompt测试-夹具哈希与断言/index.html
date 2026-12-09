@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -42,9 +42,16 @@
 <meta name="twitter:image" content="https://aster-xu-lab.github.io/images/diagrams/2026-12/skill-eval-layers.light.svg">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Skill 的评测不是 Prompt 测试：夹具、哈希与断言","datePublished":"2026-12-03T13:55:31.000Z","dateModified":"2026-12-03T13:55:31.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/12/03/2026-12-03-Skill%E7%9A%84%E8%AF%84%E6%B5%8B%E4%B8%8D%E6%98%AFPrompt%E6%B5%8B%E8%AF%95-%E5%A4%B9%E5%85%B7%E5%93%88%E5%B8%8C%E4%B8%8E%E6%96%AD%E8%A8%80/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Skill 的评测不是 Prompt 测试：夹具、哈希与断言","datePublished":"2026-12-03T13:55:31.000Z","dateModified":"2026-12-03T13:55:31.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/12/03/2026-12-03-Skill%E7%9A%84%E8%AF%84%E6%B5%8B%E4%B8%8D%E6%98%AFPrompt%E6%B5%8B%E8%AF%95-%E5%A4%B9%E5%85%B7%E5%93%88%E5%B8%8C%E4%B8%8E%E6%96%AD%E8%A8%80/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"Agent 测试常聚焦文本输出，而 Skill 评测必须拆成\"该不该触发（路由正反例）\"与\"执行后产物对不对（工作区夹具与文件哈希）\"两层，并防范环境变量泄漏与断言污染导致的假通过。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"AI开发","item":"https://aster-xu-lab.github.io/categories/AI%E5%BC%80%E5%8F%91/"},{"@type":"ListItem","position":3,"name":"Skill 的评测不是 Prompt 测试：夹具、哈希与断言","item":"https://aster-xu-lab.github.io/2026/12/03/2026-12-03-Skill%E7%9A%84%E8%AF%84%E6%B5%8B%E4%B8%8D%E6%98%AFPrompt%E6%B5%8B%E8%AF%95-%E5%A4%B9%E5%85%B7%E5%93%88%E5%B8%8C%E4%B8%8E%E6%96%AD%E8%A8%80/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>Skill 的评测不是 Prompt 测试：夹具、哈希与断言 - AsterXu Lab</title>
 
@@ -61,6 +68,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -96,6 +105,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -590,7 +600,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -683,7 +693,7 @@
                 
                 <p>给 Agent 写测试，通常断言的是输出：包含哪些关键词、结构对不对、有没有调用工具。给 Skill 做评测，问题不一样：Skill 是一份工作流说明，它可能<strong>根本没被触发</strong>，也可能触发了但<strong>没有按步骤执行</strong>。</p>
 <p>所以 Skill 的评测至少有两层：路由（该不该触发）和执行（执行后产物对不对）。只测其中一层，都会得到“看起来通过、实际没覆盖”的结论。</p>
-<img src="/images/diagrams/2026-12/skill-eval-layers.light.svg" srcset="/img/loading.gif" lazyload alt="Skill 评测的两层：路由层判断该不该触发，执行层用夹具和产物断言判断做得对不对" style="width:100%;height:auto;">
+<img loading="lazy" decoding="async" src="/images/diagrams/2026-12/skill-eval-layers.light.svg" alt="Skill 评测的两层：路由层判断该不该触发，执行层用夹具和产物断言判断做得对不对" style="width:100%;height:auto;" width="1040" height="520">
 
 <h2 id="一、路由层：正例和反例都要有"><a href="#一、路由层：正例和反例都要有" class="headerlink" title="一、路由层：正例和反例都要有"></a>一、路由层：正例和反例都要有</h2><p>路由评测的目标是回答：给定一个任务描述，这个 Skill 应该被激活吗？</p>
 <p>每条用例至少要有两个方向：</p>
@@ -995,12 +1005,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

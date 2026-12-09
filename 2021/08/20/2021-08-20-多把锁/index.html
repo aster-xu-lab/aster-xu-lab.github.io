@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -23,25 +23,32 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="电商供应链中台, 分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
-    <meta name="description" content="一间屋子有两个功能：睡觉、学习，互不相干 现在小南要学习，小女要睡觉，但如果只用一间屋子（一把锁）的话，那么并发度很低 解决方法是准备多个房间（多个对象锁） 例如 执行 输出 改进 输出 将锁粒度细分 好处、可以增强并发度 坏处、如果一个线程同时获得多把锁，就容易发生死锁">
+    <meta name="description" content="以一间屋子兼作睡觉与学习为例，说明把一把大锁拆成多把互不相干的细粒度锁可以提升并发度；文章用示例对比拆分前后的执行时间，并提醒同时获取多把锁会增加死锁风险。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="3.9、多把锁">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2021/08/20/2021-08-20-%E5%A4%9A%E6%8A%8A%E9%94%81/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="一间屋子有两个功能：睡觉、学习，互不相干 现在小南要学习，小女要睡觉，但如果只用一间屋子（一把锁）的话，那么并发度很低 解决方法是准备多个房间（多个对象锁） 例如 执行 输出 改进 输出 将锁粒度细分 好处、可以增强并发度 坏处、如果一个线程同时获得多把锁，就容易发生死锁">
+<meta property="og:description" content="以一间屋子兼作睡觉与学习为例，说明把一把大锁拆成多把互不相干的细粒度锁可以提升并发度；文章用示例对比拆分前后的执行时间，并提醒同时获取多把锁会增加死锁风险。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
 <meta property="article:published_time" content="2021-08-19T16:33:58.000Z">
-<meta property="article:modified_time" content="2021-08-19T16:33:58.000Z">
+<meta property="article:modified_time" content="2026-11-16T06:15:10.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Java并发">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/default.png">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"3.9、多把锁","datePublished":"2021-08-19T16:33:58.000Z","dateModified":"2021-08-19T16:33:58.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/08/20/2021-08-20-%E5%A4%9A%E6%8A%8A%E9%94%81/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"3.9、多把锁","datePublished":"2021-08-19T16:33:58.000Z","dateModified":"2026-11-16T06:15:10.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/08/20/2021-08-20-%E5%A4%9A%E6%8A%8A%E9%94%81/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"以一间屋子兼作睡觉与学习为例，说明把一把大锁拆成多把互不相干的细粒度锁可以提升并发度；文章用示例对比拆分前后的执行时间，并提醒同时获取多把锁会增加死锁风险。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"Java并发编程","item":"https://aster-xu-lab.github.io/categories/Java%E5%B9%B6%E5%8F%91%E7%BC%96%E7%A8%8B/"},{"@type":"ListItem","position":3,"name":"3.9、多把锁","item":"https://aster-xu-lab.github.io/2021/08/20/2021-08-20-%E5%A4%9A%E6%8A%8A%E9%94%81/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>3.9、多把锁 - AsterXu Lab</title>
 
@@ -58,6 +65,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -93,6 +102,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -587,7 +597,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -931,12 +941,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

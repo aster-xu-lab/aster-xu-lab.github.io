@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -40,9 +40,16 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/ca9788469308b91a04398bfb8f2293c9.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-11-MapReduce的灵魂：分区、排序、归并为什么是批处理的基石","datePublished":"2024-09-13T22:14:30.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/09/14/2024-09-14-DDIA-11-MapReduce%E7%81%B5%E9%AD%82/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-11-MapReduce的灵魂：分区、排序、归并为什么是批处理的基石","datePublished":"2024-09-13T22:14:30.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/09/14/2024-09-14-DDIA-11-MapReduce%E7%81%B5%E9%AD%82/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"MapReduce虽然用得少了，但分区→排序→归并的设计思想是Spark/Hive/Flink等所有现代批处理引擎的基石。本文从设计哲学出发，结合供应链日报表的实战场景，深入剖析为什么这个看似老掉牙的模型依然在支配着今天的海量数据处理。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"DDIA","item":"https://aster-xu-lab.github.io/categories/DDIA/"},{"@type":"ListItem","position":3,"name":"DDIA-11-MapReduce的灵魂：分区、排序、归并为什么是批处理的基石","item":"https://aster-xu-lab.github.io/2024/09/14/2024-09-14-DDIA-11-MapReduce%E7%81%B5%E9%AD%82/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>DDIA-11-MapReduce的灵魂：分区、排序、归并为什么是批处理的基石 - AsterXu Lab</title>
 
@@ -59,6 +66,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -94,6 +103,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -588,7 +598,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -683,7 +693,7 @@
 <p>但是，如果你问我近些年对分布式系统理解最深的一个顿悟瞬间，我会毫不犹豫地说：<strong>当我意识到Spark的Shuffle本质上就是MapReduce的Partition→Sort→Reduce三连击的时候。</strong></p>
 <p>那一刻突然就通了。原来你看过的所有批处理引擎——无论它披着SQL的外衣、Streaming的管道、还是DataFrame的API——骨子里都在执行同一套模式：分区、排序、归并。</p>
 <p>这也是《Designing Data-Intensive Applications》第11章花了整整一节讲MapReduce的原因。Martin Kleppmann不是在介绍一个落伍的技术，而是在解剖批处理系统最核心的DNA。</p>
-<h2 id="二、拆解MapReduce的三步曲"><a href="#二、拆解MapReduce的三步曲" class="headerlink" title="二、拆解MapReduce的三步曲"></a>二、拆解MapReduce的三步曲</h2><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/ca9788469308b91a04398bfb8f2293c9.png#pic_center" srcset="/img/loading.gif" lazyload alt="MapReduce 的三步曲：分区 → 排序 → 归并" width="1520" height="860"></p>
+<h2 id="二、拆解MapReduce的三步曲"><a href="#二、拆解MapReduce的三步曲" class="headerlink" title="二、拆解MapReduce的三步曲"></a>二、拆解MapReduce的三步曲</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/ca9788469308b91a04398bfb8f2293c9.png#pic_center" alt="MapReduce 的三步曲：分区 → 排序 → 归并" width="1520" height="860"></p>
 <h3 id="2-1-Mapper：提取、变换、分发"><a href="#2-1-Mapper：提取、变换、分发" class="headerlink" title="2.1 Mapper：提取、变换、分发"></a>2.1 Mapper：提取、变换、分发</h3><p>MapReduce的编程模型极其简单，简单到很多人第一次看都会觉得”就这？”。它只要求你实现两个函数：</p>
 <figure class="highlight scss"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs scss"><span class="hljs-built_in">map</span>(k1, v1) → <span class="hljs-built_in">list</span>(k2, v2)<br><span class="hljs-built_in">reduce</span>(k2, list(v2)) → <span class="hljs-built_in">list</span>(v3)<br></code></pre></td></tr></table></figure>
 
@@ -1051,12 +1061,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

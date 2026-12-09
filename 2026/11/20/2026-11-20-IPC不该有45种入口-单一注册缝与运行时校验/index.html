@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -32,7 +32,7 @@
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/37a588573fa2c3df944405e91db1a5d3.png">
 <meta property="article:published_time" content="2026-11-19T17:26:09.000Z">
-<meta property="article:modified_time" content="2026-11-24T07:57:26.000Z">
+<meta property="article:modified_time" content="2026-11-30T07:21:03.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Electron">
 <meta property="article:tag" content="工程实践">
@@ -40,9 +40,16 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/37a588573fa2c3df944405e91db1a5d3.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"IPC 不该有 45 种入口：单一注册缝与运行时校验","datePublished":"2026-11-19T17:26:09.000Z","dateModified":"2026-11-24T07:57:26.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/11/20/2026-11-20-IPC%E4%B8%8D%E8%AF%A5%E6%9C%8945%E7%A7%8D%E5%85%A5%E5%8F%A3-%E5%8D%95%E4%B8%80%E6%B3%A8%E5%86%8C%E7%BC%9D%E4%B8%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%A0%A1%E9%AA%8C/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"IPC 不该有 45 种入口：单一注册缝与运行时校验","datePublished":"2026-11-19T17:26:09.000Z","dateModified":"2026-11-30T07:21:03.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/11/20/2026-11-20-IPC%E4%B8%8D%E8%AF%A5%E6%9C%8945%E7%A7%8D%E5%85%A5%E5%8F%A3-%E5%8D%95%E4%B8%80%E6%B3%A8%E5%86%8C%E7%BC%9D%E4%B8%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%A0%A1%E9%AA%8C/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"渲染进程调主进程，四十多个通道散在 4 个文件里（整改时是 45 个），有的校验、有的不校验，有的手写 if，有的直接信类型。TypeScript 的声明不会在运行时校验跨进程数据，所以主进程把收到的业务参数当作 unknown 解析。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"架构设计","item":"https://aster-xu-lab.github.io/categories/%E6%9E%B6%E6%9E%84%E8%AE%BE%E8%AE%A1/"},{"@type":"ListItem","position":3,"name":"IPC 不该有 45 种入口：单一注册缝与运行时校验","item":"https://aster-xu-lab.github.io/2026/11/20/2026-11-20-IPC%E4%B8%8D%E8%AF%A5%E6%9C%8945%E7%A7%8D%E5%85%A5%E5%8F%A3-%E5%8D%95%E4%B8%80%E6%B3%A8%E5%86%8C%E7%BC%9D%E4%B8%8E%E8%BF%90%E8%A1%8C%E6%97%B6%E6%A0%A1%E9%AA%8C/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>IPC 不该有 45 种入口：单一注册缝与运行时校验 - AsterXu Lab</title>
 
@@ -59,6 +66,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -94,6 +103,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -588,7 +598,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -694,7 +704,7 @@
 <figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs ts"><span class="hljs-title function_">registerHandle</span>(channel, handler)                    <span class="hljs-comment">// 无参数，请求/响应</span><br><span class="hljs-title function_">registerValidatedHandle</span>(channel, parse, handler)    <span class="hljs-comment">// 有参数，先解析</span><br><span class="hljs-title function_">registerListener</span>(channel, handler)                  <span class="hljs-comment">// 无参数，单向</span><br><span class="hljs-title function_">registerValidatedListener</span>(channel, parse, handler)  <span class="hljs-comment">// 有参数，单向</span><br></code></pre></td></tr></table></figure>
 
 <p>规则只有一条：<strong>任何参数在进入业务 handler 之前，必须先经过 <code>parse</code>。</strong></p>
-<p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/37a588573fa2c3df944405e91db1a5d3.png#pic_center" srcset="/img/loading.gif" lazyload alt="单一注册缝：从 45 个入口收成一个缝" width="1600" height="900"></p>
+<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/37a588573fa2c3df944405e91db1a5d3.png#pic_center" alt="单一注册缝：从 45 个入口收成一个缝" width="1600" height="900"></p>
 <figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs ts"><span class="hljs-title function_">registerValidatedHandle</span>(<br>  <span class="hljs-variable constant_">IMPORTER_CHANNELS</span>.<span class="hljs-property">listApprovedBrands</span>,<br>  parseListApprovedBrandsRequest,<br>  <span class="hljs-title function_">async</span> (_event, request) =&gt; merchantBrandService.<span class="hljs-title function_">listApprovedBrands</span>(request)<br>)<br></code></pre></td></tr></table></figure>
 
 <p>单向通道的解析器可以返回 <code>undefined</code>，表示「这一帧不合法，直接丢弃」。这比在 <code>ipcMain.on</code> 里抛异常更安全：监听器抛错不会有人接，只会污染进程。</p>
@@ -1003,12 +1013,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   

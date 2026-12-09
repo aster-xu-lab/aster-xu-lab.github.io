@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="UTF-8">
-
+  
 
   <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
   <link rel="icon" href="/img/favicon.png">
@@ -23,28 +23,35 @@
   <meta name="author" content="AsterXu">
   <meta name="keywords" content="电商供应链中台, 分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
-    <meta name="description" content="有这样的情况：一个线程需要同时获得多把锁，这时就容易发生死锁 t1线程获得A对象锁，接下来想获取B对象的锁，t2线程获得B对象锁，接下来想要获取A对象锁 例： 输出 检测死锁可以使用jconsole工具，或使用jps定位进程id，在用jstack定位死锁">
+    <meta name="description" content="围绕活跃性故障展开：两线程以相反顺序争抢 A、B 两把锁造成死锁，可用 jstack 定位；再延伸到哲学家就餐、活锁与饥饿，说明顺序加锁破坏循环等待的解决思路。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="3.10、活跃性、死锁、哲学家就餐、活锁、饥饿">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2021/08/27/2021-08-27-%E6%B4%BB%E8%B7%83%E6%80%A7%E6%AD%BB%E9%94%81%E5%93%B2%E5%AD%A6%E5%AE%B6%E5%B0%B1%E9%A4%90%E6%B4%BB%E9%94%81%E9%A5%A5%E9%A5%BF/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="有这样的情况：一个线程需要同时获得多把锁，这时就容易发生死锁 t1线程获得A对象锁，接下来想获取B对象的锁，t2线程获得B对象锁，接下来想要获取A对象锁 例： 输出 检测死锁可以使用jconsole工具，或使用jps定位进程id，在用jstack定位死锁">
+<meta property="og:description" content="围绕活跃性故障展开：两线程以相反顺序争抢 A、B 两把锁造成死锁，可用 jstack 定位；再延伸到哲学家就餐、活锁与饥饿，说明顺序加锁破坏循环等待的解决思路。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d354723164c0cb3d3314e55288b07f52.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7a3e97689efbacb6a776812911ed122c.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/38afd50e552297ba8cb03114e74719d2.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/74a0306b5cd054e1cae741494708f824.png">
 <meta property="article:published_time" content="2021-08-26T16:06:35.000Z">
-<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:modified_time" content="2026-11-19T11:31:15.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Java并发">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d354723164c0cb3d3314e55288b07f52.png">
   
   
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"3.10、活跃性、死锁、哲学家就餐、活锁、饥饿","datePublished":"2021-08-26T16:06:35.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu"},"publisher":{"@type":"Organization","name":"AsterXu Lab"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/08/27/2021-08-27-%E6%B4%BB%E8%B7%83%E6%80%A7%E6%AD%BB%E9%94%81%E5%93%B2%E5%AD%A6%E5%AE%B6%E5%B0%B1%E9%A4%90%E6%B4%BB%E9%94%81%E9%A5%A5%E9%A5%BF/"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"3.10、活跃性、死锁、哲学家就餐、活锁、饥饿","datePublished":"2021-08-26T16:06:35.000Z","dateModified":"2026-11-19T11:31:15.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2021/08/27/2021-08-27-%E6%B4%BB%E8%B7%83%E6%80%A7%E6%AD%BB%E9%94%81%E5%93%B2%E5%AD%A6%E5%AE%B6%E5%B0%B1%E9%A4%90%E6%B4%BB%E9%94%81%E9%A5%A5%E9%A5%BF/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"围绕活跃性故障展开：两线程以相反顺序争抢 A、B 两把锁造成死锁，可用 jstack 定位；再延伸到哲学家就餐、活锁与饥饿，说明顺序加锁破坏循环等待的解决思路。","inLanguage":"zh-CN"}</script>
   
   
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"Java并发编程","item":"https://aster-xu-lab.github.io/categories/Java%E5%B9%B6%E5%8F%91%E7%BC%96%E7%A8%8B/"},{"@type":"ListItem","position":3,"name":"3.10、活跃性、死锁、哲学家就餐、活锁、饥饿","item":"https://aster-xu-lab.github.io/2021/08/27/2021-08-27-%E6%B4%BB%E8%B7%83%E6%80%A7%E6%AD%BB%E9%94%81%E5%93%B2%E5%AD%A6%E5%AE%B6%E5%B0%B1%E9%A4%90%E6%B4%BB%E9%94%81%E9%A5%A5%E9%A5%BF/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
   
   <title>3.10、活跃性、死锁、哲学家就餐、活锁、饥饿 - AsterXu Lab</title>
 
@@ -61,6 +68,8 @@
 
 
 <link  rel="stylesheet" href="/css/main.css" />
+
+// 只有真正渲染出代码块/行内代码的页面才加载高亮样式，列表页与首页省去一次阻塞请求
 
 
   <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
@@ -96,6 +105,7 @@
 
 
 <body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
   
 
   <header>
@@ -590,7 +600,7 @@
 
   </header>
 
-  <main>
+  <main id="main-content">
     
       
 
@@ -695,7 +705,7 @@
 <li>避免死锁要注意加锁顺序</li>
 <li>另外如果由于某个线程进入了死循环，导致其他线程一直等待，对于这种情况linux下可以通过top先定位到CPU占用高的Java进程，再利用<code>top -Hp 进程id</code>来定位是哪个线程，最后在用jstack排查</li>
 </ul>
-<h2 id="哲学家就餐问题"><a href="#哲学家就餐问题" class="headerlink" title="哲学家就餐问题"></a>哲学家就餐问题</h2><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d354723164c0cb3d3314e55288b07f52.png" srcset="/img/loading.gif" lazyload alt="哲学家就餐问题示意图" width="941" height="708"><br>有五位哲学家，未做在圆桌旁</p>
+<h2 id="哲学家就餐问题"><a href="#哲学家就餐问题" class="headerlink" title="哲学家就餐问题"></a>哲学家就餐问题</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/d354723164c0cb3d3314e55288b07f52.png" alt="哲学家就餐问题示意图" width="941" height="708"><br>有五位哲学家，未做在圆桌旁</p>
 <ul>
 <li>他们只做两件事情，思考和吃饭，思考一会吃口饭，吃完饭后接着思考</li>
 <li>吃饭时要用两根筷子吃，桌上一共5根筷子，美味哲学家左右手各有一根筷子</li>
@@ -709,12 +719,12 @@
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">void</span> <span class="hljs-title function_">main</span><span class="hljs-params">(String[] args)</span> &#123;<br>       <span class="hljs-type">Chopstick</span> <span class="hljs-variable">c1</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Chopstick</span>(<span class="hljs-string">&quot;1&quot;</span>);<br>       <span class="hljs-type">Chopstick</span> <span class="hljs-variable">c2</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Chopstick</span>(<span class="hljs-string">&quot;2&quot;</span>);<br>       <span class="hljs-type">Chopstick</span> <span class="hljs-variable">c3</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Chopstick</span>(<span class="hljs-string">&quot;3&quot;</span>);<br>       <span class="hljs-type">Chopstick</span> <span class="hljs-variable">c4</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Chopstick</span>(<span class="hljs-string">&quot;4&quot;</span>);<br>       <span class="hljs-type">Chopstick</span> <span class="hljs-variable">c5</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Chopstick</span>(<span class="hljs-string">&quot;5&quot;</span>);<br>       <span class="hljs-keyword">new</span> <span class="hljs-title class_">Philosoper</span>(<span class="hljs-string">&quot;苏格拉底&quot;</span>, c1, c2).start();<br>       <span class="hljs-keyword">new</span> <span class="hljs-title class_">Philosoper</span>(<span class="hljs-string">&quot;柏拉图&quot;</span>, c2, c3).start();<br>       <span class="hljs-keyword">new</span> <span class="hljs-title class_">Philosoper</span>(<span class="hljs-string">&quot;亚里士多德&quot;</span>, c3, c4).start();<br>       <span class="hljs-keyword">new</span> <span class="hljs-title class_">Philosoper</span>(<span class="hljs-string">&quot;赫拉克勒斯&quot;</span>, c4, c5).start();<br>       <span class="hljs-keyword">new</span> <span class="hljs-title class_">Philosoper</span>(<span class="hljs-string">&quot;阿基米德&quot;</span>, c5, c1).start();<br>   &#125;<br></code></pre></td></tr></table></figure>
 <p>输出</p>
 <figure class="highlight stylus"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs stylus"><span class="hljs-number">2022</span>/<span class="hljs-number">03</span>/<span class="hljs-number">06</span>-<span class="hljs-number">21</span>:<span class="hljs-number">53</span>:<span class="hljs-number">30.380</span> <span class="hljs-selector-attr">[苏格拉底]</span> c<span class="hljs-selector-class">.Philosoper</span> - eating<br><span class="hljs-number">2022</span>/<span class="hljs-number">03</span>/<span class="hljs-number">06</span>-<span class="hljs-number">21</span>:<span class="hljs-number">53</span>:<span class="hljs-number">30.380</span> <span class="hljs-selector-attr">[亚里士多德]</span> c<span class="hljs-selector-class">.Philosoper</span> - eating<br><span class="hljs-number">2022</span>/<span class="hljs-number">03</span>/<span class="hljs-number">06</span>-<span class="hljs-number">21</span>:<span class="hljs-number">53</span>:<span class="hljs-number">31.386</span> <span class="hljs-selector-attr">[阿基米德]</span> c<span class="hljs-selector-class">.Philosoper</span> - eating<br><span class="hljs-comment">// 卡住了</span><br></code></pre></td></tr></table></figure>
-<p>使用jconsole检查死锁<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7a3e97689efbacb6a776812911ed122c.png" srcset="/img/loading.gif" lazyload alt="jconsole 死锁检测结果示意图" width="763" height="337"></p>
+<p>使用jconsole检查死锁<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7a3e97689efbacb6a776812911ed122c.png" alt="jconsole 死锁检测结果示意图" width="763" height="337"></p>
 <p>这种线程没有按预期结束，执行不下去的情况，归类为【活跃性】问题，除了死锁以外，还有活锁和饥饿者两种情况</p>
 <h2 id="活锁"><a href="#活锁" class="headerlink" title="活锁"></a>活锁</h2><p>活锁出现在两个线程互相改变对方的结束条件，最后谁也无法结束</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">static</span> <span class="hljs-keyword">volatile</span> <span class="hljs-type">int</span> <span class="hljs-variable">count</span> <span class="hljs-operator">=</span> <span class="hljs-number">10</span>;<br><br>    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-keyword">void</span> <span class="hljs-title function_">main</span><span class="hljs-params">(String[] args)</span> &#123;<br>        <span class="hljs-keyword">new</span> <span class="hljs-title class_">Thread</span>(() -&gt; &#123;<br>            <span class="hljs-keyword">while</span> (count &gt; <span class="hljs-number">0</span>) &#123;<br>                <span class="hljs-keyword">try</span> &#123;<br>                    Thread.sleep(<span class="hljs-number">200</span>);<br>                &#125; <span class="hljs-keyword">catch</span> (InterruptedException e) &#123;<br>                    e.printStackTrace();<br>                &#125;<br>                count--;<br>                log.debug(<span class="hljs-string">&quot;count:&#123;&#125;&quot;</span>,count);<br>            &#125;<br>        &#125;,<span class="hljs-string">&quot;t1&quot;</span>).start();<br>        <span class="hljs-keyword">new</span> <span class="hljs-title class_">Thread</span>(() -&gt; &#123;<br>            <span class="hljs-keyword">while</span> (count &lt; <span class="hljs-number">20</span>) &#123;<br>                <span class="hljs-keyword">try</span> &#123;<br>                    Thread.sleep(<span class="hljs-number">200</span>);<br>                &#125; <span class="hljs-keyword">catch</span> (InterruptedException e) &#123;<br>                    e.printStackTrace();<br>                &#125;<br>                count++;<br>                log.debug(<span class="hljs-string">&quot;count:&#123;&#125;&quot;</span>,count);<br>            &#125;<br>        &#125;,<span class="hljs-string">&quot;t2&quot;</span>).start();<br>    &#125;<br></code></pre></td></tr></table></figure>
 <h2 id="饥饿"><a href="#饥饿" class="headerlink" title="饥饿"></a>饥饿</h2><p>很多教程中把饥饿定义为，一个线程优先级太低，是中得不到CPU调度执行，也不能够结束，饥饿的情况不易演示，讲读写锁会涉及饥饿问题</p>
-<p>下面是一个线程饥饿的例子，先看看使用顺序加锁方式解决之前的死锁问题<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/38afd50e552297ba8cb03114e74719d2.png" srcset="/img/loading.gif" lazyload alt="顺序加锁前的死锁示意图" width="1023" height="571"><br>顺序加锁的解决方案<br><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/74a0306b5cd054e1cae741494708f824.png" srcset="/img/loading.gif" lazyload alt="顺序加锁解决方案示意图" width="1021" height="560"></p>
+<p>下面是一个线程饥饿的例子，先看看使用顺序加锁方式解决之前的死锁问题<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/38afd50e552297ba8cb03114e74719d2.png" alt="顺序加锁前的死锁示意图" width="1023" height="571"><br>顺序加锁的解决方案<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/74a0306b5cd054e1cae741494708f824.png" alt="顺序加锁解决方案示意图" width="1021" height="560"></p>
 <p>顺序加锁的核心是让所有线程按同一顺序获取多把锁，破坏死锁的循环等待条件。只要加锁顺序一致，就不会再出现 t1 持有 A 等待 B、t2 持有 B 等待 A 的环路。</p>
 
                 
@@ -951,12 +961,7 @@
 
 
 
-
-  
-    <script  src="/js/img-lazyload.js" ></script>
-  
-
-
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
 
 
   
