@@ -21,7 +21,7 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
     <meta name="description" content="一个存储引擎打天下的时代过去了。本文以日订单峰值130万的订单中心为例，拆解MySQL主存储、Elasticsearch搜索引擎、HBase归档存储三者如何协同工作。">
 <meta property="og:type" content="article">
@@ -376,7 +376,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -523,7 +523,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -698,7 +698,7 @@
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-meta">@Transactional(rollbackFor = Exception.class)</span><br><span class="hljs-keyword">public</span> OrderCreateResult <span class="hljs-title function_">createOrder</span><span class="hljs-params">(OrderCreateRequest request)</span> &#123;<br>    <span class="hljs-comment">// 1. 扣减库存（库存微服务RPC，超时2s，重试3次）</span><br>    <span class="hljs-type">boolean</span> <span class="hljs-variable">deducted</span> <span class="hljs-operator">=</span> inventoryService.deduct(<br>        request.getSkuId(), request.getQuantity());<br>    <span class="hljs-keyword">if</span> (!deducted) &#123;<br>        <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">InsufficientStockException</span>(<span class="hljs-string">&quot;库存不足&quot;</span>);<br>    &#125;<br><br>    <span class="hljs-comment">// 2. 创建订单主记录</span><br>    <span class="hljs-type">Order</span> <span class="hljs-variable">order</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Order</span>();<br>    order.setOrderNo(generateOrderNo());<br>    order.setBuyerId(request.getBuyerId());<br>    order.setTotalAmount(request.getTotalAmount());<br>    order.setStatus(OrderStatus.PENDING_PAY);<br>    orderMapper.insert(order);<br><br>    <span class="hljs-comment">// 3. 创建订单明细</span><br>    List&lt;OrderItem&gt; items = buildOrderItems(request, order.getId());<br>    orderItemMapper.batchInsert(items);<br><br>    <span class="hljs-comment">// 4. 核销优惠券（幂等操作，可补偿）</span><br>    couponService.writeOff(request.getCouponId(), order.getOrderNo());<br><br>    <span class="hljs-keyword">return</span> buildResult(order);<br>&#125;<br></code></pre></td></tr></table></figure>
 
 <p>如果第2步插入订单主记录时报主键冲突（订单号重复），事务回滚，库存扣减也需要回滚。这就是<code>@Transactional</code>的语义保证：一个数据库事务内数据的一致性由undo log保障，跨服务的一致性用本地事务表+消息补偿来实现。但无论用哪种方案，”一个订单在一个事务内完成组装”这个基础是不变的。</p>
-<p><strong>如果换成NoSQL呢？</strong> 大部分NoSQL不支持跨行事务或多文档事务。你可以用分布式事务框架（Seata等），但那就引入了新的协调节点、全局锁、两阶段提交的性能损耗。在130万日订单峰值（历史峰值口径，主口径见订单中台系列）——也就是每秒约15单、每单涉及5-10次数据库操作——用Seata的AT模式平白多出一轮分支事务注册和全局锁等待，RT从80ms涨到200ms以上。这不是一个好选择。</p>
+<p><strong>如果换成NoSQL呢？</strong> 大部分NoSQL不支持跨行事务或多文档事务。你可以用分布式事务框架（Seata等），但那就引入了新的协调节点、全局锁、两阶段提交的性能损耗。按早年约 130 万日订单峰值折算——平均每秒约 15 单、每单涉及 5-10 次数据库操作——用 Seata 的 AT 模式平白多出一轮分支事务注册和全局锁等待，RT 从 80ms 涨到 200ms 以上。这不是一个好选择。</p>
 <h3 id="2-2-JOIN的价值被严重低估了"><a href="#2-2-JOIN的价值被严重低估了" class="headerlink" title="2.2 JOIN的价值被严重低估了"></a>2.2 JOIN的价值被严重低估了</h3><p>业界有个声音喊了好几年：”不要用JOIN，在应用层组装。” 这个建议在某些场景是对的，但一刀切式地不用JOIN，会让代码变得不可维护。</p>
 <p>订单中台的订单详情接口需要组装以下数据：</p>
 <ul>

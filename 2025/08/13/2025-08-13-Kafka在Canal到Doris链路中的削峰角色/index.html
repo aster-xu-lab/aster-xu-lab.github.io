@@ -21,7 +21,7 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
     <meta name="description" content="订单中台的销售信息表做了分库分表（单号主分片，上线时 8 片、约 6000 万行、每片约 750 万行），WHERE order_no &#x3D; ? 这种主路径查询零广播，很舒服。">
 <meta property="og:type" content="article">
@@ -377,7 +377,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -524,7 +524,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -655,7 +655,7 @@
         
         
         
-          16 分钟
+          15 分钟
         
       </span>
     
@@ -711,7 +711,7 @@
 <li><strong>消费端手动提交 offset</strong>：Doris 写成功才提交消费位置，写失败不提交，重启后重新消费。</li>
 </ul>
 <p>再往下还有一层：<strong>对账</strong>。这条链路依赖”增量消息不漏”，但增量本身有兜不住的概率（Canal 位点异常、消费积压超 retention 被清等）。所以除了 Kafka 侧的可靠投递，链路还要有<strong>定期对账</strong>补漏——按业务主键比对 MySQL 和 Doris 的数据，差异重投。增量 + 对账，才是完整闭环。</p>
-<h2 id="六、一个诚实的口径说明"><a href="#六、一个诚实的口径说明" class="headerlink" title="六、一个诚实的口径说明"></a>六、一个诚实的口径说明</h2><p>这里把涉及的数字固定下来，避免不同文章口径打架：上线时 8 片、约 6000 万行、每片约 750 万行；2025 上半年完成迁移，下半年灰度→全量；切流约两周、历史迁移约一周且无停机。分库分表本身的选型逻辑（为什么单号主分片、为什么不用时间主分片）是另一篇的主题。</p>
+<h2 id="六、链路规模与背景补充"><a href="#六、链路规模与背景补充" class="headerlink" title="六、链路规模与背景补充"></a>六、链路规模与背景补充</h2><p>补充本文对应的线上规模：订单销售信息表上线时共 8 个分片、存量约 6000 万行（单分片约 750 万行）；2025 年上半年完成存量回填（约一周，不停机），下半年历时约两周按灰度切至全量。分片键本身的选型算账见<a href="/2025/08/01/2025-08-01-%E5%88%86%E7%89%87%E9%94%AE%E9%80%89%E5%9E%8B%E7%AE%97%E8%B4%A6-%E4%B8%BA%E4%BB%80%E4%B9%88%E5%8D%95%E5%8F%B7%E4%B8%BB%E5%88%86%E7%89%87/">《分片键选型的算账：为什么单号主分片》</a>。</p>
 <h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
 <li>分库分表后的复杂查询，靠<strong>异构存储</strong>承接：MySQL 事务、Doris 分析；</li>
 <li><strong>Canal 抓 binlog → Kafka 削峰缓冲 → 写 Doris</strong>，Kafka 的角色是削峰 + 解耦 + 兜底；</li>

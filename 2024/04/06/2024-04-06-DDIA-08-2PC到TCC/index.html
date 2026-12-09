@@ -21,7 +21,7 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
     <meta name="description" content="结合一次订单创建与库存扣减压测，对照 Seata AT 和 TCC 的提交、回滚、锁冲突与吞吐差异，并解释空回滚和悬挂处理。">
 <meta property="og:type" content="article">
@@ -375,7 +375,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -522,7 +522,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -714,7 +714,7 @@
 <p>实际压测数据（以订单创建 → 库存扣减流程为例）：</p>
 <figure class="highlight markdown"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs markdown">Seata AT 模式下一个完整事务的耗时分布：<br><span class="hljs-bullet">  -</span> 业务 SQL 执行：80ms（订单表、库存表各40ms）<br><span class="hljs-bullet">  -</span> UNDO LOG 写入：20ms<br><span class="hljs-bullet">  -</span> TC 协调开销（两次 RPC）：60ms<br><span class="hljs-bullet">  -</span> Phase 2 全局锁释放等待：200ms+<br><span class="hljs-bullet">  -</span> 合计平均响应时间：800ms+<br></code></pre></td></tr></table></figure>
 
-<p>那 200ms+ 的等待，就是分布式事务的税收。在日订单 130 万（历史峰值口径，主口径见订单中台系列）的场景下，高并发时库存热点行的锁竞争会急剧放大这个耗时。</p>
+<p>那 200ms+ 的等待，就是分布式事务的税收。在大促峰值百万级日订单的场景下，高并发时库存热点行的锁竞争会急剧放大这个耗时。</p>
 <p>更关键的是：<strong>对于库存扣减这种场景，我们真的需要从 Try 到 Confirm 全程持有行锁吗？</strong></p>
 <hr>
 <h2 id="TCC-破局：三段式柔性事务"><a href="#TCC-破局：三段式柔性事务" class="headerlink" title="TCC 破局：三段式柔性事务"></a>TCC 破局：三段式柔性事务</h2><h3 id="TCC-的核心思想"><a href="#TCC-的核心思想" class="headerlink" title="TCC 的核心思想"></a>TCC 的核心思想</h3><p>TCC（Try-Confirm-Cancel）是另一种分布式事务模式，它将每个业务操作拆成三个独立的接口：</p>

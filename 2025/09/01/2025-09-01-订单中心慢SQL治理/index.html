@@ -21,14 +21,14 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
-    <meta name="description" content="口径说明：1124→6 的原始治理发生在 2023-11（见《慢SQL优化原理》）。本文不重复把成果归因到 2025，重点写 2025 年新增的机制与运营动作。 我们订单中心日均 15 万单（大促峰值 50 万），慢SQL日志高峰日均达到 1124条，Doris慢查询日均 约 8700 条。">
+    <meta name="description" content="基于 2023 年底将订单中心日均慢 SQL 从 1124 条压降到 6 条的首轮治理基线，复盘核心优化手段及 2025 年落地的常态化监控与防回归机制。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="订单中心慢SQL治理：1124→6 之后的机制化运营">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2025/09/01/2025-09-01-%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%BF%83%E6%85%A2SQL%E6%B2%BB%E7%90%86/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="口径说明：1124→6 的原始治理发生在 2023-11（见《慢SQL优化原理》）。本文不重复把成果归因到 2025，重点写 2025 年新增的机制与运营动作。 我们订单中心日均 15 万单（大促峰值 50 万），慢SQL日志高峰日均达到 1124条，Doris慢查询日均 约 8700 条。">
+<meta property="og:description" content="基于 2023 年底将订单中心日均慢 SQL 从 1124 条压降到 6 条的首轮治理基线，复盘核心优化手段及 2025 年落地的常态化监控与防回归机制。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/5211b0102a5c20308d68d8717c872250.png">
 <meta property="article:published_time" content="2025-08-31T17:54:56.000Z">
@@ -376,7 +376,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -523,7 +523,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -643,7 +643,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          3.6k 字
+          3.5k 字
         
       </span>
     
@@ -654,7 +654,7 @@
         
         
         
-          30 分钟
+          29 分钟
         
       </span>
     
@@ -681,11 +681,8 @@
             
               <div class="markdown-body">
                 
-                <h2 id="订单中心慢SQL治理：1124→6-之后的机制化运营"><a href="#订单中心慢SQL治理：1124→6-之后的机制化运营" class="headerlink" title="订单中心慢SQL治理：1124→6 之后的机制化运营"></a>订单中心慢SQL治理：1124→6 之后的机制化运营</h2><blockquote>
-<p>口径说明：1124→6 的原始治理发生在 2023-11（见《慢SQL优化原理》）。本文不重复把成果归因到 2025，重点写 2025 年新增的机制与运营动作。</p>
-</blockquote>
-<h3 id="背景"><a href="#背景" class="headerlink" title="背景"></a>背景</h3><p>我们订单中心日均 15 万单（大促峰值 50 万），慢SQL日志高峰日均达到 <strong>1124条</strong>，Doris慢查询日均 <strong>约 8700 条</strong>。这是 2023-11 治理前的基线，系统可用性当时在 99.9% 附近徘徊，每次大促都是一次心跳加速的考验。</p>
-<p>这篇文章记录这套治理的核心手段，以及 2025 年新增的机制化运营；1124→6 的原始成果归 2023-11，可用性提升的主复盘见《订单中台大促复盘》（本文只算贡献之一）。</p>
+                <h3 id="背景"><a href="#背景" class="headerlink" title="背景"></a>背景</h3><p>订单中心日常日均约 15 万单（大促峰值 50 万），2023 年 11 月治理前慢 SQL 日志高峰日均达 <strong>1124 条</strong>，Doris 慢查询日均<strong>约 8700 条</strong>，系统可用性当时在 99.9% 附近徘徊。</p>
+<p>首轮将慢 SQL 从 1124 条压到 6 条的单点优化发生在 2023 年底（原理见<a href="/2023/11/09/2023-11-09-DDIA-04-%E6%85%A2SQL%E4%BC%98%E5%8C%96%E5%8E%9F%E7%90%86/">《慢 SQL 优化原理》</a>）；本文复盘核心治理手段，以及 2025 年补齐的常态化监控与防回归机制（整体可用性提升见<a href="/2025/09/10/2025-09-10-%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%8F%B0%E5%A4%A7%E4%BF%83%E5%A4%8D%E7%9B%98-%E5%8F%AF%E7%94%A8%E6%80%A7%E4%BB%8E999%E5%88%B09999/">《订单中台大促复盘》</a>）。</p>
 <h3 id="一、先看问题：慢SQL从哪里来？"><a href="#一、先看问题：慢SQL从哪里来？" class="headerlink" title="一、先看问题：慢SQL从哪里来？"></a>一、先看问题：慢SQL从哪里来？</h3><p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/5211b0102a5c20308d68d8717c872250.png#pic_center" srcset="/img/loading.gif" lazyload alt="订单中心慢 SQL 治理：1124 → 6" width="1520" height="860"></p>
 <h4 id="1-1-缺失索引"><a href="#1-1-缺失索引" class="headerlink" title="1.1 缺失索引"></a>1.1 缺失索引</h4><p>这是最常见的慢SQL原因。我们通过慢查询日志聚合发现，Top 10 慢SQL中有 7 条是走全表扫描：</p>
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-comment">-- 典型问题：订单号查询走了全表扫描</span><br><span class="hljs-keyword">SELECT</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">FROM</span> or_sales_info <span class="hljs-keyword">WHERE</span> order_no <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;20230101000001&#x27;</span>;<br><span class="hljs-comment">-- explain 显示 rows=2300000, type=ALL</span><br></code></pre></td></tr></table></figure>

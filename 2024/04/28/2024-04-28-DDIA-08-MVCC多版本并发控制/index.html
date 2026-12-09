@@ -21,7 +21,7 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
     <meta name="description" content="假设你正在双11零点抢购，同一时刻有100万用户也在做同样的事。你的订单提交请求，和库存扣减、支付回调、优惠券核销，所有这些操作都在数据库里并行执行。如果数据库只能串行处理请求——一个事务等另一个——那双11还没开始就已经结束了。">
 <meta property="og:type" content="article">
@@ -376,7 +376,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -523,7 +523,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -654,7 +654,7 @@
         
         
         
-          22 分钟
+          21 分钟
         
       </span>
     
@@ -767,7 +767,7 @@
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-comment">-- 两个医生同时请假，都看到2人在值班，都认为可以请假</span><br><span class="hljs-comment">-- 结果：两个都请假成功，医院没人值班</span><br></code></pre></td></tr></table></figure>
 
 <p>写倾斜的本质：<strong>两个事务基于同一快照做不同决策并写入不同行，快照隔离无法检测这个冲突。</strong> 需要Serializable级别或应用层乐观锁来解决。</p>
-<h2 id="六、实战：订单审核的并发控制"><a href="#六、实战：订单审核的并发控制" class="headerlink" title="六、实战：订单审核的并发控制"></a>六、实战：订单审核的并发控制</h2><p>130万日订单（历史峰值口径，主口径见订单中台系列）的审核系统，两个客服同时审核同一订单：</p>
+<h2 id="六、实战：订单审核的并发控制"><a href="#六、实战：订单审核的并发控制" class="headerlink" title="六、实战：订单审核的并发控制"></a>六、实战：订单审核的并发控制</h2><p>百万级日订单峰值的审核系统里，两个客服同时审核同一订单：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">// 错误做法：纯MVCC快照读 + 乐观更新</span><br><span class="hljs-comment">// 两个审核员都看到status=&#x27;PENDING&#x27;，都通过检查</span><br><br><span class="hljs-comment">// 正确做法：SELECT FOR UPDATE + CAS</span><br><span class="hljs-type">Order</span> <span class="hljs-variable">order</span> <span class="hljs-operator">=</span> orderMapper.selectByIdForUpdate(orderId);<br><span class="hljs-keyword">if</span> (!<span class="hljs-string">&quot;PENDING&quot;</span>.equals(order.getStatus())) &#123;<br>    <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">BusinessException</span>(<span class="hljs-string">&quot;订单状态已变更&quot;</span>);<br>&#125;<br><span class="hljs-type">int</span> <span class="hljs-variable">rows</span> <span class="hljs-operator">=</span> orderMapper.updateStatusCAS(orderId, <span class="hljs-string">&quot;PENDING&quot;</span>, <span class="hljs-string">&quot;APPROVED&quot;</span>, auditor);<br><span class="hljs-keyword">if</span> (rows == <span class="hljs-number">0</span>) &#123;<br>    <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ConcurrentModificationException</span>(<span class="hljs-string">&quot;已被其他审核员处理&quot;</span>);<br>&#125;<br></code></pre></td></tr></table></figure>
 
 <p><strong>快照读保性能，当前读&#x2F;乐观锁保正确性</strong>——这是我验证过的模式。</p>

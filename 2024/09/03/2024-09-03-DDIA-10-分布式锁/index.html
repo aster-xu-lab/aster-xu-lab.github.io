@@ -21,7 +21,7 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
     <meta name="description" content="分布式锁的难点不在“如何加锁”，而在“加锁之后共享资源是否安全”。从Redis SET NX的陷阱到RedLock的争议，再到ZooKeeper临时顺序节点和etcd的Lease机制，本文结合SyncTask驿传引擎的实战，深入探讨为什么你应该使用Redisson而不是自己写一把锁。">
 <meta property="og:type" content="article">
@@ -377,7 +377,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -524,7 +524,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -761,7 +761,7 @@
 <p><img src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/5d17210c22622e984c07fecb8c097ba2.png#pic_center" srcset="/img/loading.gif" lazyload alt="Fencing Token：一次 GC 停顿下的僵尸写入" width="1600" height="900"></p>
 <p>实现Fencing Token，ZooKeeper可以直接用顺序节点的序号（znode的cversion或序号后缀）；etcd可以用事务的ModRevision。Redisson本身不提供Fencing Token机制，但你可以基于Redis的 <code>INCR</code> 命令自己实现。</p>
 <p>这个设计的深刻之处在于：它把”锁的安全性”从锁服务转移到了共享资源——如果共享资源有能力拒绝过期的请求，那么即使锁偶尔出问题，整体系统仍然是安全的。</p>
-<h2 id="七、实战：SyncTask驿传引擎的分布式锁"><a href="#七、实战：SyncTask驿传引擎的分布式锁" class="headerlink" title="七、实战：SyncTask驿传引擎的分布式锁"></a>七、实战：SyncTask驿传引擎的分布式锁</h2><p>回到真实项目。SyncTask驿传引擎是我司的异步任务调度框架，峰值日处理130万订单（历史峰值口径，主口径见订单中台系列）的履约同步，部署了8个服务实例。核心约束是：同一个租户的任务，同一时刻只能有一个实例在执行。</p>
+<h2 id="七、实战：SyncTask驿传引擎的分布式锁"><a href="#七、实战：SyncTask驿传引擎的分布式锁" class="headerlink" title="七、实战：SyncTask驿传引擎的分布式锁"></a>七、实战：SyncTask驿传引擎的分布式锁</h2><p>回到真实项目。SyncTask 任务引擎负责履约同步调度（早年大促日订单峰值约 130 万），部署了 8 个服务实例。核心约束是：同一个租户的任务，同一时刻只能有一个实例在执行。</p>
 <p>我们选择了<strong>Redisson</strong>作为分布式锁的客户端库。不是因为Redis比ZooKeeper更安全，而是因为这是<strong>工程权衡后的最优解</strong>。</p>
 <h3 id="Watchdog看门狗：解决锁过期比任务执行时间长"><a href="#Watchdog看门狗：解决锁过期比任务执行时间长" class="headerlink" title="Watchdog看门狗：解决锁过期比任务执行时间长"></a>Watchdog看门狗：解决锁过期比任务执行时间长</h3><p>Redisson的看门狗机制如下：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-type">RLock</span> <span class="hljs-variable">lock</span> <span class="hljs-operator">=</span> redisson.getLock(<span class="hljs-string">&quot;sync_task:&quot;</span> + tenantId);<br><span class="hljs-keyword">try</span> &#123;<br>    <span class="hljs-comment">// 尝试加锁，等待10秒，锁持有时间默认30秒</span><br>    <span class="hljs-keyword">if</span> (lock.tryLock(<span class="hljs-number">10</span>, TimeUnit.SECONDS)) &#123;<br>        executeSyncTask(tenantId);<br>    &#125;<br>&#125; <span class="hljs-keyword">finally</span> &#123;<br>    <span class="hljs-keyword">if</span> (lock.isHeldByCurrentThread()) &#123;<br>        lock.unlock();<br>    &#125;<br>&#125;<br></code></pre></td></tr></table></figure>

@@ -21,7 +21,7 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
     <meta name="description" content="SyncTask 用三组固定频率的 Job 分状态扫描任务，再用 next_retry_time 控制各任务的重试退避。">
 <meta property="og:type" content="article">
@@ -375,7 +375,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -522,7 +522,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -642,7 +642,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          1.9k 字
+          1.8k 字
         
       </span>
     
@@ -680,10 +680,7 @@
             
               <div class="markdown-body">
                 
-                <blockquote>
-<p>本文更新&#x2F;替代 2024-03-29 <a href="/2024/03/29/2024-03-29-%E5%8F%8C%E5%B1%82%E6%9D%83%E9%87%8D%E8%B0%83%E5%BA%A6%E5%88%86%E5%B1%82%E6%97%B6%E9%97%B4%E8%BD%AE/">《双层权重调度：借鉴分层时间轮思想的业务调度实践》</a>；时间线与调度口径以本文为准。</p>
-</blockquote>
-<p>新任务、待重试任务和扫尾任务的处理节奏不同。我们让三组 Job 按状态和固定频率扫描任务表，单个任务的下次执行时间写在 <code>next_retry_time</code>。这是<a href="/2024/03/29/2024-03-29-%E5%8F%8C%E5%B1%82%E6%9D%83%E9%87%8D%E8%B0%83%E5%BA%A6%E5%88%86%E5%B1%82%E6%97%B6%E9%97%B4%E8%BD%AE/">早期调度记录</a>之后整理的现行口径。</p>
+                <p>新任务、待重试任务和扫尾任务的处理节奏不同。我们让三组 Job 按状态和固定频率扫描任务表，单个任务的下次执行时间写在 <code>next_retry_time</code>。本文按现行实现整理，早期雏形见 2024 年 3 月的<a href="/2024/03/29/2024-03-29-%E5%8F%8C%E5%B1%82%E6%9D%83%E9%87%8D%E8%B0%83%E5%BA%A6%E5%88%86%E5%B1%82%E6%97%B6%E9%97%B4%E8%BD%AE/">《双层权重调度》</a>。</p>
 <h2 id="一、要解决的问题"><a href="#一、要解决的问题" class="headerlink" title="一、要解决的问题"></a>一、要解决的问题</h2><p>订单中台几十个同步任务（下单、发货、回传、对账……），状态多样（INIT 待处理 &#x2F; WAIT 等待 &#x2F; FAIL 失败重试），挂在 XXL-Job 上。三个痛点：</p>
 <ol>
 <li><strong>新任务要尽快被处理</strong>（下单不能等 5 分钟）；</li>

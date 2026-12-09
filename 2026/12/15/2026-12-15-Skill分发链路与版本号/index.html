@@ -21,14 +21,14 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
-    <meta name="description" content="一个 Skill 从私有正本到宿主生效，中间有三份副本：私有源、公开分发、安装目录。改错一份，宿主行为就不一样。这篇讲这条链路、每个 Skill 独立的版本号，以及配置为什么不能跟着 Skill 一起被覆盖。">
+    <meta name="description" content="一个 Skill 从私有源到宿主生效会经历私有正本、公开分发与安装目录三份副本，改错一处就会静默偏离。拆解三层分发链路、单 Skill 独立版本号，以及用户配置与代码目录的隔离方案。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Skill 分发链路与版本号">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2026/12/15/2026-12-15-Skill%E5%88%86%E5%8F%91%E9%93%BE%E8%B7%AF%E4%B8%8E%E7%89%88%E6%9C%AC%E5%8F%B7/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="一个 Skill 从私有正本到宿主生效，中间有三份副本：私有源、公开分发、安装目录。改错一份，宿主行为就不一样。这篇讲这条链路、每个 Skill 独立的版本号，以及配置为什么不能跟着 Skill 一起被覆盖。">
+<meta property="og:description" content="一个 Skill 从私有源到宿主生效会经历私有正本、公开分发与安装目录三份副本，改错一处就会静默偏离。拆解三层分发链路、单 Skill 独立版本号，以及用户配置与代码目录的隔离方案。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
 <meta property="article:published_time" content="2026-12-15T12:47:11.000Z">
@@ -376,7 +376,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -523,7 +523,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -681,11 +681,11 @@
             
               <div class="markdown-body">
                 
-                <p>一个 Skill 从“写出来”到“在宿主里生效”，中间不是一份文件，而是三份：</p>
+                <p>一个 Skill 从写出来到在宿主里生效，实际会落成三份副本：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">私有正本：自己维护的源仓库<br>公开分发：审核/脱敏后的公开仓库<br>安装副本：宿主目录或管理工具里的那份<br></code></pre></td></tr></table></figure>
 
-<p>三份副本的职责不同。改错一份，宿主行为就不一样；而且这种差异往往不会报错，只会表现为“为什么这个宿主不按规则走”。</p>
-<h2 id="一、链路：正本-→-公开-→-安装"><a href="#一、链路：正本-→-公开-→-安装" class="headerlink" title="一、链路：正本 → 公开 → 安装"></a>一、链路：正本 → 公开 → 安装</h2><p>比较稳的链路是：</p>
+<p>三份副本职责不同。改错一处，宿主行为就会偏离；而且这种差异往往不报错，只表现为“为什么这个宿主不按规则走”。</p>
+<h2 id="一、链路：正本-→-公开-→-安装"><a href="#一、链路：正本-→-公开-→-安装" class="headerlink" title="一、链路：正本 → 公开 → 安装"></a>一、链路：正本 → 公开 → 安装</h2><p>完整流转链路如下：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs text">私有正本<br>  → 审核、脱敏、白名单导出<br>  → 公开分发仓库<br>  → 管理工具拉取<br>  → 同步到各宿主目录<br></code></pre></td></tr></table></figure>
 
 <p>每一步都有边界：</p>
@@ -700,13 +700,13 @@
 <figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs yaml"><span class="hljs-meta">---</span><br><span class="hljs-attr">name:</span> <span class="hljs-string">some-skill</span><br><span class="hljs-attr">version:</span> <span class="hljs-number">0.2</span><span class="hljs-number">.1</span><br><span class="hljs-meta">---</span><br></code></pre></td></tr></table></figure>
 
 <p>原因是 Skill 的更新节奏不同：有的天天改，有的几个月不动。如果全仓库共用一个版本，无法判断“这个 Skill 到底有没有更新”。</p>
-<p>一个可用的规则是：</p>
+<p>版本号约定可以按改动影响面划分：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs text">0.x：还在草稿/快速迭代<br>1.0：接口和触发边界基本稳定<br>patch：修文案、修错别字、补边界<br>minor：新增步骤/参考，行为有变化<br>major：触发条件或输出契约破坏性变化<br></code></pre></td></tr></table></figure>
 
 <p>版本号写在哪里？写在 <code>SKILL.md</code> 的 frontmatter，随 Skill 一起分发。管理工具和公开仓库都以它为准。</p>
 <p>不要用“提交次数”或“更新时间”代替版本号。宿主不读提交历史，它只读 Skill 内容。</p>
 <h2 id="三、配置与-Skill-分离"><a href="#三、配置与-Skill-分离" class="headerlink" title="三、配置与 Skill 分离"></a>三、配置与 Skill 分离</h2><p>很多 Skill 需要用户配置：站点目录、项目路径、账号别名。这些配置<strong>不能放在 Skill 目录里</strong>，否则更新 Skill 时会被覆盖。</p>
-<p>比较稳的做法是：</p>
+<p>目录职责直接拆开：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">Skill 目录：代码/说明/模板<br>用户配置：XDG 配置目录或项目内独立文件<br></code></pre></td></tr></table></figure>
 
 <p>首次使用时：</p>
@@ -724,7 +724,7 @@
 <li>正本新增了 Skill，公开白名单没加；</li>
 <li>公开仓库的依赖清单少了某个 Skill，安装后运行失败。</li>
 </ul>
-<p>所以导出不是“复制文件”，而是一个有校验的流程：</p>
+<p>所以导出不能只做文件拷贝，还要跑一遍前置校验：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text">白名单：哪些 Skill 允许公开<br>依赖闭包：被引用的 Skill 一起导出<br>扁平化：公开仓库的目录结构统一<br>README 同步：安装说明、版本、能力清单<br></code></pre></td></tr></table></figure>
 
 <p>导出后要验证：</p>
@@ -759,7 +759,7 @@
 <li><strong>版本号跟着 Skill 走</strong>：每个 Skill 独立，写在 frontmatter；</li>
 <li><strong>配置与代码分离</strong>：更新 Skill 不覆盖用户配置。</li>
 </ol>
-<p>这条链路的价值不是“方便安装”，而是<strong>可追溯</strong>：任意一个宿主里的行为，都能对应到某个版本、某份正本、某次导出。</p>
+<p>这条链路真正解决的是<strong>可追溯性</strong>：任意宿主里的异常表现，都能一路对回具体版本号、某次导出和对应的正本提交。</p>
 
                 
               </div>

@@ -21,7 +21,7 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
     <meta name="description" content="你负责的订单表，从一开始的几千行，到几十万，再到几千万。头一年，加索引、SQL优化都还顶得住。第二年，某个促销日之后，库房主管给你打电话：&quot;系统卡了，捡货单刷不出来。&quot; 你登上运维平台一看，MySQL的CPU一直在80%以上，磁盘已经用了460GB。再看那张t_order表，1.2亿行。">
 <meta property="og:type" content="article">
@@ -377,7 +377,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -524,7 +524,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -761,7 +761,7 @@
 <li><strong>虚拟分片</strong>：先分1000个逻辑片，10个物理节点各分100个。扩容时移动一些逻辑片到新节点</li>
 <li><strong>定期rebalance</strong>：容忍一定程度的不均衡，在维护窗口做数据迁移</li>
 </ul>
-<h2 id="四、实战推演：1-17亿行的决策链"><a href="#四、实战推演：1-17亿行的决策链" class="headerlink" title="四、实战推演：1.17亿行的决策链"></a>四、实战推演：1.17亿行的决策链</h2><p>这里用我经历过的电商场景做一个推演：<strong>130万日订单（历史峰值口径，主口径见订单中台系列）。</strong></p>
+<h2 id="四、实战推演：1-17亿行的决策链"><a href="#四、实战推演：1-17亿行的决策链" class="headerlink" title="四、实战推演：1.17亿行的决策链"></a>四、实战推演：1.17亿行的决策链</h2><p>这里以早年大促峰值约 <strong>130 万日订单</strong>的电商场景做一个推演：</p>
 <h3 id="第一阶段：什么都不做"><a href="#第一阶段：什么都不做" class="headerlink" title="第一阶段：什么都不做"></a>第一阶段：什么都不做</h3><p>起始状态：一张<code>t_order</code>单表。索引整齐，SQL规范，Buffer Pool配到了128GB。数据开始累积。</p>
 <h3 id="第二阶段：时间维度拆分（按天分区）"><a href="#第二阶段：时间维度拆分（按天分区）" class="headerlink" title="第二阶段：时间维度拆分（按天分区）"></a>第二阶段：时间维度拆分（按天分区）</h3><p>MySQL 5.5+支持Range分区。可以按<code>create_time</code>做日分区：</p>
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-keyword">ALTER TABLE</span> t_order <span class="hljs-keyword">PARTITION</span> <span class="hljs-keyword">BY</span> <span class="hljs-keyword">RANGE</span> (TO_DAYS(create_time)) (<br>    <span class="hljs-keyword">PARTITION</span> p20260101 <span class="hljs-keyword">VALUES</span> LESS THAN (TO_DAYS(<span class="hljs-string">&#x27;2024-01-02&#x27;</span>)),<br>    <span class="hljs-keyword">PARTITION</span> p20260102 <span class="hljs-keyword">VALUES</span> LESS THAN (TO_DAYS(<span class="hljs-string">&#x27;2024-01-03&#x27;</span>)),<br>    <span class="hljs-comment">-- ...</span><br>);<br></code></pre></td></tr></table></figure>

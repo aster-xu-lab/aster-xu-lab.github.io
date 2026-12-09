@@ -21,7 +21,7 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
     <meta name="description" content="一次只读代码扫描，在资金链路里找到几类重复出现的问题：余额读改写没有版本、退款可以重复全额、回调不校验金额、结算批次不在事务里。它们不是同一个 bug，而是同一套缺口的四种表现。">
 <meta property="og:type" content="article">
@@ -376,7 +376,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -523,7 +523,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -684,7 +684,7 @@
                 <p>一次只读代码扫描，在资金链路里找到几类问题。它们看起来分散：提现、退款、支付回调、结算，各是各的模块；但往下看，是同一套缺口的四种表现：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text">资金变更缺少原子更新<br>状态流转缺少 CAS<br>外部输入缺少金额/币种校验<br>批处理缺少事务边界<br></code></pre></td></tr></table></figure>
 
-<p>这篇按这四类讲，不针对某个具体系统。文中的表名、字段名都做了抽象。</p>
+<p>下文按这四类模式展开（表名与字段名已做通用化处理）。</p>
 <h2 id="一、提现：余额读改写没有版本"><a href="#一、提现：余额读改写没有版本" class="headerlink" title="一、提现：余额读改写没有版本"></a>一、提现：余额读改写没有版本</h2><p>提现的核心动作是：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">读可提现余额 → 校验是否足够 → 扣减 → 落提现单<br></code></pre></td></tr></table></figure>
 
@@ -703,7 +703,7 @@
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">用户提交售后 → 审核 → 发起退款 → 渠道退款 → 回调确认<br></code></pre></td></tr></table></figure>
 
 <p>如果提交时没有校验“该订单明细是否已有活跃售后”，退款金额又固定取明细实付金额，那么同一件商品可以多次申请、多次全额退款。</p>
-<p>修法不是加一个 if，而是加约束：</p>
+<p>必须在入口与状态流转上同时加硬约束：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">同一订单明细，同一时间只允许一个活跃售后<br>退款金额累计不得超过实付金额<br>退款请求要有业务唯一号，渠道侧按唯一号幂等<br></code></pre></td></tr></table></figure>
 
 <p>这三条分别对应：入口唯一、金额上限、渠道幂等。少任何一条，都可能在并发或重试下重复出金。</p>

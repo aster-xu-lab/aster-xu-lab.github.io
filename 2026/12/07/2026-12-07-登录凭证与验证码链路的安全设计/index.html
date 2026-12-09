@@ -21,14 +21,14 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
-    <meta name="description" content="一个&quot;用 userId 加时间戳算 MD5&quot;的 token 生成方式，看起来能保证唯一，实际可预测。验证码链路也有类似问题：两个 key 都存邮箱、userId 可以被当成 code。这篇讲凭证生成、验证码绑定和失败语义三件事。">
+    <meta name="description" content="用 userId 加时间戳算 MD5 的会话凭证看似唯一、实则可枚举；密码重置验证码若未与用户身份强绑定也会被串用。拆解凭证随机性、验证码绑定、统一失败语义与回调 fail-closed 设计。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="登录凭证与验证码链路的安全设计">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2026/12/07/2026-12-07-%E7%99%BB%E5%BD%95%E5%87%AD%E8%AF%81%E4%B8%8E%E9%AA%8C%E8%AF%81%E7%A0%81%E9%93%BE%E8%B7%AF%E7%9A%84%E5%AE%89%E5%85%A8%E8%AE%BE%E8%AE%A1/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="一个&quot;用 userId 加时间戳算 MD5&quot;的 token 生成方式，看起来能保证唯一，实际可预测。验证码链路也有类似问题：两个 key 都存邮箱、userId 可以被当成 code。这篇讲凭证生成、验证码绑定和失败语义三件事。">
+<meta property="og:description" content="用 userId 加时间戳算 MD5 的会话凭证看似唯一、实则可枚举；密码重置验证码若未与用户身份强绑定也会被串用。拆解凭证随机性、验证码绑定、统一失败语义与回调 fail-closed 设计。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
 <meta property="article:published_time" content="2026-12-07T12:35:41.000Z">
@@ -376,7 +376,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -523,7 +523,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -743,13 +743,12 @@
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text">密钥为空 → 拒绝，并告警<br>签名不匹配 → 拒绝<br>时间戳超出窗口 → 拒绝<br>事件 ID 已处理 → 幂等返回成功，不重复入账<br></code></pre></td></tr></table></figure>
 
 <p>回调是外部输入，必须假设它可能被伪造、重放、篡改。签名只解决“来源”，还要解决“时效”和“重复”。</p>
-<h2 id="五、旧凭证怎么迁移"><a href="#五、旧凭证怎么迁移" class="headerlink" title="五、旧凭证怎么迁移"></a>五、旧凭证怎么迁移</h2><p>改 token 生成方式时，会遇到旧 token 还在有效期的问题。</p>
-<p>比较稳的做法是：</p>
+<h2 id="五、旧凭证怎么迁移"><a href="#五、旧凭证怎么迁移" class="headerlink" title="五、旧凭证怎么迁移"></a>五、旧凭证怎么迁移</h2><p>改 token 生成方式时，会遇到存量旧 token 仍在有效期内的过渡期：</p>
 <ol>
-<li>新 token 用新算法生成；</li>
-<li>旧 token 在有效期内仍可校验，但不再续期；</li>
-<li>过期后自然淘汰；</li>
-<li>不为了兼容旧 token 保留“从 userId 推导”的分支。</li>
+<li>新 token 全部切到新算法生成；</li>
+<li>旧 token 在剩余有效期内允许验过，但不再续期；</li>
+<li>到期后自然淘汰；</li>
+<li>不为兼容旧版而长期保留“从 userId 推导”的分支。</li>
 </ol>
 <p>如果业务允许，也可以直接让旧 token 失效，要求重新登录。关键是<strong>明确迁移窗口</strong>，不要长期双轨。</p>
 <h2 id="六、边界"><a href="#六、边界" class="headerlink" title="六、边界"></a>六、边界</h2><ul>

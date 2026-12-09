@@ -21,7 +21,7 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
     <meta name="description" content="从订单中台和仓储系统的 93 个同步 Handler 中抽取执行模板，说明 SyncTask 对 DAG 编排、调度复用、任务级退避与后继触发的取舍。">
 <meta property="og:type" content="article">
@@ -376,7 +376,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -523,7 +523,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -643,7 +643,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          2.1k 字
+          2k 字
         
       </span>
     
@@ -681,11 +681,8 @@
             
               <div class="markdown-body">
                 
-                <blockquote>
-<p>本文更新&#x2F;替代 2024-03-22 <a href="/2024/03/22/2024-03-22-%E6%94%BE%E5%BC%83DAG%E9%80%89%E6%8B%A9Choreography/">《放弃 DAG：为什么我用 afterExecute 埋点替代了编排引擎》</a> 和 2024-03-01 <a href="/2024/03/01/2024-03-01-sync-task-engine-design/">《轻量级业务任务编排引擎 SyncTask Engine 设计手记》</a>；时间线与统计口径以本文为准。</p>
-</blockquote>
-<p>订单中台有 49 个同步 Handler，仓储系统有 44 个。两边都要拉取、校验、落库和记录失败。公共部分可以抽成引擎，少量有依赖的任务仍需要明确下一步怎么触发。</p>
-<p>早期方案见<a href="/2024/03/22/2024-03-22-%E6%94%BE%E5%BC%83DAG%E9%80%89%E6%8B%A9Choreography/">执行链设计</a>和<a href="/2024/03/01/2024-03-01-sync-task-engine-design/">引擎设计手记</a>。</p>
+                <p>订单中台有 49 个同步 Handler，仓储系统有 44 个。两边都要拉取、校验、落库和记录失败。公共部分可以抽成引擎，少量有依赖的任务仍需要明确下一步怎么触发。</p>
+<p>本文基于 2026 年现行实现整理，早期方案可参考 2024 年 3 月的<a href="/2024/03/22/2024-03-22-%E6%94%BE%E5%BC%83DAG%E9%80%89%E6%8B%A9Choreography/">《放弃 DAG》</a>与<a href="/2024/03/01/2024-03-01-sync-task-engine-design/">《引擎设计手记》</a>。</p>
 <h2 id="一、两套-Handler-的公共部分"><a href="#一、两套-Handler-的公共部分" class="headerlink" title="一、两套 Handler 的公共部分"></a>一、两套 Handler 的公共部分</h2><p>订单中台和仓储系统都有大量”对异构下游同步”的任务：取参 → 拉数 → 加锁 → 执行业务 → 更新状态，两套系统的主干流程相同，业务规则留在各自的 Handler。</p>
 <p><strong>解法不是”再写一套”，是抽离引擎</strong>：把重复的执行逻辑抽成 SyncTask Engine，业务方只实现 Handler，其余用默认。</p>
 <h2 id="二、评估过的-6-个开源方案"><a href="#二、评估过的-6-个开源方案" class="headerlink" title="二、评估过的 6 个开源方案"></a>二、评估过的 6 个开源方案</h2><p>动手前评估了 6 个方案，各有各的”不适配”：</p>
@@ -786,7 +783,7 @@
 </tr>
 </tbody></table>
 <p>接入方通过 <code>@ConditionalOnMissingBean</code> 零配置覆盖默认实现——<strong>引擎核心不动，扩展可插拔</strong>。</p>
-<h2 id="六、复盘：这个设计值不值"><a href="#六、复盘：这个设计值不值" class="headerlink" title="六、复盘：这个设计值不值"></a>六、复盘：这个设计值不值</h2><p>新任务接入集中在 Handler、配置和表结构，不必分别维护调度和执行主干。早期复盘里用过「数天到数小时」的估算，未保留统一的任务类型和耗时对照。</p>
+<h2 id="六、复盘：这个设计值不值"><a href="#六、复盘：这个设计值不值" class="headerlink" title="六、复盘：这个设计值不值"></a>六、复盘：这个设计值不值</h2><p>新任务接入集中在 Handler、配置和表结构，不必分别维护调度和执行主干。早期曾体感接入工期从数天缩短到数小时，但因任务复杂度差异大，没有做严格的同类型工时统计。</p>
 <p><strong>取舍</strong>：SyncTask 是 Temporal 的能力子集——没有持久化工作流、没有内置 DAG。但<strong>场景匹配度更高、运维成本更低</strong>。复用已有调度器和任务表省去了独立编排服务的运维，任务状态和关联关系仍由业务侧维护。</p>
 
                 

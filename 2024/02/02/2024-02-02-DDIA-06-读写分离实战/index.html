@@ -21,7 +21,7 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
     <meta name="description" content="订单中心读写分离实战：从慢SQL拖垮主库到ShardingSphere-JDBC落地的完整记录，包含路由设计、延迟监控、迁移流程。">
 <meta property="og:type" content="article">
@@ -375,7 +375,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -522,7 +522,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -686,7 +686,7 @@
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-comment">-- 后台导出一个月的订单明细，关联订单、订单项、退款单、物流单</span><br><span class="hljs-keyword">SELECT</span> o.<span class="hljs-operator">*</span>, oi.<span class="hljs-operator">*</span>, r.<span class="hljs-operator">*</span>, l.<span class="hljs-operator">*</span><br><span class="hljs-keyword">FROM</span> t_order o<br><span class="hljs-keyword">LEFT</span> <span class="hljs-keyword">JOIN</span> t_order_item oi <span class="hljs-keyword">ON</span> o.order_id <span class="hljs-operator">=</span> oi.order_id<br><span class="hljs-keyword">LEFT</span> <span class="hljs-keyword">JOIN</span> t_refund r <span class="hljs-keyword">ON</span> o.order_id <span class="hljs-operator">=</span> r.order_id<br><span class="hljs-keyword">LEFT</span> <span class="hljs-keyword">JOIN</span> t_logistics l <span class="hljs-keyword">ON</span> o.order_id <span class="hljs-operator">=</span> l.order_id<br><span class="hljs-keyword">WHERE</span> o.create_time <span class="hljs-keyword">BETWEEN</span> <span class="hljs-string">&#x27;2024-06-01&#x27;</span> <span class="hljs-keyword">AND</span> <span class="hljs-string">&#x27;2024-06-30&#x27;</span><br>  <span class="hljs-keyword">AND</span> o.status <span class="hljs-keyword">IN</span> (<span class="hljs-number">10</span>, <span class="hljs-number">20</span>, <span class="hljs-number">30</span>, <span class="hljs-number">40</span>, <span class="hljs-number">50</span>)<br><span class="hljs-keyword">ORDER</span> <span class="hljs-keyword">BY</span> o.create_time <span class="hljs-keyword">DESC</span>;<br></code></pre></td></tr></table></figure>
 
 <p>这条 SQL 在主库上一执行，直接锁住大量行，导致后面的写入操作全部排队。下单接口变得不可用，用户看到的是：点击提交订单，转圈 10 秒，要么超时，要么”库存不足”的假报错。</p>
-<p>问题的本质很清晰：<strong>我们只有一个主库，所有的读和写都在同一个 MySQL 实例上</strong>。虽然日常写入 QPS 只有 500 左右（日订单峰值 130 万，历史峰值口径，主口径见订单中台系列；高峰期也才 ~1000 write QPS），主库本身的写入能力绰绰有余。但那些慢 SQL、报表查询、后台对账任务，都会直接跑在主库上，跟写入抢 CPU、抢 IO、抢连接池。写得再快，被一条慢查询堵住了也是白搭。</p>
+<p>问题的本质很清晰：<strong>我们只有一个主库，所有的读和写都在同一个 MySQL 实例上</strong>。虽然日常写入 QPS 只有 500 左右（早年大促峰值约 130 万日订单，高峰期也才 ~1000 write QPS），主库本身的写入能力绰绰有余。但那些慢 SQL、报表查询、后台对账任务，都会直接跑在主库上，跟写入抢 CPU、抢 IO、抢连接池。写得再快，被一条慢查询堵住了也是白搭。</p>
 <p>DDIA 第 6 章讲复制的时候，开篇就强调了一个核心原则：<strong>读写分离是整个复制体系最常见的应用方式之一</strong>。我们问题的答案，也正在这里。</p>
 <h2 id="二、读写分离的正确认知：不是写扛不住，是读坑了写"><a href="#二、读写分离的正确认知：不是写扛不住，是读坑了写" class="headerlink" title="二、读写分离的正确认知：不是写扛不住，是读坑了写"></a>二、读写分离的正确认知：不是写扛不住，是读坑了写</h2><p>很多团队做读写分离，是因为写入 QPS 太高——双十一那种场景，单库写确实扛不住。但对我们这种日订单峰值 130 万的中台场景来说，写 QPS 并不是瓶颈。</p>
 <p>真正的瓶颈是 <strong>读写的资源竞争</strong>。看一组数据就很清楚：</p>

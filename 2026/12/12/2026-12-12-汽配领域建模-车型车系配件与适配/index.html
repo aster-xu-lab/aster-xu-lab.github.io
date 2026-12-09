@@ -21,14 +21,14 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
-    <meta name="description" content="汽配电商的主数据不是&quot;商品-订单&quot;这么简单：车型、车系、配置、年款，配件、SKU、OE 号、MPN，再加上一层适配关系。字段名字相近、粒度不同，是这类系统最常见的建模陷阱。这篇按通用行业模型梳理。">
+    <meta name="description" content="汽配主数据除了商品本身，还涉及品牌、车系、配置、年款，以及配件、SKU、OE 号、MPN 与带限定条件的适配关系。梳理常见行业建模拆分与易踩的粒度陷阱。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="汽配领域建模：车型、车系、配件与适配">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2026/12/12/2026-12-12-%E6%B1%BD%E9%85%8D%E9%A2%86%E5%9F%9F%E5%BB%BA%E6%A8%A1-%E8%BD%A6%E5%9E%8B%E8%BD%A6%E7%B3%BB%E9%85%8D%E4%BB%B6%E4%B8%8E%E9%80%82%E9%85%8D/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="汽配电商的主数据不是&quot;商品-订单&quot;这么简单：车型、车系、配置、年款，配件、SKU、OE 号、MPN，再加上一层适配关系。字段名字相近、粒度不同，是这类系统最常见的建模陷阱。这篇按通用行业模型梳理。">
+<meta property="og:description" content="汽配主数据除了商品本身，还涉及品牌、车系、配置、年款，以及配件、SKU、OE 号、MPN 与带限定条件的适配关系。梳理常见行业建模拆分与易踩的粒度陷阱。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
 <meta property="article:published_time" content="2026-12-12T13:23:37.000Z">
@@ -376,7 +376,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -523,7 +523,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -654,7 +654,7 @@
         
         
         
-          17 分钟
+          16 分钟
         
       </span>
     
@@ -685,7 +685,7 @@
 <p>于是模型里不只有商品，还有：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">车型 / 车系 / 配置 / 年款<br>配件 / SKU / OE 号 / MPN<br>适配关系（Fitment）<br></code></pre></td></tr></table></figure>
 
-<p>这些词经常被混用，字段名也很像，但粒度不同。这篇按通用行业模型梳理，不针对某一家公司的落地方案。</p>
+<p>这些词经常混用，字段名也很像，但业务粒度不同。下文按通用行业模型拆解。</p>
 <h2 id="一、车型不是一行数据"><a href="#一、车型不是一行数据" class="headerlink" title="一、车型不是一行数据"></a>一、车型不是一行数据</h2><p>“车型”至少有四个层次：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text">品牌（Make）<br>车系（Series / Model）<br>配置（Configuration / Trim）<br>年款（Year）<br></code></pre></td></tr></table></figure>
 
@@ -703,7 +703,7 @@
 <li>一个 OE 号可能对应多个品牌&#x2F;制造商的 MPN；</li>
 <li>同一个 OE 号，不同卖家的 SKU 不同。</li>
 </ul>
-<p>所以不能用 SKU 当“配件唯一标识”，也不能假设 OE 号和 MPN 一一对应。比较稳的结构是：</p>
+<p>所以不能拿 SKU 当配件唯一标识，也不能假设 OE 号和 MPN 一一对应。通常拆成三层表：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">part            配件主数据（可挂 OE/MPN）<br>part_identifier 标识表（type: OE / MPN / SKU，value: 号码）<br>sku             卖家维度的可售单元<br></code></pre></td></tr></table></figure>
 
 <p>这样“同一个配件，不同卖家不同 SKU”和“一个 SKU 对应多个 OE 号”都能表达。</p>
@@ -730,7 +730,7 @@
 <p>常见做法是：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">product.front_category_id<br>product.back_category_id<br>category_mapping（前台 ↔ 后台，带版本）<br></code></pre></td></tr></table></figure>
 
-<p>映射表本身也是数据资产，有版本和裁决状态（见另一篇）。</p>
+<p>映射表本身也是数据资产，有版本和裁决状态（见<a href="/2026/12/12/2026-12-12-%E7%B1%BB%E7%9B%AE%E6%98%A0%E5%B0%84%E8%A1%A8%E6%98%AF%E6%95%B0%E6%8D%AE%E8%B5%84%E4%BA%A7%E4%B8%8D%E6%98%AF%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6/">《类目映射表是数据资产，不是配置文件》</a>）。</p>
 <h2 id="五、常见建模陷阱"><a href="#五、常见建模陷阱" class="headerlink" title="五、常见建模陷阱"></a>五、常见建模陷阱</h2><ol>
 <li><strong>把“车型”当一个字段。</strong> 品牌、车系、配置、年款混在一起，后面无法按年款筛适配。</li>
 <li><strong>把 SKU 当配件唯一标识。</strong> 同一配件多卖家多 SKU，统计和替换关系会乱。</li>
@@ -739,13 +739,12 @@
 <li><strong>前后台类目混用。</strong> 展示类目变了，属性模板也跟着变，运营和商品数据对不上。</li>
 <li><strong>没有来源字段。</strong> 不知道适配数据来自平台、供应商还是人工，无法做质量分级。</li>
 </ol>
-<h2 id="六、边界"><a href="#六、边界" class="headerlink" title="六、边界"></a>六、边界</h2><ul>
-<li>这是行业通用模型，不是某家公司现有表结构；落地时要按实际数据源和平台规则调整。</li>
+<h2 id="六、落地注意事项"><a href="#六、落地注意事项" class="headerlink" title="六、落地注意事项"></a>六、落地注意事项</h2><ul>
+<li>上述为行业通用模型，落地时需结合实际数据源与平台规则调整。</li>
 <li>不同平台对车型&#x2F;配件的颗粒度不同，映射关系可能比模型本身更复杂。</li>
-<li>适配数据的准确性依赖来源，模型只能表达“来源和置信度”，不能保证“装得上”。</li>
-<li>本文不涉及具体公司的表名、字段名和业务规则。</li>
+<li>适配数据的准确性依赖来源，模型只能表达“来源和置信度”，不能保证实物装车一定匹配。</li>
 </ul>
-<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>汽配领域建模的难点，不是表多，而是<strong>同名不同义、同义不同粒度</strong>：</p>
+<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>汽配领域建模真正的难点在于<strong>同名不同义、同义不同粒度</strong>：</p>
 <ul>
 <li>车型要拆成品牌、车系、配置、年款；</li>
 <li>配件要区分 SKU、OE 号、MPN；</li>

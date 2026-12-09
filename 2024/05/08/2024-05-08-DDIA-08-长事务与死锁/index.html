@@ -21,14 +21,14 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
-    <meta name="description" content="长事务是怎么一步步把系统拖垮的？死锁到底怎么排查？乐观锁和悲观锁分别在什么场景下用？本文结合130万日订单峰值（历史口径）的实战，从订单批量处理锁表事故，到扣库存用版本号+CAS，再到SyncTask引擎事务边界设计的V1→V2修复，完整还原事务踩坑与自救的全过程。">
+    <meta name="description" content="结合早年大促 130 万日订单峰值的场景，从订单批处理锁表事故、库存扣减版本号 CAS，到 SyncTask 事务边界的修复，还原长事务与死锁的排查治理过程。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="DDIA-08-事务不是万能的：长事务、死锁与乐观锁实战经验">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2024/05/08/2024-05-08-DDIA-08-%E9%95%BF%E4%BA%8B%E5%8A%A1%E4%B8%8E%E6%AD%BB%E9%94%81/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="长事务是怎么一步步把系统拖垮的？死锁到底怎么排查？乐观锁和悲观锁分别在什么场景下用？本文结合130万日订单峰值（历史口径）的实战，从订单批量处理锁表事故，到扣库存用版本号+CAS，再到SyncTask引擎事务边界设计的V1→V2修复，完整还原事务踩坑与自救的全过程。">
+<meta property="og:description" content="结合早年大促 130 万日订单峰值的场景，从订单批处理锁表事故、库存扣减版本号 CAS，到 SyncTask 事务边界的修复，还原长事务与死锁的排查治理过程。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/6c62fcb0a8185361d33f0a0f0342052a.png">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/705404a46c0aa67caa0a65d9182c786f.png">
@@ -380,7 +380,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -527,7 +527,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -691,7 +691,7 @@
 
 <p>这个事务涵盖了数据库操作、HTTP调用、MQ发送，执行一次至少3-5秒。看起来一切正常地对吗？「原子性」保证了任何一个环节失败就回滚，逻辑上没毛病。</p>
 <p>但你猜生产环境会怎么样？</p>
-<p>在日订单峰值130万（历史峰值口径，主口径见订单中台系列）、QPS 8000的场景下，这个「完美事务」会在三小时内把数据库连接池打满，然后整个订单服务开始拒绝服务 —— 不是哪个组件坏了，就是「事务写得太长」这一个问题。</p>
+<p>在大促峰值约 130 万日订单、压测 QPS 8000 的场景下，这个「完美事务」会在三小时内把数据库连接池打满，然后整个订单服务开始拒绝服务 —— 不是哪个组件坏了，就是「事务写得太长」这一个问题。</p>
 <p>这就是我这篇文章要说的：<strong>事务不是万能膏药。用得不对，事务本身会成为系统雪崩的起点。</strong></p>
 <p>本文会从长事务的危害开始，讲到死锁的形成与排查，再到乐观锁和悲观锁的实战选型，最后总结事务边界设计的原则。读完你会明白：写对事务，不是知道ACID四个字母就够了。</p>
 <hr>

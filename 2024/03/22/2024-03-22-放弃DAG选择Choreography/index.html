@@ -21,7 +21,7 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
     <meta name="description" content="同步任务引擎中有一个高频场景：订单同步完成后需要自动触发库存同步，库存同步完成后触发物流同步。这是一个典型的链式依赖。 遇到链式依赖，99% 的工程师第一反应是：&quot;用 DAG 编排引擎啊！&quot; 我最初也是这样想的。">
 <meta property="og:type" content="article">
@@ -376,7 +376,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -523,7 +523,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -643,7 +643,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          3.5k 字
+          3.4k 字
         
       </span>
     
@@ -818,11 +818,11 @@
 <li><strong>需要流程级别的超时和补偿</strong>（不是单个步骤的超时）</li>
 </ol>
 <p>我们的场景（11 个 Handler、静态链式、半年一改）恰好是 Choreography 的甜点区。</p>
-<h3 id="七、面试话术：如何讲好这个决策"><a href="#七、面试话术：如何讲好这个决策" class="headerlink" title="七、面试话术：如何讲好这个决策"></a>七、面试话术：如何讲好这个决策</h3><p>如果面试官问”你们怎么不做 DAG”，可以这样回答：</p>
+<h3 id="七、如何一句话复盘这个决策"><a href="#七、如何一句话复盘这个决策" class="headerlink" title="七、如何一句话复盘这个决策"></a>七、如何一句话复盘这个决策</h3><p>当被追问”为什么没有直接上 DAG 编排引擎”时，核心判断可以浓缩为三层：</p>
 <blockquote>
-<p>我评估了 Temporal、Conductor、nFlow 等 6 个方案，核心判断是：场景不匹配。我们的同步链只有 11 个 Handler，链的结构半年不变。引入 DAG 编排引擎相当于为 11 个步骤维护一个额外的分布式系统，投入产出比不成比例。</p>
-<p>我选择了 Choreography 模式——afterExecute 埋点 + sync_task 表的 context 字段作为事件载体。每个 Handler 完成后在 context 里标记信号，下一个 Handler 自发响应。</p>
-<p>零引擎、零 DSL、零维护成本。这不是说 DAG 不好——如果步骤数到 30+ 或者需要可视化编排，我会选 Temporal。做架构就是选最适合当前场景的方案，而不是选最酷的方案。</p>
+<p>评估过 Temporal、Conductor、nFlow 等 6 个方案后，结论是场景不匹配。当时同步链只有 11 个 Handler，拓扑半年不变；引入独立 DAG 引擎相当于为 11 个固定步骤额外维护一套分布式系统，投入产出不成比例。</p>
+<p>因此选了 Choreography 模式——用 <code>afterExecute</code> 埋点配合 <code>sync_task</code> 表的 <code>context</code> 字段传递信号，前序 Handler 完成后标记后继事件，下一轮调度自发拉起。</p>
+<p>这不是否定 DAG：如果步骤数膨胀到 30+ 或需要运营侧可视化编排，独立编排引擎才有正收益。架构选型看的是当前约束下的维护总成本。</p>
 </blockquote>
 <h3 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h3><p>放弃 DAG 不是放弃编排，而是选择了更轻量的编排模式。架构决策的核心不是”哪个方案更强”，而是”哪个方案最匹配当前场景”。</p>
 <p>如果你也在做类似的技术选型，建议先问自己三个问题：</p>

@@ -21,14 +21,14 @@
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
   <meta name="author" content="AsterXu">
-  <meta name="keywords" content="Java, Hexo, 博客, AsterXu">
+  <meta name="keywords" content="分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
   
-    <meta name="description" content="凌晨 3:00，告警响了。 日报表的批处理跑了 11 分钟还没结束，CPU 使用率飙到 90%。运营同事早上 8 点上班要看昨天的销售日报——这张表必须在凌晨算完。这不是一次两次的事，随着订单量达到 130 万&#x2F;天（历史峰值口径，主口径见订单中台系列），全量扫描的代价正在指数级增长。">
+    <meta name="description" content="大促峰值日订单增至约 130 万后，凌晨全量扫描算销售日报导致 CPU 飙高超时。复盘从应用层全表 JOIN 到离线批处理优化的演进。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="DDIA-11-实战：电商日报表的批处理设计——从MySQL全量扫描到增量快照">
 <meta property="og:url" content="https://aster-xu-lab.github.io/2024/10/05/2024-10-05-DDIA-11-%E6%97%A5%E6%8A%A5%E8%A1%A8%E6%89%B9%E5%A4%84%E7%90%86%E5%AE%9E%E6%88%98/">
 <meta property="og:site_name" content="AsterXu Lab">
-<meta property="og:description" content="凌晨 3:00，告警响了。 日报表的批处理跑了 11 分钟还没结束，CPU 使用率飙到 90%。运营同事早上 8 点上班要看昨天的销售日报——这张表必须在凌晨算完。这不是一次两次的事，随着订单量达到 130 万&#x2F;天（历史峰值口径，主口径见订单中台系列），全量扫描的代价正在指数级增长。">
+<meta property="og:description" content="大促峰值日订单增至约 130 万后，凌晨全量扫描算销售日报导致 CPU 飙高超时。复盘从应用层全表 JOIN 到离线批处理优化的演进。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://aster-xu-lab.github.io/img/default.png">
 <meta property="article:published_time" content="2024-10-05T04:19:57.000Z">
@@ -377,7 +377,7 @@
                 
                   <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                 
-                <span>技能</span>
+                <span>Skills</span>
               </a>
             </li>
           
@@ -524,7 +524,7 @@
                   
                     <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
                   
-                  <span>技能</span>
+                  <span>Skills</span>
                 </div>
               </a>
             </div>
@@ -644,7 +644,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          5.8k 字
+          5.7k 字
         
       </span>
     
@@ -683,12 +683,12 @@
               <div class="markdown-body">
                 
                 <h2 id="一、从一个慢查询说起"><a href="#一、从一个慢查询说起" class="headerlink" title="一、从一个慢查询说起"></a>一、从一个慢查询说起</h2><p>凌晨 3:00，告警响了。</p>
-<p>日报表的批处理跑了 11 分钟还没结束，CPU 使用率飙到 90%。运营同事早上 8 点上班要看昨天的销售日报——这张表必须在凌晨算完。这不是一次两次的事，随着订单量达到 130 万&#x2F;天（历史峰值口径，主口径见订单中台系列），全量扫描的代价正在指数级增长。</p>
+<p>日报表的批处理跑了 11 分钟还没结束，CPU 使用率飙到 90%。运营同事早上 8 点上班要看昨天的销售日报——这张表必须在凌晨算完。这不是一次两次的事，随着大促峰值订单量涨到约 130 万&#x2F;天，全量扫描的代价正在指数级增长。</p>
 <p>问题出在哪？</p>
 <p>最初的日报表设计很朴素：每天凌晨跑一个存储过程——</p>
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-keyword">INSERT INTO</span> report_daily_sales (biz_date, warehouse_id, product_id, total_qty, total_amount)<br><span class="hljs-keyword">SELECT</span> <br>    <span class="hljs-type">DATE</span>(o.pay_time) <span class="hljs-keyword">AS</span> biz_date,<br>    o.warehouse_id,<br>    od.product_id,<br>    <span class="hljs-built_in">SUM</span>(od.qty) <span class="hljs-keyword">AS</span> total_qty,<br>    <span class="hljs-built_in">SUM</span>(od.qty <span class="hljs-operator">*</span> od.unit_price) <span class="hljs-keyword">AS</span> total_amount<br><span class="hljs-keyword">FROM</span> orders o<br><span class="hljs-keyword">JOIN</span> order_detail od <span class="hljs-keyword">ON</span> o.id <span class="hljs-operator">=</span> od.order_id<br><span class="hljs-keyword">WHERE</span> o.status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PAID&#x27;</span><br>  <span class="hljs-keyword">AND</span> <span class="hljs-type">DATE</span>(o.pay_time) <span class="hljs-operator">=</span> CURDATE() <span class="hljs-operator">-</span> <span class="hljs-type">INTERVAL</span> <span class="hljs-number">1</span> <span class="hljs-keyword">DAY</span><br><span class="hljs-keyword">GROUP</span> <span class="hljs-keyword">BY</span> biz_date, o.warehouse_id, od.product_id;<br></code></pre></td></tr></table></figure>
 
-<p>每天 SELECT 全量订单表（JOIN 订单详情、商品、用户、仓库），在 Java 应用层聚合计算后写入报表。逻辑简单直观，但当峰值日订单量从 10 万涨到 130 万（历史口径），这个”简单直观”就变成了灾难现场。</p>
+<p>每天 SELECT 全量订单表（JOIN 订单详情、商品、用户、仓库），在 Java 应用层聚合计算后写入报表。逻辑简单直观，但当大促峰值日订单量从 10 万涨到约 130 万，这个”简单直观”就变成了灾难现场。</p>
 <h2 id="二、问题拆解：全量扫描为什么不可持续"><a href="#二、问题拆解：全量扫描为什么不可持续" class="headerlink" title="二、问题拆解：全量扫描为什么不可持续"></a>二、问题拆解：全量扫描为什么不可持续</h2><p>先把这个方案的病灶拆开来看。</p>
 <p><strong>第一，全表扫描的成本是 O(n)</strong>。n 是历史总订单数，而不是当天新增订单数。表里累计约 6000 万行，每天却要扫描全部——按峰值日 130 万单估算，绝大部分行跟今天的报表无关。MySQL 的 Buffer Pool 被大量冷数据污染，命中率断崖式下跌。</p>
 <p><strong>第二，批处理跑在主库上</strong>。凌晨 3 点虽然业务低谷，但海外仓订单、异步任务、定时结算仍然在运行。批处理的磁盘 IO 和锁竞争拉高了所有请求的延迟，P99 从 50ms 飙到 200ms。</p>
