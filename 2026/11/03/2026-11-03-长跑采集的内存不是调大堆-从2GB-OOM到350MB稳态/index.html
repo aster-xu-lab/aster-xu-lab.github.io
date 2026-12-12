@@ -724,7 +724,7 @@
 <p>瞬时失败的重试只允许一次，而且必须留在同一个 runtime 里：</p>
 <figure class="highlight ts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs ts"><span class="hljs-keyword">if</span> (!transientRetried &amp;&amp; <span class="hljs-title function_">isTransientEvalFailure</span>(errorCode, errorDetail, step)) &#123;<br>  transientRetried = <span class="hljs-literal">true</span><br>  <span class="hljs-keyword">await</span> <span class="hljs-variable language_">this</span>.<span class="hljs-title function_">delay</span>(<span class="hljs-number">1_000</span>, taskId)<br>  <span class="hljs-keyword">continue</span> urlAttempt<br>&#125;<br></code></pre></td></tr></table></figure>
 
-<p>这一步的收益不是「重试成功」，而是<strong>不要把可恢复的抖动升级成 JVM 重启</strong>。一个 URL 重启一次 JVM，1000 条任务的成本会完全失控。</p>
+<p>这一步的收益不是「重试成功」，而是<strong>避免把可恢复的抖动升级成 JVM 重启</strong>。一个 URL 重启一次 JVM，1000 条任务的成本会完全失控。</p>
 <p>分类做完，才轮到内存。</p>
 <h2 id="二、第一层：1-27-GB-是-byte"><a href="#二、第一层：1-27-GB-是-byte" class="headerlink" title="二、第一层：1.27 GB 是 byte[]"></a>二、第一层：1.27 GB 是 byte[]</h2><p>跑到 67 条时，JVM 堆已经 1.90 GB，G1 Old Gen 占 1.67 GB。heap dump 出来 1.87 GB，最大的对象类型是 <code>byte[]</code>：</p>
 <ul>
@@ -842,7 +842,7 @@
 <li>agent 起一个 daemon 线程，每 250 ms 轮询文件，存在就删除并调用一次 <code>System.gc()</code>；</li>
 <li>jar 不存在时，应用回退到原来的「每 50 条重启 runtime」。</li>
 </ul>
-<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">while</span> (<span class="hljs-literal">true</span>) &#123;<br>  Thread.sleep(<span class="hljs-number">250</span>)<br>  <span class="hljs-keyword">if</span> (!request.exists()) <span class="hljs-keyword">continue</span><br>  <span class="hljs-title function_">if</span> <span class="hljs-params">(!request.delete()</span>) <span class="hljs-keyword">continue</span><br>  System.gc()<br>&#125;<br></code></pre></td></tr></table></figure>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">while</span> (<span class="hljs-literal">true</span>) &#123;<br>  Thread.sleep(<span class="hljs-number">250</span>)<br>  <span class="hljs-keyword">if</span> (!request.exists()) <span class="hljs-type">continue</span><br>  <span class="hljs-title function_">if</span> <span class="hljs-params">(!request.delete()</span>) <span class="hljs-keyword">continue</span><br>  System.gc()<br>&#125;<br></code></pre></td></tr></table></figure>
 
 <p>这个设计有几个刻意的取舍：</p>
 <ol>

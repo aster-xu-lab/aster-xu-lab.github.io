@@ -693,7 +693,7 @@
                 <h2 id="一、起点：你的数据库里存的到底是什么？"><a href="#一、起点：你的数据库里存的到底是什么？" class="headerlink" title="一、起点：你的数据库里存的到底是什么？"></a>一、起点：你的数据库里存的到底是什么？</h2><p>打开任何一个业务系统的数据库，你大概率会看到类似这样的表结构：</p>
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-keyword">CREATE TABLE</span> account (<br>    id <span class="hljs-type">BIGINT</span> <span class="hljs-keyword">PRIMARY KEY</span>,<br>    balance <span class="hljs-type">DECIMAL</span>(<span class="hljs-number">10</span>, <span class="hljs-number">2</span>) <span class="hljs-keyword">NOT NULL</span> <span class="hljs-keyword">DEFAULT</span> <span class="hljs-number">0.00</span><br>);<br></code></pre></td></tr></table></figure>
 
-<p>用户充值50元，你就 <code>UPDATE account SET balance = balance + 50 WHERE id = 1</code>。用户消费30元，Balance变成-30。一切看起来天经地义 —— 毕竟数据库课本就是这么教的。</p>
+<p>用户充值50元，你就 <code>UPDATE account SET balance = balance + 50 WHERE id = 1</code>。用户消费30元，Balance变成20。一切看起来天经地义 —— 毕竟数据库课本就是这么教的。</p>
 <p>但仔细想想，这条 <code>UPDATE</code> 执行后，<strong>余额从100变成70这个事实是记录下来了，但”它为什么从100变成了70”这个信息却永远丢失了</strong>。你不知道这笔消费发生在什么时间、通过什么渠道、购买了什么商品。你的数据库里只有一个冷冰冰的数字：70。</p>
 <p>这就是传统CRUD的本质：<strong>它回答的是”当前状态是什么”，而不是”状态是怎么变成这样的”</strong>。</p>
 <p>如果有一天，财务团队跑过来问你：”上个月用户A的余额为什么对不上？中间到底发生了什么？”你翻遍数据库，只能看到一条又一条被覆盖的Balance值，中间的变化过程早已湮灭在 <code>UPDATE</code> 的尘埃里。</p>
@@ -747,14 +747,14 @@
 <p><strong>第三，Bug修复后数据修正</strong>。这是事件溯源最优雅的能力之一。假设你发现3月1日到3月15日之间，余额计算逻辑有一个 Bug，导致所有 <code>refund</code> 事件的金额少算了10%。传统方案的做法是：写一个补偿脚本，逐行修正余额表，祈祷不要出问题。事件溯源的做法是：修正计算逻辑的 Bug，然后<strong>重新回放事件流</strong>。数据不需要动，改的是逻辑。这也是 Martin Kleppmann 反复强调的观点：<strong>你修复的不是数据，而是数据产生的过程</strong>。</p>
 <h2 id="四、CQRS：读写天生就应该分离"><a href="#四、CQRS：读写天生就应该分离" class="headerlink" title="四、CQRS：读写天生就应该分离"></a>四、CQRS：读写天生就应该分离</h2><p>如果只有事件溯源而没有CQRS，你会遇到一个现实问题：每次查询余额都要回放全部事件。随着事件数量增长，这个操作会越来越慢。</p>
 <p>CQRS（Command Query Responsibility Segregation）说：<strong>写模型和读模型应该分开</strong>。写端（Command Side）处理业务命令，产出事件并追加到事件流。读端（Query Side）监听事件流，构建和维护专门为查询优化的物化视图。</p>
-<figure class="highlight css"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs css">用户 → <span class="hljs-selector-attr">[Command]</span> → 领域模型 → <span class="hljs-selector-attr">[Event]</span> → Event Store<br>                                              ↓<br>用户 ← <span class="hljs-selector-attr">[Query]</span> ← 读模型（物化视图） ← <span class="hljs-selector-attr">[订阅事件]</span><br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs dart">用户 → [<span class="hljs-title class_">Command</span>] → 领域模型 → [<span class="hljs-title class_">Event</span>] → <span class="hljs-title class_">Event</span> <span class="hljs-title class_">Store</span><br>                                              ↓<br>用户 ← [<span class="hljs-title class_">Query</span>] ← 读模型（物化视图） ← [订阅事件]<br></code></pre></td></tr></table></figure>
 
 <p>回到账户的例子：</p>
 <ul>
 <li>写端：接收”充值50元”的命令，校验业务规则，产生 <code>DepositEvent(amount=50)</code>，追加到事件流。</li>
 <li>读端：监听事件流，每当出现 <code>DepositEvent</code> 或 <code>WithdrawalEvent</code> 或 <code>RefundEvent</code>，就更新一个 <code>account_balance</code> 表（或Elasticsearch索引，或Redis缓存）。</li>
 </ul>
-<p>查询余额时，直接从读端查询，零毫秒级响应。</p>
+<p>查询余额时，直接从读端查询，毫秒级响应。</p>
 <p>更重要的是，<strong>一个事件流可以投射出多个读模型</strong>。财务部门需要按月统计收入？监听同一个事件流，构建一个 <code>monthly_revenue</code> 物化视图。风控团队需要实时监测大额交易？再投射一个 <code>large_transaction_alert</code> 视图。事件流是唯一的真相来源，但消费方式是多样的。</p>
 <p>这其实正是DDIA第12章讨论流处理时的核心思想之一：<strong>把数据库看成流处理器</strong>。传统的数据库是一个”持有当前状态的盒子”；在流式思维下，数据库是一个持续消费事件流并维护物化视图的流处理系统。Kafka Streams、Apache Flink、Materialize 等流处理框架本质上都在做这件事 —— 消费事件，维护状态，响应查询。</p>
 <h2 id="五、实战推演：订单状态机"><a href="#五、实战推演：订单状态机" class="headerlink" title="五、实战推演：订单状态机"></a>五、实战推演：订单状态机</h2><p>理论讲完了，我们来看一个实战场景：电商订单的生命周期。</p>
@@ -774,12 +774,12 @@
 
 <p>如果你想知道”上个月有多少订单从支付到发货超过24小时”，只需要遍历事件流，计算每个订单的 <code>OrderPaid.timestamp</code> 和 <code>OrderShipped.timestamp</code> 的差值。不需要额外的监控埋点，不需要定时任务扫表。你的业务数据本身就包含了回答这个问题所需的一切。</p>
 <p>如果你需要给运营团队做一个”实时订单看板”，那就订阅事件流，投射一个读模型：</p>
-<figure class="highlight mipsasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs mipsasm">待支付订单数: <span class="hljs-built_in">count</span>(<span class="hljs-keyword">OrderPlaced) </span>- <span class="hljs-built_in">count</span>(<span class="hljs-keyword">OrderPaid后的所有事件)</span><br><span class="hljs-keyword"></span>已支付待发货: <span class="hljs-built_in">count</span>(<span class="hljs-keyword">OrderPaid) </span>- <span class="hljs-built_in">count</span>(<span class="hljs-keyword">OrderShipped后的所有事件)</span><br><span class="hljs-keyword"></span>...<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs dart">待支付订单数: <span class="hljs-title function_">count</span>(<span class="hljs-title class_">OrderPlaced</span>) - <span class="hljs-title function_">count</span>(<span class="hljs-title class_">OrderPaid</span>后的所有事件)<br>已支付待发货: <span class="hljs-title function_">count</span>(<span class="hljs-title class_">OrderPaid</span>) - <span class="hljs-title function_">count</span>(<span class="hljs-title class_">OrderShipped</span>后的所有事件)<br>...<br></code></pre></td></tr></table></figure>
 
 <p>事件来了，物化视图更新，看板刷新。一目了然。</p>
 <h2 id="六、SyncTask的关联：事件流就在你的代码里"><a href="#六、SyncTask的关联：事件流就在你的代码里" class="headerlink" title="六、SyncTask的关联：事件流就在你的代码里"></a>六、SyncTask的关联：事件流就在你的代码里</h2><p>如果你写过我们团队自研的 SyncTask 任务引擎，你已经在无意识地使用事件流了。</p>
 <p>SyncTask 的 <code>afterExecute</code> 编排链中，每个 Handler 的输出是下一个 Handler 的输入：</p>
-<figure class="highlight gauss"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs gauss">Handler1 → (<span class="hljs-keyword">output</span>) → Handler2 → (<span class="hljs-keyword">output</span>) → Handler3<br></code></pre></td></tr></table></figure>
+<figure class="highlight dns"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs dns">Handler1 → <span class="hljs-punctuation">(</span>output<span class="hljs-punctuation">)</span> → Handler2 → <span class="hljs-punctuation">(</span>output<span class="hljs-punctuation">)</span> → Handler3<br></code></pre></td></tr></table></figure>
 
 <p>这个过程本质上就是<strong>一个事件流</strong>。Handler1 产出的结果（事件）传递给 Handler2，Handler2 基于这个结果做进一步处理（投射），产出新的结果（事件），传递给 Handler3。</p>
 <p>如果某个 Handler 的计算逻辑有 Bug，你不需要修复已经处理过的”数据”，只需要修正 Handler 的逻辑，然后重新执行编排链。这不就是事件溯源”修逻辑不修数据”的哲学吗？</p>

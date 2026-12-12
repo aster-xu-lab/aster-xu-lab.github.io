@@ -693,7 +693,7 @@
                 <h2 id="一、一个故障复盘"><a href="#一、一个故障复盘" class="headerlink" title="一、一个故障复盘"></a>一、一个故障复盘</h2><p>去年双十一大促前的一次压测，订单中心一个从库的磁盘满了。由于我们当时用的是异步复制，主库照常写入，从库复制延迟从30ms飙升到60秒，主从数据差距超过200万行。促销开始时，读请求被路由到这个延迟的从库，用户看到下单后几分钟才出现的订单状态，客服电话被打爆。</p>
 <p>那次事故之后，我们开始重新审视复制策略。当时大促日订单峰值刚突破 130 万，可用性目标从 99.9% 提升到 99.99%——这意味着全年不可用时间从 8.76 小时压缩到 52.6 分钟，平均每天只有 8.6 秒。</p>
 <p>这个目标背后最核心的技术决策之一，就是<strong>数据复制策略的选择</strong>。</p>
-<p>DDIA第6章花了很多篇幅讨论复制模型，Martin Kleppmann从理论到实践层层递进地推导出：复制策略的本质不是CAP二选一，而是<strong>共识问题的选择</strong>。这个视角在我后来推动订单中心从异步复制演进到MGR的过程中，每走一步都在印证。</p>
+<p>DDIA第6章花了很多篇幅讨论复制模型，Martin Kleppmann从理论到实践讨论下来，复制策略的选择不只是 CAP 二选一，其中一部分难题会上升到共识层面。这个视角在我后来推动订单中心从异步复制演进到MGR的过程中，每走一步都在印证。</p>
 <h2 id="二、三种复制模型：理论到实践的鸿沟"><a href="#二、三种复制模型：理论到实践的鸿沟" class="headerlink" title="二、三种复制模型：理论到实践的鸿沟"></a>二、三种复制模型：理论到实践的鸿沟</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/044c68d7fa714736b438e8bbb793d104.png#pic_center" alt="同步、异步、半同步：三种复制模型" width="1520" height="860"></p>
 <h3 id="2-1-异步复制：高性能的代价"><a href="#2-1-异步复制：高性能的代价" class="headerlink" title="2.1 异步复制：高性能的代价"></a>2.1 异步复制：高性能的代价</h3><p>异步复制是所有MySQL DBA的起点。主库提交事务后立即返回客户端，binlog异步发送给从库。</p>
 <figure class="highlight crmsh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs crmsh">Client → <span class="hljs-literal">Master</span>: COMMIT<br><span class="hljs-keyword">Master</span> <span class="hljs-title">→ Client</span>: OK (不等待从库)<br><span class="hljs-keyword">Master</span> <span class="hljs-title">→ Slave</span>: binlog (异步推送)<br></code></pre></td></tr></table></figure>
@@ -713,7 +713,7 @@
 
 <p>核心差异是”<strong>至少一个从库确认</strong>“而不是”所有从库确认”。这样既保证数据至少有两份副本（主+一个已确认的从），又不会因为单个从库故障阻塞整个写入链路。</p>
 <p>这里面有一个关键设计细节必须理解：半同步复制等待的是从库<strong>收到并写入relay log</strong>，而不是<strong>应用完成</strong>。也就是说从库把binlog event落盘就返回ACK了，至于SQL线程有没有执行完，不在ACK的范围内。这样设计的目的是缩短等待时间——relay log写入是顺序IO，而SQL线程回放涉及随机IO和锁竞争，延迟差异很大。</p>
-<p>但这引入了一个新问题：<strong>从库读延迟兼容</strong>。如果有读请求落到这个从库，可能主库已经commit的数据还没回放完，读不到。我们解决它靠的是代理层对复制延迟秒数的监控，超过阈值的从库自动踢出读负载池。</p>
+<p>但这引入了一个新问题：<strong>读请求如何兼容从库延迟</strong>。如果有读请求落到这个从库，可能主库已经commit的数据还没回放完，读不到。我们解决它靠的是代理层对复制延迟秒数的监控，超过阈值的从库自动踢出读负载池。</p>
 <h2 id="三、半同步的”降级陷阱”与ACK计数策略"><a href="#三、半同步的”降级陷阱”与ACK计数策略" class="headerlink" title="三、半同步的”降级陷阱”与ACK计数策略"></a>三、半同步的”降级陷阱”与ACK计数策略</h2><h3 id="3-1-默认行为：悄悄退化"><a href="#3-1-默认行为：悄悄退化" class="headerlink" title="3.1 默认行为：悄悄退化"></a>3.1 默认行为：悄悄退化</h3><p>MySQL半同步复制默认有一个细思极恐的行为：<code>rpl_semi_sync_master_timeout</code>，默认10秒。含义是如果主库等不到从库ACK，超时后就<strong>自动降级为异步复制</strong>。</p>
 <p>在一个运行正常的集群中，这看起来是合理的容错机制。但这个降级是<strong>静默的</strong>——不会报错，不会告警，只是<code>Rpl_semi_sync_master_status</code>状态位从ON变成OFF。如果监控没有覆盖这个指标，你可能用着”自以为的半同步”实际已经是异步，直到主库宕机丢数据才发现。</p>
 <h3 id="3-2-我们踩过的坑"><a href="#3-2-我们踩过的坑" class="headerlink" title="3.2 我们踩过的坑"></a>3.2 我们踩过的坑</h3><p>我们的订单中心在半同步初期就栽在了这个坑上。某天凌晨，一个从库的relay log写入因为磁盘IO抖动变慢，延迟超过10秒，主库默默切到了异步模式。监控只覆盖了复制延迟，没有覆盖半同步状态位，所以没人发现。一个小时后主库的物理机内存故障宕机，未同步的10秒数据全部丢失。</p>

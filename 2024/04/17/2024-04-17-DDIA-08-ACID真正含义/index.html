@@ -797,7 +797,7 @@
 <p>注意一个关键事实：<strong>没有任何一种隔离级别是”完美的”</strong>。</p>
 <p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/7e748f50eac14fa64cf1af8f35d463b1.png#pic_center" alt="隔离级别的逐层收敛" width="1600" height="900">即使是 Serializable，它也有代价——吞吐量、延迟、死锁率都会受影响。</p>
 <h3 id="容易被忽略的并发异常"><a href="#容易被忽略的并发异常" class="headerlink" title="容易被忽略的并发异常"></a>容易被忽略的并发异常</h3><p>面试一般只问脏读、不可重复读、幻读这三个。但 DDIA 第 8 章花了相当篇幅讨论两个更隐蔽的问题：</p>
-<p><strong>写倾斜（Write Skew）</strong>：两个事务读到了相同的数据，然后各自基于读到的结果去修改不同的数据，导致最终状态违反业务约束。经典案例：医院值班系统——“至少有一名医生值班”，两个事务同时读到了”还有一名医生在值班”，然后各自把最后一名医生移出值班表。</p>
+<p><strong>写倾斜（Write Skew）</strong>：两个事务读到了相同的数据，然后各自基于读到的结果去修改不同的数据，导致最终状态违反业务约束。经典案例：医院值班系统——“至少有一名医生值班”，两个事务同时读到了”还有一名医生在值班”，然后各自把自己移出值班表。</p>
 <p><strong>丢失更新（Lost Update）</strong>：读-修改-写周期的竞争条件。经典案例：两个用户同时编辑同一个 wiki 页面，后保存的覆盖了先保存的。</p>
 <p>这两个问题在 Read Committed 和部分 Repeatable Read 实现中都无法解决，需要 SELECT … FOR UPDATE 或显式的应用层锁。</p>
 <h3 id="一句话总结-1"><a href="#一句话总结-1" class="headerlink" title="一句话总结"></a>一句话总结</h3><blockquote>
@@ -842,7 +842,7 @@
 </tbody></table>
 <p>对于百万级日订单峰值的交易系统，Durability 策略通常包括：</p>
 <ul>
-<li>同步半同步复制（semi-synchronous replication）：保证至少一个从库收到 binlog 再返回客户端成功</li>
+<li>半同步复制（semi-synchronous replication）：保证至少一个从库收到 binlog 再返回客户端成功</li>
 <li>定时全量备份 + 实时 binlog 备份到异地机房</li>
 <li>关键业务数据（如已支付订单）写入数据库后异步落消息队列，供多个下游系统消费，形成多副本</li>
 </ul>

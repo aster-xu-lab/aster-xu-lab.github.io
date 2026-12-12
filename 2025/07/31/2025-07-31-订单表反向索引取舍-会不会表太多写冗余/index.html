@@ -700,7 +700,7 @@
 <li>其余维度（平台、状态、时间、业务员…）<strong>都不建</strong>，交给 Doris 兜底</li>
 </ul>
 <h3 id="招2：用”冗余列-月表联合索引”替代独立索引表"><a href="#招2：用”冗余列-月表联合索引”替代独立索引表" class="headerlink" title="招2：用”冗余列 + 月表联合索引”替代独立索引表"></a>招2：用”冗余列 + 月表联合索引”替代独立索引表</h3><p>订单主表（按时间分片）<strong>多加一个 <code>user_id</code> 列</strong>，在每个物理月表上建 <code>(user_id, order_time)</code> 联合索引：</p>
-<figure class="highlight gams"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs gams"><span class="hljs-function"><span class="hljs-title">t_order_202601</span></span>  (id, order_no, user_id, ..., KEY idx_user(user_id, order_time))<br></code></pre></td></tr></table></figure>
+<figure class="highlight dns"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs dns">t_order_202601  <span class="hljs-punctuation">(</span>id, order_no, user_id, ..., <span class="hljs-keyword">KEY</span> idx_user<span class="hljs-punctuation">(</span>user_id, order_time<span class="hljs-punctuation">)</span><span class="hljs-punctuation">)</span><br></code></pre></td></tr></table></figure>
 
 <p>“我的订单”查询：<code>WHERE user_id=? AND order_time &lt; ? ORDER BY order_time DESC LIMIT 10</code></p>
 <ul>
@@ -756,7 +756,7 @@
 <blockquote>
 <p>⚠ 注（or_sales_info 已确认单号主分片）：如果订单表<strong>主分片键直接是 order_no</strong>（所有业务事件按单号），则单号天然精准路由，<strong>连 order_no 反向索引表都不需要</strong>。上面”建 order_no 索引表”针对的是”order_no 不是分片键”的情况。单号分片后，order_no 的索引表也省了，写冗余最小。</p>
 </blockquote>
-<h2 id="C端-vs-B端：数据源分离"><a href="#C端-vs-B端：数据源分离" class="headerlink" title="C端 vs B端：数据源分离"></a>C端 vs B端：数据源分离</h2><figure class="highlight isbl"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs isbl"><span class="hljs-variable">C</span>端用户查询  → 高并发、低延迟、单条/浅列表 → 主用 <span class="hljs-function"><span class="hljs-title">OLTP</span>(<span class="hljs-variable">MySQL</span>分片)</span><br><span class="hljs-variable">B</span>端管理查询  → 低并发、大范围、复杂条件统计 → 主用 <span class="hljs-function"><span class="hljs-title">OLAP</span>(<span class="hljs-variable">ES</span>/<span class="hljs-variable">Doris</span>)</span><br></code></pre></td></tr></table></figure>
+<h2 id="C端-vs-B端：数据源分离"><a href="#C端-vs-B端：数据源分离" class="headerlink" title="C端 vs B端：数据源分离"></a>C端 vs B端：数据源分离</h2><figure class="highlight dns"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs dns">C端用户查询  → 高并发、低延迟、单条/浅列表 → 主用 OLTP<span class="hljs-punctuation">(</span>MySQL分片<span class="hljs-punctuation">)</span><br>B端管理查询  → 低并发、大范围、复杂条件统计 → 主用 OLAP<span class="hljs-punctuation">(</span>ES/Doris<span class="hljs-punctuation">)</span><br></code></pre></td></tr></table></figure>
 
 <h3 id="C端（高并发，要”快”）"><a href="#C端（高并发，要”快”）" class="headerlink" title="C端（高并发，要”快”）"></a>C端（高并发，要”快”）</h3><ul>
 <li>我的订单、订单详情</li>
@@ -773,7 +773,7 @@
 <li><code>user_id</code> 用”主表冗余列 + 游标分页”兜，或用 ES&#x2F;Doris 宽表</li>
 <li>C端走 MySQL OLTP，B端走 Doris OLAP，各司其职</li>
 </ol>
-<p><strong>表不多、写不冗余、查询不广播</strong>——这三招做到，分片落地就不痛了。</p>
+<p><strong>表不多、写不冗余、查询不广播</strong>——这三招用上，分片落地就不痛了。</p>
 
                 
               </div>

@@ -650,7 +650,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          2k 字
+          2.1k 字
         
       </span>
     
@@ -742,18 +742,18 @@
 <figure class="highlight awk"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs awk">声明式：kubectl apply deployment.yaml → 期望状态进 etcd<br>控制循环：controller 持续 watch → 发现现状 ≠ 期望 → 调谐（创建<span class="hljs-regexp">/删除/</span>更新 Pod）<br></code></pre></td></tr></table></figure>
 
 <p><strong>自愈、滚动更新、自动扩缩</strong>，全是这个”控制循环”的推论——不是 K8s 特意做的功能，是”持续收敛到期望状态”的自然结果。</p>
-<h2 id="三、集群结构：控制平面-工作节点"><a href="#三、集群结构：控制平面-工作节点" class="headerlink" title="三、集群结构：控制平面 + 工作节点"></a>三、集群结构：控制平面 + 工作节点</h2><figure class="highlight crmsh"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs crmsh">K8s 集群<br>├── 控制平面（主节点）<br>│   ├── apiserver：所有 API 入口（所有请求都走它）<br>│   ├── etcd：存集群状态<br>│   ├── scheduler：调度 Pod 到哪个节点<br>│   └── controller-manager：跑各种控制器<br>└── 工作节点（<span class="hljs-keyword">Node</span><span class="hljs-title">）</span><br><span class="hljs-title">    ├── kubelet</span>：管本节点 Pod 生命周期<br>    └── kube-proxy：转发网络<br></code></pre></td></tr></table></figure>
+<h2 id="三、集群结构：控制平面-工作节点"><a href="#三、集群结构：控制平面-工作节点" class="headerlink" title="三、集群结构：控制平面 + 工作节点"></a>三、集群结构：控制平面 + 工作节点</h2><figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs dart"><span class="hljs-title class_">K8s</span> 集群<br>├── 控制平面（主节点）<br>│   ├── apiserver：所有 API 入口（所有请求都走它）<br>│   ├── etcd：存集群状态<br>│   ├── scheduler：调度 <span class="hljs-title class_">Pod</span> 到哪个节点<br>│   └── controller-manager：跑各种控制器<br>└── 工作节点（<span class="hljs-title class_">Node</span>）<br>    ├── kubelet：管本节点 <span class="hljs-title class_">Pod</span> 生命周期<br>    └── kube-proxy：转发网络<br></code></pre></td></tr></table></figure>
 
 <p><strong>为什么所有请求都走 apiserver</strong>：因为它是”期望状态”的唯一入口——所有变更经它写入 etcd，控制器从 etcd 读期望、去调谐。这是声明式模型的总纲。</p>
 <h2 id="四、探针：K8s-怎么知道容器挂了"><a href="#四、探针：K8s-怎么知道容器挂了" class="headerlink" title="四、探针：K8s 怎么知道容器挂了"></a>四、探针：K8s 怎么知道容器挂了</h2><p>三个探针，各有分工（高频考点）：</p>
 <ul>
-<li><strong>livenessProbe（存活探针）</strong>：容器<strong>活没死</strong>——死了就重启；</li>
+<li><strong>livenessProbe（存活探针）</strong>：容器<strong>还活着没</strong>——死了就重启；</li>
 <li><strong>readinessProbe（就绪探针）</strong>：容器<strong>好了没</strong>——好了才进 Service 接流量；</li>
 <li><strong>startupProbe（启动探针）</strong>：慢启动容器用，启动期先别判死。</li>
 </ul>
 <p>一句话：<strong>liveness 决定重启，readiness 决定要不要给流量</strong>——别混。</p>
 <h2 id="五、Service-为什么能”服务发现”"><a href="#五、Service-为什么能”服务发现”" class="headerlink" title="五、Service 为什么能”服务发现”"></a>五、Service 为什么能”服务发现”</h2><p>Pod 的 IP 会变（重建就换），Service 提供一个<strong>稳定的虚拟 IP（ClusterIP）+ DNS 名字</strong>：</p>
-<figure class="highlight armasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs armasm"><span class="hljs-symbol">Service</span> 靠 Endpoints 记录当前<span class="hljs-string">&quot;正常&quot;</span>的 Pod（结合 readiness 探针）<br>→ 流量转发到这些 Pod 的 <span class="hljs-built_in">IP</span><br>→ Pod 挂了/重建，<span class="hljs-built_in">IP</span> 变了，但 Service 名字不变 → 客户端无感知<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs dart"><span class="hljs-title class_">Service</span> 靠 <span class="hljs-title class_">Endpoints</span> 记录当前<span class="hljs-string">&quot;正常&quot;</span>的 <span class="hljs-title class_">Pod</span>（结合 readiness 探针）<br>→ 流量转发到这些 <span class="hljs-title class_">Pod</span> 的 IP<br>→ <span class="hljs-title class_">Pod</span> 挂了/重建，IP 变了，但 <span class="hljs-title class_">Service</span> 名字不变 → 客户端无感知<br></code></pre></td></tr></table></figure>
 
 <p>这就是”K8s 内置服务发现”的底层：<strong>Pod 挂重建，Service 名不变</strong>。跨节点通信靠 CNI 插件（Calico&#x2F;Flannel）。</p>
 <h2 id="六、K8s-的三个核心价值"><a href="#六、K8s-的三个核心价值" class="headerlink" title="六、K8s 的三个核心价值"></a>六、K8s 的三个核心价值</h2><ul>
@@ -764,7 +764,7 @@
 <p>再加一个：<strong>环境一致</strong>（Dev&#x2F;Prod 同一套镜像和编排）。</p>
 <h2 id="七、选型认知：K8s-不是无脑上"><a href="#七、选型认知：K8s-不是无脑上" class="headerlink" title="七、选型认知：K8s 不是无脑上"></a>七、选型认知：K8s 不是无脑上</h2><p>K8s 带来标准化、自愈、弹性，但<strong>学习&#x2F;运维成本高、架构更复杂</strong>——对小团队可能过度设计。</p>
 <p><strong>是否上 K8s 要看规模和团队能力，这是 trade-off 不是无脑上。</strong> 单体 → 容器 → K8s 是演进方向，但要衡量当前阶段值不值得。</p>
-<h2 id="八、诚实的边界"><a href="#八、诚实的边界" class="headerlink" title="八、诚实的边界"></a>八、诚实的边界</h2><p>我目前用 Docker 部署，<strong>没有 K8s 实操</strong>。这篇是概念学习笔记：Pod&#x2F;Deployment&#x2F;Service 模型、声明式控制循环、探针、Service 发现，我都能讲清楚原理，但<strong>简历不写”精通 K8s”</strong>。被问到就如实说”了解概念、实操在补”——这是投大厂想补的一块，宁可这么说，别硬装。</p>
+<h2 id="八、诚实的边界"><a href="#八、诚实的边界" class="headerlink" title="八、诚实的边界"></a>八、诚实的边界</h2><p>我目前用 Docker 部署，<strong>没有 K8s 实操</strong>。这篇是概念学习笔记：Pod&#x2F;Deployment&#x2F;Service 模型、声明式控制循环、探针、Service 发现，我都能讲清楚原理，但<strong>简历不写”精通 K8s”</strong>。被问到就如实说”了解概念、实操在补”——这是投大厂想补的一块短板，宁可这么说，别硬装。</p>
 <h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
 <li>核心概念：<strong>Pod（最小调度单位）&#x2F; Deployment（副本+滚动）&#x2F; Service（稳定入口）&#x2F; Ingress（外部入口）&#x2F; ConfigMap &#x2F; PVC &#x2F; HPA</strong>；</li>
 <li>总纲：<strong>声明式 + 控制循环</strong>——下发期望状态，控制器持续收敛，自愈&#x2F;滚动&#x2F;扩缩都是它的推论；</li>

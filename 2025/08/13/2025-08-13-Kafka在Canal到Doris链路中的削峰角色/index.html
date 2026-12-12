@@ -694,10 +694,10 @@
                 
                 <h2 id="背景：分库分表后，复杂查询去哪儿"><a href="#背景：分库分表后，复杂查询去哪儿" class="headerlink" title="背景：分库分表后，复杂查询去哪儿"></a>背景：分库分表后，复杂查询去哪儿</h2><p>订单中台的销售信息表做了分库分表（单号主分片，上线时 8 片、约 6000 万行、每片约 750 万行），<code>WHERE order_no = ?</code> 这种主路径查询零广播，很舒服。</p>
 <p>但分库分表有个必然的代价：<strong>按单号分片后，跨分片的复杂统计查询做不了</strong>——比如按用户、按时间段的聚合分析，散落在 8 个分片里，没法在 MySQL 层高效完成。</p>
-<p>业界的标准解法是<strong>读写分离 + 异构存储</strong>：把 MySQL 的数据实时同步到分析型数据库（OLAP），复杂查询走 OLAP，MySQL 只扛事务。</p>
+<p>业界的标准解法是<strong>异构存储</strong>：把 MySQL 的数据实时同步到分析型数据库（OLAP），复杂查询走 OLAP，MySQL 只扛事务。</p>
 <p>我们用的组合是：<strong>MySQL → Canal → Kafka → Doris</strong>。</p>
 <h2 id="二、链路长什么样"><a href="#二、链路长什么样" class="headerlink" title="二、链路长什么样"></a>二、链路长什么样</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/738f4f6147a6ec2e3e821ee4ffd45be8.png#pic_center" alt="Kafka 在 Canal→Doris 链路中的削峰角色" width="1520" height="880"></p>
-<figure class="highlight mipsasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs mipsasm">MySQL（<span class="hljs-number">8</span>片） ──<span class="hljs-keyword">binlog──▶ </span>Canal ──▶ Kafka ──▶ Doris（宽表）<br>             抓取变更      削峰缓冲      写入<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs dart"><span class="hljs-title class_">MySQL</span>（<span class="hljs-number">8</span>片） ──binlog──▶ <span class="hljs-title class_">Canal</span> ──▶ <span class="hljs-title class_">Kafka</span> ──▶ <span class="hljs-title class_">Doris</span>（宽表）<br>             抓取变更      削峰缓冲      写入<br></code></pre></td></tr></table></figure>
 
 <p>每个环节的职责：</p>
 <ul>
@@ -712,7 +712,7 @@
 <h2 id="四、Kafka-为什么能扛住：高吞吐的物理基础"><a href="#四、Kafka-为什么能扛住：高吞吐的物理基础" class="headerlink" title="四、Kafka 为什么能扛住：高吞吐的物理基础"></a>四、Kafka 为什么能扛住：高吞吐的物理基础</h2><p>Kafka 百万级吞吐不是吹的，底层是三个机制的叠加：</p>
 <p><strong>① 日志模型 + 顺序写</strong><br>消息追加进分区的日志段文件，只在尾部顺序 append、不随机覆盖。机械盘顺序写远比随机写快（随机写要寻道，一次寻道约 10ms；顺序写是连续的）——<strong>这是吞吐的物理地基</strong>。</p>
 <p><strong>② PageCache</strong><br>读写依靠操作系统页缓存，命中页缓存就不碰磁盘，性能”接近内存”。</p>
-<p><strong>③ sendfile 零拷贝</strong><br>Broker 把日志段发给消费者时，用 <code>sendfile</code> 让数据从磁盘经内核<strong>直接 DMA 到网卡</strong>，不经过用户态——从 4 次拷贝降到 2 次 DMA。<a href="/2022/03/06/2022-03-06-%E9%9B%B6%E6%8B%B7%E8%B4%9D-4%E6%AC%A1%E6%8B%B7%E8%B4%9D%E5%8F%982%E6%AC%A1/">上一篇写零拷贝时</a>专门讲过这块。</p>
+<p><strong>③ sendfile 零拷贝</strong><br>Broker 把日志段发给消费者时，用 <code>sendfile</code> 让数据从磁盘经内核<strong>直接 DMA 到网卡</strong>，不经过用户态——从 4 次拷贝降到 2 次（都由 DMA 完成）。<a href="/2022/03/06/2022-03-06-%E9%9B%B6%E6%8B%B7%E8%B4%9D-4%E6%AC%A1%E6%8B%B7%E8%B4%9D%E5%8F%982%E6%AC%A1/">上一篇写零拷贝时</a>专门讲过这块。</p>
 <p>一句话主线：<strong>日志模型 + 顺序 append + PageCache + sendfile</strong>，把”落盘”和”网卡发送”都推到最省的道路上。</p>
 <h2 id="五、可靠性：这条同步链路不能丢"><a href="#五、可靠性：这条同步链路不能丢" class="headerlink" title="五、可靠性：这条同步链路不能丢"></a>五、可靠性：这条同步链路不能丢</h2><p>数据同步链路一旦丢消息，Doris 里就是<strong>静默的脏数据</strong>——比延迟更可怕。Kafka 侧用三件事兜底：</p>
 <ul>

@@ -698,7 +698,7 @@
 <li><strong>99.99%</strong>：525,600 分钟 × 0.0001 &#x3D; <strong>52.56 分钟</strong>。</li>
 </ul>
 <p>在同一个 365 天窗口内，目标从 99.9% 提升到 99.99%，允许的不可用时间降为原来的十分之一。</p>
-<p>这两组数字描述理论错误预算。如果用请求成功率作 SLI，应由该窗口的有效请求数计算失败预算。评估订单和 GMV 影响时，还需要分时段的下单流量、实际故障范围和恢复后重试情况，不能从日峰值直接折算。</p>
+<p>这两组数字对应的是理论错误预算。如果用请求成功率作 SLI，应由该窗口的有效请求数计算失败预算。评估订单和 GMV 影响时，还需要分时段的下单流量、实际故障范围和恢复后重试情况，不能从日峰值直接折算。</p>
 <p>订单中心的实际治理见<a href="/2025/09/10/2025-09-10-%E8%AE%A2%E5%8D%95%E4%B8%AD%E5%8F%B0%E5%A4%A7%E4%BF%83%E5%A4%8D%E7%9B%98-%E5%8F%AF%E7%94%A8%E6%80%A7%E4%BB%8E999%E5%88%B09999/">大促复盘</a>。历史监控记录不足以恢复统一的窗口和分母。</p>
 <div id="二、SLA-SLO-SLI：三个兄弟，各管各的事" aria-hidden="true"></div>
 
@@ -717,12 +717,12 @@
 <h2 id="三、MTBF和MTTR：故障间隔和修复时间"><a href="#三、MTBF和MTTR：故障间隔和修复时间" class="headerlink" title="三、MTBF和MTTR：故障间隔和修复时间"></a>三、MTBF和MTTR：故障间隔和修复时间</h2><p>讲可用性，绕不开两个公式。</p>
 <p>以下使用可修复系统的简化估算，MTBF 取两次故障之间的平均可用时间，MTTR 取平均修复时间。使用监控系统的同名指标时，先核对起止事件和是否计入恢复时间。</p>
 <p>可用性的计算公式很简单：</p>
-<figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs ini"><span class="hljs-attr">Availability</span> = MTBF / (MTBF + MTTR)<br></code></pre></td></tr></table></figure>
+<figure class="highlight dns"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs dns">Availability = MTBF / <span class="hljs-punctuation">(</span>MTBF + MTTR<span class="hljs-punctuation">)</span><br></code></pre></td></tr></table></figure>
 
 <p>这个公式揭示了一个反直觉的事实：<strong>把MTTR从30分钟压到1分钟，对可用性的提升，和把MTBF从一周拉到30周是一样的。</strong></p>
 <p>两个变化以相同比例降低了 MTTR 与 MTBF 的比值。实施成本则要结合故障类型和现有恢复流程判断。</p>
 <p>我们当时分析了一年的故障记录，发现70%的P0&#x2F;P1故障是在非工作时间发生的——凌晨2点、周六下午、周五晚上。而这70%里，有将近一半是因为<strong>值班的人睡着了或者正在外面吃饭</strong>，从告警发出到有人响应，MTTR白白多了15-20分钟。</p>
-<p>所以后来我们做了一件事：不是因为”主库挂了”导致故障，而是因为”主库挂了但没人切从库”导致故障延长。在主从切换上做自动化，这套机制把MTTR从平均18分钟压到了3分钟以内。</p>
+<p>所以后来我们做的一件事，针对的不是”主库挂了”本身，而是”主库挂了但没人切从库”导致的故障延长。在主从切换上做自动化，这套机制把MTTR从平均18分钟压到了3分钟以内。</p>
 <p>除了自动化主从切换外，我们还引入了两个关键的MTTR缩短手段：</p>
 <ul>
 <li><strong>限流、熔断与降级</strong>：为依赖调用配置线程池隔离和超时。持续失败达到熔断阈值后，后续调用走预先定义的降级路径。</li>
@@ -757,7 +757,7 @@
 <p><strong>第二阶段（第一个月）：加索引 + 改SQL</strong><br>这是ROI最高的阶段。库存扣减的<code>where sku_id = ? and warehouse_id = ?</code>没走联合索引，建了<code>(sku_id, warehouse_id, status)</code>联合索引后，执行时间从12秒降到50ms。订单列表的7表join，改成先查订单主表拿到order_id_list，再分两次批量查关联信息，把一次7表join拆成了3次单表查询 + 应用层组装。这个阶段把慢SQL从1124条压到了约200条。</p>
 <p><strong>第三阶段（第二~三个月）：读写分离 + 缓存</strong><br>报表类查询全部切到只读从库，不再阻塞主库。热点商品库存信息加载到Redis，扣减走Redis lua脚本，异步批量落库。这个阶段把慢SQL从200条压到了约30条。</p>
 <p><strong>第四阶段（持续优化）：DDL 管理与查询中止</strong></p>
-<p>将生产 DDL 纳入审批和执行窗口。查询执行计划与 DDL 的锁影响需要分别评估。案例用超过 3 秒的查询中止策略兜底并通知 DBA。日均慢 SQL 最终降至 6 条，包含索引、查询改写和流量分担等前几轮措施的影响。</p>
+<p>将生产 DDL 纳入审批和执行窗口。查询执行计划与 DDL 的锁影响需要分别评估。案例中，超过 3 秒的查询会被中止，并通知 DBA。日均慢 SQL 最终降至 6 条，包含索引、查询改写和流量分担等前几轮措施的影响。</p>
 <div id="五、几个9的真实成本" aria-hidden="true"></div>
 <div id="六、总结" aria-hidden="true"></div>
 

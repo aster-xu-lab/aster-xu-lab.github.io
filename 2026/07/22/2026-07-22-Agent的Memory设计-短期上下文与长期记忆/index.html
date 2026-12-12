@@ -732,7 +732,7 @@
 <p><strong>关键：用户目标要一直保留</strong>——它是 Agent 要完成的事，丢了就”跑偏”。</p>
 <p><strong>③ 摘要压缩（进阶）</strong>：把早期历史交给 LLM 生成摘要，用摘要代替原文。</p>
 <figure class="highlight tap"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs tap">早期<span class="hljs-number"> 20 </span>轮 → LLM 总结成<span class="hljs-number"> 3 </span>句摘要 → 拼进上下文<br></code></pre></td></tr></table></figure>
-<p>省 token，但<strong>有损</strong>——摘要可能丢细节。适合”早期信息是背景、不重要细节”的场景。</p>
+<p>省 token，但<strong>有损</strong>——摘要可能丢细节。适合”早期信息只是背景、细节不重要”的场景。</p>
 <p><strong>④ 检索增强（Memory+RAG）</strong>：把”重要记忆”向量化，需要时检索，而不是全量塞。</p>
 <figure class="highlight"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs">每轮结束：把关键结论写入长期记忆（向量库）<br>新对话：检索相关的历史结论，拼进上下文<br></code></pre></td></tr></table></figure>
 
@@ -776,11 +776,11 @@
 </tbody></table>
 <p><strong>落地时共用一套向量基础设施</strong>（pgvector&#x2F;Milvus + Embedding），只是写入的是不同内容。</p>
 <h2 id="五、一个工程落地的例子"><a href="#五、一个工程落地的例子" class="headerlink" title="五、一个工程落地的例子"></a>五、一个工程落地的例子</h2><p>给 Agent 加 Memory 的完整设计：</p>
-<figure class="highlight mipsasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs mipsasm">用户问题进来<br>→ ① 从长期记忆检索相关历史（向量库，Top3）<br>→ ② 拼接：系统消息 + 检索到的记忆 + 最近对话（滑动窗口）<br>→ ③ <span class="hljs-keyword">LLM </span>处理<br>→ ④ 每轮结束：提取<span class="hljs-string">&quot;本轮结论&quot;</span>写入长期记忆（向量化）<br>→ ⑤ 会话状态存 Redis（支持断点续传）<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs dart">用户问题进来<br>→ ① 从长期记忆检索相关历史（向量库，<span class="hljs-title class_">Top3</span>）<br>→ ② 拼接：系统消息 + 检索到的记忆 + 最近对话（滑动窗口）<br>→ ③ LLM 处理<br>→ ④ 每轮结束：提取<span class="hljs-string">&quot;本轮结论&quot;</span>写入长期记忆（向量化）<br>→ ⑤ 会话状态存 <span class="hljs-title class_">Redis</span>（支持断点续传）<br></code></pre></td></tr></table></figure>
 
 <p><strong>三个关键</strong>：</p>
 <ol>
-<li><strong>记忆要主动写入</strong>——不是”记了就能用”，是”每轮结束把结论沉淀下来”；</li>
+<li><strong>记忆要主动写入</strong>——不是”靠模型自己记住”，而是”每轮结束主动把结论写下来”；</li>
 <li><strong>检索是 gate 不是全塞</strong>——只喂相关的，不把整个记忆库塞进窗口；</li>
 <li><strong>状态可恢复</strong>——进程重启后从 Redis 恢复会话，Agent 不”失忆”。</li>
 </ol>

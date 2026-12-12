@@ -702,18 +702,18 @@
 <p><strong>一个分片键没法同时精准命中两个入口</strong>：</p>
 <figure class="highlight asciidoc"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs asciidoc">选 trade<span class="hljs-emphasis">_time 分片 → 时间查精准, 单号查要广播所有月表 ❌</span><br><span class="hljs-emphasis">选 order_</span>no 分片 → 单号查精准, 时间查要广播所有分片 ❌<br></code></pre></td></tr></table></figure>
 
-<p>最初基于”90% 查询带时间”的判断，选了<strong>时间主分片 + 单号反向索引表</strong>（双表结构，用反相索引补单号查询）。</p>
+<p>最初基于”90% 查询带时间”的判断，选了<strong>时间主分片 + 单号反向索引表</strong>（双表结构，用反向索引补单号查询）。</p>
 <h2 id="二、关键转折：业务确认”所有事件都按单号”"><a href="#二、关键转折：业务确认”所有事件都按单号”" class="headerlink" title="二、关键转折：业务确认”所有事件都按单号”"></a>二、关键转折：业务确认”所有事件都按单号”</h2><p>深入业务后确认了一个决定性事实——<strong>所有业务事件（创建&#x2F;发货&#x2F;取消&#x2F;签收）都按单号处理</strong>：</p>
 <figure class="highlight lasso"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs lasso">创建: INSERT <span class="hljs-params">...</span> ORDER_NO 生成 → 后续按单号<br>发货: UPDATE <span class="hljs-params">...</span> <span class="hljs-keyword">WHERE</span> order_no = ?<br>取消: UPDATE <span class="hljs-params">...</span> <span class="hljs-keyword">WHERE</span> order_no = ?<br>签收: UPDATE <span class="hljs-params">...</span> <span class="hljs-keyword">WHERE</span> order_no = ?<br></code></pre></td></tr></table></figure>
 
-<p>这意味着<strong>单号是业务操作的主维度</strong>，比”按时间查报表”高频得多。而如果表按时间分片，<strong>每一次发货&#x2F;取消&#x2F;签收都会广播所有月表——写路径广播比读更严重</strong>（要锁、要事务）。</p>
+<p>这意味着<strong>单号是业务操作的主维度</strong>，按单号处理事件的频次比”按时间查报表”高得多。而如果表按时间分片，<strong>每一次发货&#x2F;取消&#x2F;签收都会广播所有月表——写路径广播比读更严重</strong>（要锁、要事务）。</p>
 <h2 id="三、修正结论：单号主分片"><a href="#三、修正结论：单号主分片" class="headerlink" title="三、修正结论：单号主分片"></a>三、修正结论：单号主分片</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/53fac84f70019c6c23bad5b21e999e5f.png#pic_center" alt="分片键选型：从时间主分片修正为单号主分片" width="1520" height="860"></p>
 <p>既然所有事件都按单号，<strong>单号必须是主分片键</strong>：</p>
-<figure class="highlight arcade"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs arcade">主分片表  t_sales_info_&#123;单号<span class="hljs-built_in">hash</span>&#125;  分片键=order_no<br>       承载写入 + 所有按单号的业务事件(创建/发货/取消/签收)精准路由零广播<br><br>时间统计  Doris/ES 宽表(OLAP)<br>       按时间/多维度复杂查询(广播在MySQL不可接受, 交给查询库)<br></code></pre></td></tr></table></figure>
+<figure class="highlight dns"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs dns">主分片表  t_sales_info_&#123;单号hash&#125;  分片键=order_no<br>       承载写入 + 所有按单号的业务事件<span class="hljs-punctuation">(</span>创建/发货/取消/签收<span class="hljs-punctuation">)</span>精准路由零广播<br><br>时间统计  Doris/ES 宽表<span class="hljs-punctuation">(</span>OLAP<span class="hljs-punctuation">)</span><br>       按时间/多维度复杂查询<span class="hljs-punctuation">(</span>广播在MySQL不可接受, 交给查询库<span class="hljs-punctuation">)</span><br></code></pre></td></tr></table></figure>
 
 <h3 id="写入-事件：全按单号精准路由"><a href="#写入-事件：全按单号精准路由" class="headerlink" title="写入&#x2F;事件：全按单号精准路由"></a>写入&#x2F;事件：全按单号精准路由</h3><figure class="highlight lasso"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs lasso">发货/取消/签收: UPDATE <span class="hljs-params">...</span> <span class="hljs-keyword">WHERE</span> order_no = ? → 精准路由单表, 零广播 ✅<br></code></pre></td></tr></table></figure>
 
-<h3 id="时间统计：走-Doris-ES，不裸查-MySQL-分片"><a href="#时间统计：走-Doris-ES，不裸查-MySQL-分片" class="headerlink" title="时间统计：走 Doris&#x2F;ES，不裸查 MySQL 分片"></a>时间统计：走 Doris&#x2F;ES，不裸查 MySQL 分片</h3><figure class="highlight"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs">按时间统计/报表 → Doris 宽表, 数据的同步靠 Canal binlog → Kafka 秒级 ✅<br></code></pre></td></tr></table></figure>
+<h3 id="时间统计：走-Doris-ES，不裸查-MySQL-分片"><a href="#时间统计：走-Doris-ES，不裸查-MySQL-分片" class="headerlink" title="时间统计：走 Doris&#x2F;ES，不裸查 MySQL 分片"></a>时间统计：走 Doris&#x2F;ES，不裸查 MySQL 分片</h3><figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs dart">按时间统计/报表 → <span class="hljs-title class_">Doris</span> 宽表, 数据的同步靠 <span class="hljs-title class_">Canal</span> binlog → <span class="hljs-title class_">Kafka</span> 秒级 ✅<br></code></pre></td></tr></table></figure>
 
 <h2 id="四、单号怎么均匀分片"><a href="#四、单号怎么均匀分片" class="headerlink" title="四、单号怎么均匀分片"></a>四、单号怎么均匀分片</h2><p>单号是<strong>字符串</strong>（平台侧生成，格式各异）。均匀分片的要点：</p>
 <ol>
@@ -746,9 +746,9 @@
 <td><strong>不需要</strong>(走 Doris)</td>
 </tr>
 </tbody></table>
-<p>单号主分片后，<strong>order_no 本身就是分片键，天然精准路由，不需要 order_no 反向索引表</strong>（它只存在于”非单号分片”方案里补单号查询）。时间统计交给 Doris，也不需要在 MySQL 建时间索引。</p>
+<p>单号主分片后，<strong>order_no 本身就是分片键，天然精准路由，不需要 order_no 反向索引表</strong>（它只存在于”非单号分片”方案里，用来补单号查询）。时间统计交给 Doris，也不需要在 MySQL 建时间索引。</p>
 <h2 id="六、扩容：单号-hash-分片的代价"><a href="#六、扩容：单号-hash-分片的代价" class="headerlink" title="六、扩容：单号 hash 分片的代价"></a>六、扩容：单号 hash 分片的代价</h2><p>时间分片”加月表天然扩容”的优势在单号 hash 分片下没有了——<strong>扩展分片基数（8→16 片，推演）需 rehash</strong>：</p>
-<figure class="highlight erlang-repl"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs erlang-repl">双写 → 存量回填(扫单表按新算法算片) → 对账 → 灰度切流 → <span class="hljs-number">100</span><span class="hljs-comment">%切走 → 删旧表</span><br></code></pre></td></tr></table></figure>
+<figure class="highlight dns"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs dns">双写 → 存量回填<span class="hljs-punctuation">(</span>扫单表按新算法算片<span class="hljs-punctuation">)</span> → 对账 → 灰度切流 → <span class="hljs-number">100</span>%切走 → 删旧表<br></code></pre></td></tr></table></figure>
 
 <p>但这是<strong>交易系统按单号分片的必要代价</strong>，换来的是所有业务事件零广播精准路由。</p>
 <h2 id="七、小结：分片键选型的第一原则"><a href="#七、小结：分片键选型的第一原则" class="headerlink" title="七、小结：分片键选型的第一原则"></a>七、小结：分片键选型的第一原则</h2><blockquote>

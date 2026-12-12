@@ -690,7 +690,7 @@
               <div class="markdown-body">
                 
                 <h2 id="一、为什么-hash-分片扩容要-rehash"><a href="#一、为什么-hash-分片扩容要-rehash" class="headerlink" title="一、为什么 hash 分片扩容要 rehash"></a>一、为什么 hash 分片扩容要 rehash</h2><p>单号哈希分片的落片公式是：</p>
-<figure class="highlight abnf"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs abnf">落片 <span class="hljs-operator">=</span> hash(order_no) % 片数<br></code></pre></td></tr></table></figure>
+<figure class="highlight dns"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs dns">落片 = hash<span class="hljs-punctuation">(</span>order_no<span class="hljs-punctuation">)</span> % 片数<br></code></pre></td></tr></table></figure>
 
 <p>片数从 8 扩到 16，<strong><code>% 16</code> 的结果和 <code>% 8</code> 不一样了</strong>——原来落在 0 号片的数据，现在可能该落 2 号片。所以扩一倍的片数，意味着<strong>大约一半的数据要换物理分片</strong>。这就是 rehash。</p>
 <p>这也是”单号 hash 分片”对比”时间&#x2F;区间分片”的一个代价：时间分片扩容无感（新数据进新区间），但 hash 分片扩容必须迁移。</p>
@@ -700,7 +700,7 @@
 </blockquote>
 <h2 id="二、扩容流程：复用首次迁移的五步"><a href="#二、扩容流程：复用首次迁移的五步" class="headerlink" title="二、扩容流程：复用首次迁移的五步"></a>二、扩容流程：复用首次迁移的五步</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/b548a024e33854d414e53e71e6bdef58.png#pic_center" alt="分片扩容 8→16：无停机 rehash 流程" width="1520" height="860"></p>
 <p>迁移的核心不是”把数据搬过去”，而是”<strong>搬的过程中业务不能停、不能丢、不能重</strong>“。我的流程是五步：</p>
-<figure class="highlight mipsasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs mipsasm">存量回填 → <span class="hljs-keyword">binlog/Canal </span>增量追平 → 对账兜底 → 灰度切流 → 删旧表<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs dart">存量回填 → binlog/<span class="hljs-title class_">Canal</span> 增量追平 → 对账兜底 → 灰度切流 → 删旧表<br></code></pre></td></tr></table></figure>
 
 <p>逐段解释：</p>
 <p><strong>① 存量回填</strong>：按 8→16 推演，约 <strong>3000 万行</strong>需要换片（约一半；不是 6000 万全量）。分批从旧分片迁到新分片，分批 + 夜间低峰跑批，日均约 800 万行，<strong>每批小步提交、last_id 位点记进度、断点续跑</strong>——这是典型的迁库批处理范式。</p>
@@ -716,7 +716,7 @@
 <h2 id="四、增量一致性：为什么不会”死漏”"><a href="#四、增量一致性：为什么不会”死漏”" class="headerlink" title="四、增量一致性：为什么不会”死漏”"></a>四、增量一致性：为什么不会”死漏”</h2><p>双写期间，增量同步理论上存在两类不一致：</p>
 <ol>
 <li><strong>新建单</strong>：切换时点没对齐的单子；</li>
-<li><strong>中途变更单</strong>：同一单先更旧表、后更新表，顺序竞态。</li>
+<li><strong>中途变更单</strong>：同一单先更新旧表、后更新新表，顺序竞态。</li>
 </ol>
 <p>这两类靠什么收敛？</p>
 <ul>
@@ -745,7 +745,7 @@
 <li><strong>历史迁移约一周</strong>（存量回填 + binlog&#x2F;Canal 增量追平，无停机）；</li>
 <li>扩容推演 8→16 片，约 3000 万行换片，同一套 rehash 流程（<strong>尚未执行</strong>）。</li>
 </ul>
-<h2 id="七、为什么”对账不过不切流”是铁律"><a href="#七、为什么”对账不过不切流”是铁律" class="headerlink" title="七、为什么”对账不过不切流”是铁律"></a>七、为什么”对账不过不切流”是铁律</h2><p>整个流程里，最容易被低估的是对账。回填快慢可以赶、增量追平可以等，但<strong>对账是唯一的”正确性证明”</strong>。没有对账兜底，回填和增量的任何一次失误都会变成静默的数据错误，而且<strong>在 Doris 里根本看不出来</strong>——查询照常返回，只是结果悄悄不对。</p>
+<h2 id="七、为什么”对账不过不切流”是铁律"><a href="#七、为什么”对账不过不切流”是铁律" class="headerlink" title="七、为什么”对账不过不切流”是铁律"></a>七、为什么”对账不过不切流”是铁律</h2><p>整个流程里，最容易被低估的是对账。回填快慢可以赶、增量追平可以等，但<strong>对账是唯一的”正确性证明”</strong>。没有对账兜底，回填和增量的任何一次失误都会变成静默的数据错误，而且<strong>在下游查询里根本看不出来</strong>——查询照常返回，只是结果悄悄不对。</p>
 <p>所以我把对账当成迁移的”关卡”而不是”可选项”：<strong>连续两轮差异 0，才允许切流；任何一轮不过，停下来查，而不是带着差异继续走。</strong></p>
 <h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
 <li>hash 分片扩容必然 <strong>rehash</strong>，落片会变，必须迁移；</li>

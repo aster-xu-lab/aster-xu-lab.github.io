@@ -694,7 +694,7 @@
 <p>坦白说，2019年我第一次读DDIA这部分时，只觉得是”数据库内部的机械结构”，跟我的日常工作有什么关系？我又不写数据库。</p>
 <p>现在回头看，这个想法错得离谱。</p>
 <p>过去几年，我经历了三种典型的存储场景：订单核心的读写混合（InnoDB扛了五年），任务执行记录的海量写入（每天几百万条append-only记录），以及日志归档的冷热分离。三次遇到InnoDB的性能瓶颈，两次考虑换引擎，最终一次真的换了。这些痛苦记忆，让我彻底理解了DDIA第三章后半部分的价值。</p>
-<p><strong>存储引擎选型，本质是一个trade-off问题，不是一个技术问题。</strong> 你不是在技术上天入地地证明B+Tree比LSM-Tree更”好”，而是在你的业务场景下，权衡读写比例、数据量级、事务需求、运维复杂度之后，选择那个代价最小的方案。</p>
+<p><strong>存储引擎选型，本质是一个trade-off问题，不只是一个技术问题。</strong> 你不是在技术上费尽气力地证明B+Tree比LSM-Tree更”好”，而是在你的业务场景下，权衡读写比例、数据量级、事务需求、运维复杂度之后，选择那个代价最小的方案。</p>
 <p>这篇文章，我从三个存储引擎讲起：MySQL InnoDB（B+Tree）、RocksDB（LSM-Tree）、MyRocks（LSM-Tree + MySQL），最后回到我们SyncTask引擎的实战推演。</p>
 <hr>
 <h2 id="一、InnoDB与B-Tree：OLTP的默认选择，但不是唯一答案"><a href="#一、InnoDB与B-Tree：OLTP的默认选择，但不是唯一答案" class="headerlink" title="一、InnoDB与B+Tree：OLTP的默认选择，但不是唯一答案"></a>一、InnoDB与B+Tree：OLTP的默认选择，但不是唯一答案</h2><h3 id="1-1-InnoDB为什么用B-Tree"><a href="#1-1-InnoDB为什么用B-Tree" class="headerlink" title="1.1 InnoDB为什么用B+Tree"></a>1.1 InnoDB为什么用B+Tree</h3><p>如果你做过MySQL面试题，大概率背过这个答案：InnoDB用B+Tree作为索引结构，因为B+Tree是一种平衡多路搜索树，叶子节点形成有序链表，适合范围查询，同时树的高度很小（一个3层B+Tree可以索引千万级数据），磁盘I&#x2F;O次数少。</p>
@@ -756,7 +756,7 @@
 <ul>
 <li><strong>写入放大</strong>：InnoDB的页分裂和二级索引维护，导致实际磁盘写入量远大于业务写入量。Facebook的测算显示，在某些场景下InnoDB的写入放大高达10倍；</li>
 <li><strong>存储膨胀</strong>：同样的数据，InnoDB的磁盘占用是压缩后RocksDB的2-3倍——因为B+Tree页有碎片（页分裂后留空洞），而LSM-Tree的SSTable是紧密打包的；</li>
-<li><strong>不想离开MySQL生态</strong>：Facebook有大量的MySQL运维工具、监控体系、备份恢复流程、开发框架，全部推到重写不现实。</li>
+<li><strong>不想离开MySQL生态</strong>：Facebook有大量的MySQL运维工具、监控体系、备份恢复流程、开发框架，全部推倒重写不现实。</li>
 </ul>
 <p>于是他们做了一件事：<strong>把RocksDB作为MySQL的存储引擎插件</strong>。这就是MyRocks——MySQl + RocksDB。</p>
 <p>你可以继续用标准的SQL、用InnoDB时用的那些ORM框架和连接池，只是在建表时指定 <code>ENGINE=ROCKSDB</code>，底层就切到了LSM-Tree。</p>
@@ -837,7 +837,7 @@
 <h3 id="5-2-纯技术维度：LSM-Tree完胜"><a href="#5-2-纯技术维度：LSM-Tree完胜" class="headerlink" title="5.2 纯技术维度：LSM-Tree完胜"></a>5.2 纯技术维度：LSM-Tree完胜</h3><p>按照决策树的五个维度逐一套上去：</p>
 <ol>
 <li><strong>数据集大小</strong>：数十亿行，工作集（最近几天的数据）至少几十GB。InnoDB的缓冲池无法覆盖全部热数据 → LSM-Tree占优。</li>
-<li><strong>读写比例</strong>：写多读少，读写比可能高达1:10甚至更低 → LSM-Tree占优。</li>
+<li><strong>读写比例</strong>：写多读少，读写比可能达到1:10甚至更低 → LSM-Tree占优。</li>
 <li><strong>事务需求</strong>：单行INSERT，不需要复杂事务 → 两者皆可。</li>
 <li><strong>延迟要求</strong>：p99 &lt; 200ms即可，不是用户请求链路 → LSM-Tree完全满足。</li>
 <li><strong>运维复杂度</strong>：团队标准MySQL技术栈，4个人维护20+个服务 → InnoDB占优。</li>

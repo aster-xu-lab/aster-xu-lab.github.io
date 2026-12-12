@@ -652,7 +652,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          1.6k 字
+          1.7k 字
         
       </span>
     
@@ -693,7 +693,7 @@
                 <p>线上出问题，最考验功底的不是”会背命令”，而是<strong>从告警到定位的完整排查思路</strong>。这篇用一次真实的高 CPU 排查，讲透我的排查方法论。</p>
 <h2 id="一、告警来了，先别慌"><a href="#一、告警来了，先别慌" class="headerlink" title="一、告警来了，先别慌"></a>一、告警来了，先别慌</h2><p>凌晨两点，告警群响了：<strong>订单服务 CPU 持续 90%+</strong>。</p>
 <p>我处理线上问题的第一步永远是”<strong>保现场 + 看整体</strong>“，而不是一头扎进代码：</p>
-<figure class="highlight x86asm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs x86asm">① 保现场：先不重启（重启 = 现场没了）<br>② 看整体：top 看进程 → load average 是 <span class="hljs-meta">CPU</span> 还是 IO 爆<br>③ 定位进程：哪个 Java 进程占 <span class="hljs-meta">CPU</span><br>④ 定位线程：进程里哪个线程在烧 <span class="hljs-meta">CPU</span><br>⑤ 定位代码：线程栈里的业务方法 → 反查代码<br></code></pre></td></tr></table></figure>
+<figure class="highlight nsis"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs nsis">① 保现场：先不重启（重启 = 现场没了）<br>② 看整体：<span class="hljs-literal">top</span> 看进程 → load average 是 <span class="hljs-keyword">CPU</span> 还是 IO 爆<br>③ 定位进程：哪个 Java 进程占 <span class="hljs-keyword">CPU</span><br>④ 定位线程：进程里哪个线程在烧 <span class="hljs-keyword">CPU</span><br>⑤ 定位代码：线程栈里的业务方法 → 反查代码<br></code></pre></td></tr></table></figure>
 
 <h2 id="二、一步步定位"><a href="#二、一步步定位" class="headerlink" title="二、一步步定位"></a>二、一步步定位</h2><p><strong>① top 看进程</strong></p>
 <figure class="highlight apache"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs apache"><span class="hljs-attribute">top</span>  → 看到 java 进程 PID <span class="hljs-number">12345</span> 占 CPU <span class="hljs-number">120</span>%+<br></code></pre></td></tr></table></figure>
@@ -710,7 +710,7 @@
 <p><strong>④ 看线程栈</strong></p>
 <figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">jstack 12345 | grep -A 20 <span class="hljs-string">&quot;nid=0x5749&quot;</span><br></code></pre></td></tr></table></figure>
 
-<p>线程栈里出现了一段<strong>业务代码的循环</strong>——<code>OrderService.processOrder()</code> 里有一个 <code>while</code> 循环。</p>
+<p>线程栈里出现了<strong>业务代码中的一处循环</strong>——<code>OrderService.processOrder()</code> 里有一个 <code>while</code> 循环。</p>
 <p><strong>⑤ 反查代码</strong></p>
 <p>定位到代码：订单处理里有一个<strong>重试循环没有上限</strong>——某个订单状态异常时，代码会无限重试，把 CPU 烧满。</p>
 <h2 id="三、根因与修复"><a href="#三、根因与修复" class="headerlink" title="三、根因与修复"></a>三、根因与修复</h2><p>根因是：<strong>对某个一直失败的订单，重试逻辑没有设置最大次数和退避</strong>，导致 <code>while(true)</code> 空转。</p>
@@ -739,7 +739,7 @@
 <li>熟悉 jstack&#x2F;jstat&#x2F;jmap 的用途（工具熟练度）；</li>
 <li>对订单处理链路熟（业务理解）。</li>
 </ol>
-<p><strong>排查能力不是背命令，是”工具 + 现场 + 业务”三者的结合</strong>——这是可用性保障的日常工作之一，99.99% 不在此单独归因。</p>
+<p><strong>排查能力不是背命令，是”工具 + 现场 + 业务”三者的结合</strong>——这是可用性保障的日常工作之一，99.99% 的可用性不能只记在这一项上。</p>
 
                 
               </div>

@@ -654,7 +654,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          1.4k 字
+          1.5k 字
         
       </span>
     
@@ -697,7 +697,7 @@
 </blockquote>
 <h2 id="一、链路与”为什么不能只靠增量”"><a href="#一、链路与”为什么不能只靠增量”" class="headerlink" title="一、链路与”为什么不能只靠增量”"></a>一、链路与”为什么不能只靠增量”</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/3039dd665c687e5c3622b66a0c472bf0.png#pic_center" alt="Doris 同步链路：增量是主路径，对账才是闭环" width="1520" height="860"></p>
 <p>同步链路：</p>
-<figure class="highlight apache"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs apache"><span class="hljs-attribute">MySQL</span>（<span class="hljs-number">8</span>片） → binlog → Canal → Kafka → Doris（宽表）<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs dart"><span class="hljs-title class_">MySQL</span>（<span class="hljs-number">8</span>片） → binlog → <span class="hljs-title class_">Canal</span> → <span class="hljs-title class_">Kafka</span> → <span class="hljs-title class_">Doris</span>（宽表）<br></code></pre></td></tr></table></figure>
 
 <p>增量同步（Canal 抓 binlog）是主路径，但它有兜不住的概率：</p>
 <ol>
@@ -711,11 +711,11 @@
 
 <p><strong>对账的选型边界</strong>（一个容易忽略的点）：</p>
 <ul>
-<li>纯比对（扫描两侧、记录差异）用 <strong>XXL-JOB 单选跑</strong>——它是迁库批处理、无编排需求；</li>
+<li>纯比对（扫描两侧、记录差异）用 <strong>XXL-JOB 单选跑</strong>——这类比对是迁库批处理，没有编排需求；</li>
 <li>差异<strong>重投</strong>（补发同步事件到下游）才走 <strong>SyncTask</strong>——因为重投要可靠投递、可能重试，需要编排引擎。</li>
 </ul>
 <p><strong>不是什么都拿 SyncTask</strong>：归档、回填、比对这种”迁库活”用调度器就行；对异构下游可靠重投才上编排引擎。这是”懂选型边界”的体现。</p>
-<h2 id="三、漏单兜底：增量一致性-对账补差"><a href="#三、漏单兜底：增量一致性-对账补差" class="headerlink" title="三、漏单兜底：增量一致性 + 对账补差"></a>三、漏单兜底：增量一致性 + 对账补差</h2><p>增量同步不会”真漏”（至少一次投递），但要防三类：</p>
+<h2 id="三、漏单兜底：增量一致性-对账补差"><a href="#三、漏单兜底：增量一致性-对账补差" class="headerlink" title="三、漏单兜底：增量一致性 + 对账补差"></a>三、漏单兜底：增量一致性 + 对账补差</h2><p>增量同步端到端是至少一次投递，但仍有会漏的场景，靠下面三道防线兜住：</p>
 <p><strong>① 位点对齐</strong>：切流点严格对齐 binlog 位点，记对账基准位点——保证”从哪个位置开始”是确定的。</p>
 <p><strong>② at-least-once + 幂等</strong>：消费至少一次、不缺失；消费端幂等（按业务主键去重），重复消息只生效一次。</p>
 <p><strong>③ 对账补漏</strong>：对账遍历两侧，差异按最新状态重写目标分片——<strong>增量同步的漏洞，靠对账收敛成最终一致</strong>。</p>

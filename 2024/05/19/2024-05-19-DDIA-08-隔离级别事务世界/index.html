@@ -780,12 +780,12 @@
 </tbody></table>
 <h2 id="四、实战：订单中心的隔离级别选择"><a href="#四、实战：订单中心的隔离级别选择" class="headerlink" title="四、实战：订单中心的隔离级别选择"></a>四、实战：订单中心的隔离级别选择</h2><p><strong>扣库存</strong> → RR + 乐观锁（version字段）。RR保证事务内读到一致快照，乐观锁防丢失更新。</p>
 <p><strong>创建订单</strong> → RR。多表操作需要一致的快照视图。</p>
-<p><strong>报表查询</strong> → RC。长事务报表不要持有快照导致undo log膨胀，RC看到最新提交反而更接近”当前”状态。</p>
+<p><strong>报表查询</strong> → RC。长事务报表不要持有快照，以免undo log膨胀，RC看到最新提交反而更接近”当前”状态。</p>
 <p><strong>余额扣减</strong> → Serializable或严格乐观锁。余额扣成负数就是资损事故。</p>
 <h2 id="五、与DDIA第8章的呼应"><a href="#五、与DDIA第8章的呼应" class="headerlink" title="五、与DDIA第8章的呼应"></a>五、与DDIA第8章的呼应</h2><p>DDIA第8章讨论的是事务隔离级别，第10章才讨论分布式系统中的一致性和共识；事务隔离级别是<strong>单机一致性模型</strong>。理解单机隔离级别有两点关键意义：</p>
 <ol>
 <li><strong>它定义了”异常”的边界</strong>——很多人用着MySQL RR却不知道写倾斜的存在</li>
-<li><strong>分布式一致性是单机隔离级别的延伸</strong>——Read Committed变成”最终一致性”，Serializable变成”线性一致性”+序列化</li>
+<li><strong>分布式一致性是单机隔离级别的延伸</strong>——RC在分布式下接近最终一致性一类的弱保证，Serializable对应线性一致性并要求事务串行化</li>
 </ol>
 <p>Martin Kleppmann对SSI的高度推崇贯穿DDIA全书：与其用锁阻止冲突，不如让冲突发生然后处理它。</p>
 <h2 id="结语"><a href="#结语" class="headerlink" title="结语"></a>结语</h2><p>如果你只记住一句话：<strong>永远不要假设数据库的默认行为能保护你——显式分析你的并发场景，显式设置你的隔离级别。</strong></p>

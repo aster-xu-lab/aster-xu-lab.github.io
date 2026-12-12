@@ -734,7 +734,7 @@
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">try</span> &#123;<br>    ...<br>&#125; <span class="hljs-keyword">catch</span> (Exception e) &#123;<br>    ...<br>&#125;<br></code></pre></td></tr></table></figure>
 
 <p><code>OutOfMemoryError</code> 继承的是 <code>Error</code>，不是 <code>Exception</code>。它穿过这层 catch，落到框架的通用异常处理，最后只剩一个 <code>5001 Internal server error</code> 和一枚 traceId。<strong>一个可恢复的容量问题，被表现成了完全不可诊断的 500。</strong></p>
-<p>这也是这次排障最花时间的地方：如果响应里能带上 <code>OutOfMemoryError</code>，排查会从「读源码 + 猜配置」缩短到几分钟。</p>
+<p>这也是这次排障最花时间的地方：如果响应里能带上 <code>OutOfMemoryError</code>，排查就不必再「读源码 + 猜配置」，几分钟就能定位。</p>
 <h2 id="五、修法：流式上传-至少让错误可读"><a href="#五、修法：流式上传-至少让错误可读" class="headerlink" title="五、修法：流式上传 + 至少让错误可读"></a>五、修法：流式上传 + 至少让错误可读</h2><p>正解不是调堆，而是不要再把整个文件放进内存：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">try</span> (<span class="hljs-type">InputStream</span> <span class="hljs-variable">in</span> <span class="hljs-operator">=</span> file.getInputStream()) &#123;<br>    <span class="hljs-keyword">return</span> createStorageFromStream(contentType, key, in, extName);<br>&#125;<br></code></pre></td></tr></table></figure>
 

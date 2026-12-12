@@ -695,7 +695,7 @@
 <p>业务代码在创建订单的同时，往这张表里插入一条”待同步”的记录。然后 xxl-job 定时轮询这张表，把状态为 INIT&#x2F;FAIL&#x2F;WAIT 的记录捞出来，分发给对应的 Handler 推送到外部系统（某电商ERP、某ERP、某财务系统等）。</p>
 <p>这个模式太眼熟了——它就是**本地消息表（Transactional Outbox）**的变体，只是当初设计的时候没有意识到这个名词。</p>
 <hr>
-<h2 id="本地消息表是什么"><a href="#本地消息表是什么" class="headerlink" title="本地消息表是什么"></a>本地消息表是什么</h2><p>最早来自 eBay 2008 年的一篇论文，后来被阿里巴巴的 RocketMQ 事务消息方案推广。核心做法是：</p>
+<h2 id="本地消息表是什么"><a href="#本地消息表是什么" class="headerlink" title="本地消息表是什么"></a>本地消息表是什么</h2><p>最早来自 eBay 2008 年的一篇论文；同类思路后来随 RocketMQ 事务消息等方案被更多团队采用。核心做法是：</p>
 <p><strong>在同一个数据库事务里，业务数据 + 一条”待发送”的消息记录一起写入。然后后台定时轮询消息表，把未发送的消息推送到外部系统或 MQ。</strong></p>
 <figure class="highlight n1ql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs n1ql">┌────────────────────────────────────────┐<br>│  BEGIN                                  │<br>│    <span class="hljs-keyword">INSERT</span> <span class="hljs-keyword">INTO</span> <span class="hljs-keyword">order</span> (...)             │  ← 业务数据<br>│    <span class="hljs-keyword">INSERT</span> <span class="hljs-keyword">INTO</span> outbox (payload, status) │  ← 消息记录（同一个 DB，同一个事务）<br>│  <span class="hljs-keyword">COMMIT</span>                                 │<br>└────────────────────────────────────────┘<br>         │<br>         ▼ 定时轮询<br>┌────────┴───────┐<br>│  消息表轮询器     │ → MQ / 外部 API → SUCCESS / FAIL<br>└────────────────┘<br></code></pre></td></tr></table></figure>
 

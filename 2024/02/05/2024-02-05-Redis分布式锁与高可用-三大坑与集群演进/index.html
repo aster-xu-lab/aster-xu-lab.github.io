@@ -717,8 +717,8 @@
 <p>我在订单中台把它封装成了 <code>XLock</code>，业务侧只需要声明式调用，锁的续期&#x2F;释放&#x2F;重入全交给 Redisson。</p>
 <h2 id="四、深水区：主从切换，锁会丢吗"><a href="#四、深水区：主从切换，锁会丢吗" class="headerlink" title="四、深水区：主从切换，锁会丢吗"></a>四、深水区：主从切换，锁会丢吗</h2><p>单机&#x2F;主从 Redis 上有个致命问题：<strong>锁写在主节点，主挂了没同步到从节点 → 从节点成为新主，那把锁丢了</strong>——两个客户端都可能以为自己持锁，出现并发。</p>
 <p><strong>RedLock 的思路</strong>：向 <strong>N 个独立 Redis 节点</strong>（通常 3~5 个）逐个加锁，<strong>过半节点成功 + 总耗时 &lt; 锁有效期</strong>，才算拿到锁。这样即使某个主挂了，多数节点还持锁，别人拿不到过半数。</p>
-<p>RedLock 的安全性仍依赖故障、时钟和租约假设。包括主从故障转移在内，锁成功返回后仍要考虑迟到写入。多数场景下，高可用 + 看门狗 + 幂等兜底已经够用，别盲目上 RedLock 增加复杂度。细节见 <a target="_blank" rel="noopener" href="https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/">Redis 分布式锁文档</a>。</p>
-<h2 id="五、业务正确性落在哪里"><a href="#五、业务正确性落在哪里" class="headerlink" title="五、业务正确性落在哪里"></a>五、业务正确性落在哪里</h2><p>SyncTask 使用 Redis 锁减少重复调度，执行前再核对任务状态。重复投递由业务唯一键、状态条件更新和下游幂等承担。如果旧持有者会在租约失效后覆盖新结果，还应让资源端验证单调令牌或版本。单独二次查库只能核对读取当下的状态，不能使随后的写入自动安全。</p>
+<p>RedLock 的安全性仍依赖对故障、时钟和租约的假设。锁成功返回后仍要考虑迟到写入，主从故障转移也包括在内。多数场景下，高可用 + 看门狗 + 幂等兜底已经够用，别盲目上 RedLock 增加复杂度。细节见 <a target="_blank" rel="noopener" href="https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/">Redis 分布式锁文档</a>。</p>
+<h2 id="五、业务正确性落在哪里"><a href="#五、业务正确性落在哪里" class="headerlink" title="五、业务正确性落在哪里"></a>五、业务正确性落在哪里</h2><p>SyncTask 使用 Redis 锁减少重复调度，执行前再核对任务状态。重复投递由业务唯一键、状态条件更新和下游幂等兜底。如果旧持有者会在租约失效后覆盖新结果，还应让资源端验证单调令牌或版本。单独二次查库只能核对读取当下的状态，不能使随后的写入自动安全。</p>
 <h2 id="六、高可用架构：主从-→-哨兵-→-Cluster"><a href="#六、高可用架构：主从-→-哨兵-→-Cluster" class="headerlink" title="六、高可用架构：主从 → 哨兵 → Cluster"></a>六、高可用架构：主从 → 哨兵 → Cluster</h2><p>分布式锁之外，Redis 的高可用演进要理清：</p>
 <table>
 <thead>

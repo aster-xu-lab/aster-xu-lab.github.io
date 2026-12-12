@@ -694,7 +694,7 @@
 <li>要按 <strong>Electron 的 ABI</strong> 重编译（<code>electron-rebuild</code> 那一套）；</li>
 <li>打包时要处理 <code>.node</code> 二进制、不同平台 &#x2F; 架构各一份；</li>
 <li>Electron 升级小版本，可能要重新编译；</li>
-<li>构建流水线多一步”依赖原生工具链”的环境要求。</li>
+<li>构建流水线多一步”装原生工具链”的工序。</li>
 </ul>
 <p>这些代价平时不明显，但一旦进了打包链路，就会变成”换个 Node 版本就构建失败”这类烦人问题。</p>
 <h2 id="二、node-sqlite：内置、零原生依赖"><a href="#二、node-sqlite：内置、零原生依赖" class="headerlink" title="二、node:sqlite：内置、零原生依赖"></a>二、node:sqlite：内置、零原生依赖</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/2ad336afc01a544f5f97e593bef08002.png#pic_center" alt="用 node:sqlite 替掉 better-sqlite3" width="1520" height="860"></p>
@@ -703,7 +703,7 @@
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">主进程：只用 Electron + node:*，不引任何原生 npm 数据库依赖<br>打包：npmRebuild: false<br></code></pre></td></tr></table></figure>
 
 <p>这条取舍我写在工程硬约束里：<strong>主进程不引原生 npm addon</strong>。好处是构建链路干净——不需要原生工具链，不需要 ABI 对齐，Electron 升级不用担心 SQLite 编译不过。</p>
-<p>代价是：API 比 <code>better-sqlite3</code> 朴素，生态工具（迁移框架、ORM）也少。但对”桌面端本地库”这个场景，<strong>这些都不是刚需</strong>——本地库不需要连连接池、不需要分布式、不需要复杂迁移框架。</p>
+<p>代价是：API 比 <code>better-sqlite3</code> 朴素，生态工具（迁移框架、ORM）也少。但对”桌面端本地库”这个场景，<strong>这些都不是刚需</strong>——本地库不需要连接池、不需要分布式、不需要复杂迁移框架。</p>
 <h2 id="三、迁移不能靠版本号"><a href="#三、迁移不能靠版本号" class="headerlink" title="三、迁移不能靠版本号"></a>三、迁移不能靠版本号</h2><p>一个和”上了 ORM 就放心”相反的现实：SQLite 的 schema 演进要<strong>自己管</strong>，而且方式很朴素：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">运行时迁移 = 幂等操作<br>  ensureColumn(...)            -- 没有这列就加<br>  CREATE INDEX IF NOT EXISTS   -- 没有这索引就建<br></code></pre></td></tr></table></figure>
 

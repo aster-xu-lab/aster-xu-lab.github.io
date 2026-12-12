@@ -746,7 +746,7 @@
 <figure class="highlight mipsasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs mipsasm">高频 <span class="hljs-keyword">Job（每 </span><span class="hljs-number">5</span> 秒）：只拉 INIT（新任务）<br>中频 <span class="hljs-keyword">Job（每 </span><span class="hljs-number">30</span> 秒）：只拉 <span class="hljs-keyword">WAIT（等待/重试）</span><br><span class="hljs-keyword"></span>低频 <span class="hljs-keyword">Job（每 </span><span class="hljs-number">5</span> 分钟）：只拉 FAIL（扫尾）<br></code></pre></td></tr></table></figure>
 
 <p><strong>本质是用组合现有基础设施替代写代码</strong>——不自己实现延迟队列，而是用多个 Job 的分级频率模拟。任务级重试仍会用 <code>next_retry_time</code> 做指数退避；这里说的是调度层不引入独立的延迟队列&#x2F;退避器。</p>
-<h2 id="四、可靠性的两个核心设计"><a href="#四、可靠性的两个核心设计" class="headerlink" title="四、可靠性的两个核心设计"></a>四、可靠性的两个核心设计</h2><h3 id="双重防重"><a href="#双重防重" class="headerlink" title="双重防重"></a>双重防重</h3><p><strong>分布式锁 + 二次查库</strong>：先用 Redisson 锁减少并发执行，再查一次任务状态。锁失效或旧执行迟到时，需要由业务写入的唯一键、条件更新或下游幂等避免重复生效。</p>
+<h2 id="四、可靠性的两个核心设计"><a href="#四、可靠性的两个核心设计" class="headerlink" title="四、可靠性的两个核心设计"></a>四、可靠性的两个核心设计</h2><h3 id="双重防重"><a href="#双重防重" class="headerlink" title="双重防重"></a>双重防重</h3><p><strong>分布式锁 + 二次查库</strong>：先用 Redisson 锁减少并发执行，再查一次任务状态。锁失效或旧执行迟到时，需要业务侧写入唯一键、用条件更新，或依赖下游幂等来避免重复生效。</p>
 <h3 id="双层权重调度"><a href="#双层权重调度" class="headerlink" title="双层权重调度"></a>双层权重调度</h3><ul>
 <li>第一层：状态分层（INIT&#x2F;WAIT&#x2F;FAIL 各自由独立 Job 拉取，互不挤占）；</li>
 <li>第二层：多 XXL-JOB 实例频率分级（高频 5s &#x2F; 中频 30s &#x2F; 低频 5min）。</li>

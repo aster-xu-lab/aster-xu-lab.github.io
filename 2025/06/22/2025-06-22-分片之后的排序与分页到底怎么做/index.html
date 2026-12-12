@@ -701,9 +701,9 @@
 <p>然后在<strong>内存里做归并</strong>：把 4 个分片各取 10 条的结果合并排序，再取前 10 条。</p>
 <p>注意 ShardingSphere 会把每个分片的 LIMIT 扩展（offset+limit），保证归并正确。</p>
 <h2 id="深分页：性能灾难"><a href="#深分页：性能灾难" class="headerlink" title="深分页：性能灾难"></a>深分页：性能灾难</h2><p>假设 <code>LIMIT 1000000, 10</code>（跳过 100 万条）：</p>
-<figure class="highlight dns"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs dns">每个分片都要先取 <span class="hljs-number">1000000+10</span> 条!   ← 灾难<br><span class="hljs-number">4</span> 分片 × <span class="hljs-number">1000010</span> = <span class="hljs-number">4000040</span> 条拉到内存排序<br></code></pre></td></tr></table></figure>
+<figure class="highlight tap"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs tap">每个分片都要先取 1000000+10 条!   ← 灾难<br>4 分片 ×<span class="hljs-number"> 1000010 </span>=<span class="hljs-number"> 4000040 </span>条拉到内存排序<br></code></pre></td></tr></table></figure>
 
-<p><strong>OFFSET 越大，拉到大内存的数据越多，性能爆炸。</strong> 这是分片分页最痛的点。</p>
+<p><strong>OFFSET 越大，拉进内存的数据越多，性能爆炸。</strong> 这是分片分页最痛的点。</p>
 <h2 id="解法1：游标分页（推荐）"><a href="#解法1：游标分页（推荐）" class="headerlink" title="解法1：游标分页（推荐）"></a>解法1：游标分页（推荐）</h2><p><strong>避免 OFFSET，用 <code>WHERE id &gt; lastId ORDER BY id LIMIT n</code></strong>：</p>
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-comment">-- 第1页</span><br><span class="hljs-keyword">SELECT</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">FROM</span> or_sales_info <span class="hljs-keyword">ORDER</span> <span class="hljs-keyword">BY</span> id LIMIT <span class="hljs-number">10</span><br><span class="hljs-comment">-- 第2页: 记住上页最后一条 id=100</span><br><span class="hljs-keyword">SELECT</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">FROM</span> or_sales_info <span class="hljs-keyword">WHERE</span> id <span class="hljs-operator">&gt;</span> <span class="hljs-number">100</span> <span class="hljs-keyword">ORDER</span> <span class="hljs-keyword">BY</span> id LIMIT <span class="hljs-number">10</span><br></code></pre></td></tr></table></figure>
 
@@ -766,7 +766,7 @@
 <td>走 ES&#x2F;Doris，别在分片表硬扛</td>
 </tr>
 </tbody></table>
-<p><strong>核心铁律：深分页 &#x3D; 游标分页（keyset &#x2F; search_after），全行业统一。</strong> 分片场景下更要如此。</p>
+<p><strong>核心铁律：深分页 &#x3D; 游标分页（keyset &#x2F; search_after），是分片场景的通行做法。</strong> 分片场景下更要如此。</p>
 
                 
               </div>

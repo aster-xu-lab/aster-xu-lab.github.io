@@ -715,7 +715,7 @@
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">for</span> (orderNo : allOrderNos) &#123;<br>    writeNewIndex(orderNo);   <span class="hljs-comment">// 按新 sharding-count 算片, 写入新表</span><br>&#125;<br></code></pre></td></tr></table></figure>
 
 <h3 id="3-对账"><a href="#3-对账" class="headerlink" title="3. 对账"></a>3. 对账</h3><p>抽样比对新旧索引一致性，不一致就补：</p>
-<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs java">Set&lt;Long&gt; oldSet = readAll(<span class="hljs-string">&quot;t_old_idx&quot;</span>);<br>Set&lt;Long&gt; newSet = readAll(<span class="hljs-string">&quot;t_new_idx&quot;</span>);<br><span class="hljs-keyword">if</span> (oldSet.equals(newSet)) &#123; <span class="hljs-comment">/* 一致, 可切 */</span> &#125;<br></code></pre></td></tr></table></figure>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-type">Set</span>&lt;Long&gt; <span class="hljs-variable">oldSet</span> <span class="hljs-operator">=</span> readAll(<span class="hljs-string">&quot;t_old_idx&quot;</span>);<br><span class="hljs-type">Set</span>&lt;Long&gt; <span class="hljs-variable">newSet</span> <span class="hljs-operator">=</span> readAll(<span class="hljs-string">&quot;t_new_idx&quot;</span>);<br><span class="hljs-keyword">if</span> (oldSet.equals(newSet)) &#123; <span class="hljs-comment">/* 一致, 可切 */</span> &#125;<br></code></pre></td></tr></table></figure>
 
 <h3 id="4-灰度切读（表名带版本号避免冲突）"><a href="#4-灰度切读（表名带版本号避免冲突）" class="headerlink" title="4. 灰度切读（表名带版本号避免冲突）"></a>4. 灰度切读（表名带版本号避免冲突）</h3><p>新旧表名用<strong>版本号前缀</strong>区分，避免编号撞名：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs java">t_old_idx_0~<span class="hljs-number">7</span>     <span class="hljs-comment">// 旧8片</span><br>t_new_idx_0~<span class="hljs-number">15</span>    <span class="hljs-comment">// 新16片(v16)</span><br></code></pre></td></tr></table></figure>
@@ -729,7 +729,7 @@
 <p><strong>全程主表一单没迁</strong>，只迁移了映射表（小、可重建），配合灰度+兜底，切流期间一个查询都不错失。这是反向索引表方案的特点；若扩容的是主表本身，8→16 约 3000 万行需要换片，不是”主表完全不迁”。</p>
 <h2 id="两个关键决策点"><a href="#两个关键决策点" class="headerlink" title="两个关键决策点"></a>两个关键决策点</h2><ol>
 <li><strong>表名带版本号</strong>：<code>t_index_v8_*</code> &#x2F; <code>t_index_v16_*</code>，新旧并存不冲突，可回滚</li>
-<li><strong>查询新旧同查 + 新表兜底</strong>：灰度早期新表 miss 自动回旧表，绝不错数据</li>
+<li><strong>查询新旧同查 + 旧表兜底</strong>：灰度早期新表 miss 自动回旧表，绝不错数据</li>
 </ol>
 <h2 id="小结"><a href="#小结" class="headerlink" title="小结"></a>小结</h2><table>
 <thead>
@@ -755,7 +755,7 @@
 <td>新表优先 + 旧表兜底</td>
 </tr>
 </tbody></table>
-<p><strong>交易系统(订单)选单号主分片</strong>：换来所有业务事件（创建&#x2F;发货&#x2F;取消&#x2F;签收）精准路由零广播，<br>代价是扩容需走”双写+灰度”流程。时间分片虽然扩容简单，但写命广播严重，不适合订单这类”事件按单号”的业务。</p>
+<p><strong>交易系统(订单)选单号主分片</strong>：换来所有业务事件（创建&#x2F;发货&#x2F;取消&#x2F;签收）精准路由零广播，<br>代价是扩容需走”双写+灰度”流程。时间分片虽然扩容简单，但写路径广播严重，不适合订单这类”事件按单号”的业务。</p>
 
                 
               </div>

@@ -726,7 +726,7 @@
 <li>两个 key 的信息完全重复，存储冗余；</li>
 <li>如果 key 前缀设计不当，userId 可能被当成 code 使用。</li>
 </ul>
-<p>更严重的是校验逻辑：如果只判断“这个 code 存在”，没有确认“这个 code 对应的邮箱和 userId 一致”，那么攻击者可以用自己的 code 去重置别人的密码。</p>
+<p>更严重的是校验逻辑：如果只判断“这个 code 存在”，没有确认“这个 code 对应的邮箱和 userId 对应的邮箱一致”，那么攻击者可以用自己的 code 去重置别人的密码。</p>
 <p>修法是把绑定关系写清楚：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs text">发送时：<br>  code   → email<br>  userId → email<br><br>重置时：<br>  校验 code 格式（6 位数字）<br>  取 code 对应的 email<br>  取 userId 对应的 email<br>  两者必须一致<br>  重置成功后，两个 key 都删除<br></code></pre></td></tr></table></figure>
 
@@ -743,7 +743,7 @@
 <p>攻击者就可以用这些差异枚举账号。正确做法是统一返回一个错误：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">用户名或密码错误<br></code></pre></td></tr></table></figure>
 
-<p>这不只是文案问题，而是接口契约：所有“凭证无效”的分支，返回同一个错误码、同一段文案、同一响应时间（至少不要有明显差异）。</p>
+<p>这不只是文案问题，而是接口契约：所有“凭证无效”的分支，返回同一个错误码、同一段文案，响应时间也要接近（至少不要有明显差异）。</p>
 <p>代价是排查问题时少了一些信息。可以用服务端日志区分具体原因，但不要返回给客户端。</p>
 <h2 id="四、外部回调：空密钥不能放行"><a href="#四、外部回调：空密钥不能放行" class="headerlink" title="四、外部回调：空密钥不能放行"></a>四、外部回调：空密钥不能放行</h2><p>支付&#x2F;退款回调的验签，常见写法是：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">if</span> (StringUtils.isBlank(secret)) &#123;<br>    <span class="hljs-keyword">return</span>; <span class="hljs-comment">// 没配密钥，跳过验签</span><br>&#125;<br></code></pre></td></tr></table></figure>
@@ -752,7 +752,7 @@
 <p>正确策略是 fail-closed：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text">密钥为空 → 拒绝，并告警<br>签名不匹配 → 拒绝<br>时间戳超出窗口 → 拒绝<br>事件 ID 已处理 → 幂等返回成功，不重复入账<br></code></pre></td></tr></table></figure>
 
-<p>回调是外部输入，必须假设它可能被伪造、重放、篡改。签名只解决“来源”，还要解决“时效”和“重复”。</p>
+<p>回调是外部输入，必须假设它可能被伪造、重放、篡改。光有签名只解决“来源”，回调处理还要解决“时效”和“重复”。</p>
 <h2 id="五、旧凭证怎么迁移"><a href="#五、旧凭证怎么迁移" class="headerlink" title="五、旧凭证怎么迁移"></a>五、旧凭证怎么迁移</h2><p>改 token 生成方式时，会遇到存量旧 token 仍在有效期内的过渡期：</p>
 <ol>
 <li>新 token 全部切到新算法生成；</li>

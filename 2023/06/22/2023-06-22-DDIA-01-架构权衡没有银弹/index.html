@@ -701,7 +701,7 @@
 <ul>
 <li>峰值日130万 → 高压时段（7h）订单量 ≈ 130万 × 80% &#x3D; 104万</li>
 <li>高压时段平均QPS ≈ 104万 ÷ 7 ÷ 3600 ≈ <strong>41 QPS</strong></li>
-<li>峰值QPS（经验系数 3<del>5 倍）≈ 41 × 5 ≈ **200</del>210 QPS**</li>
+<li>峰值QPS（按 5 倍估）≈ 41 × 5 ≈ <strong>200~210 QPS</strong></li>
 </ul>
 <p>看起来不高对吧？但魔鬼都在细节里：</p>
 <ol>
@@ -723,15 +723,15 @@
 </ol>
 <p>如果同步执行这些逻辑：</p>
 <ul>
-<li>接口响应时间至少 800ms~1.5s</li>
+<li>接口响应时间在 800ms~1.5s</li>
 <li>支付渠道有超时重试机制，响应慢会触发重复通知</li>
 <li>任何一个下游服务抖动，支付回调就失败了</li>
 <li>回调失败→渠道重试→重复通知→幂等逻辑复杂</li>
 </ul>
 <h3 id="我们的选择：同步收，异步发"><a href="#我们的选择：同步收，异步发" class="headerlink" title="我们的选择：同步收，异步发"></a>我们的选择：同步收，异步发</h3><p>实际的实现是：</p>
-<figure class="highlight n1ql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs n1ql">支付渠道回调 → 支付通知接口（&lt;50ms）<br>        ↓<br>  1. 验签<br>  2. 更新支付单状态（单表<span class="hljs-keyword">UPDATE</span>，&lt;<span class="hljs-number">10</span>ms）<br>  <span class="hljs-number">3.</span> 发「支付成功」MQ消息<br>  <span class="hljs-number">4.</span> 返回<span class="hljs-number">200</span>给渠道<br>        ↓<br>  MQ Consumer → 订单状态机 → 履约 → 通知<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs dart">支付渠道回调 → 支付通知接口（&lt;50ms）<br>        ↓<br>  <span class="hljs-number">1</span>. 验签<br>  <span class="hljs-number">2</span>. 更新支付单状态（单表UPDATE，&lt;10ms）<br>  <span class="hljs-number">3</span>. 发「支付成功」MQ消息<br>  <span class="hljs-number">4</span>. 返回<span class="hljs-number">200</span>给渠道<br>        ↓<br>  MQ <span class="hljs-title class_">Consumer</span> → 订单状态机 → 履约 → 通知<br></code></pre></td></tr></table></figure>
 
-<p>支付回调接口只做两件事：<strong>验签 + 落库</strong>，然后发一条MQ，50ms内返回。</p>
+<p>支付回调接口只做三件事：<strong>验签 + 落库</strong>，然后发一条MQ，50ms内返回。</p>
 <h3 id="代价是什么？"><a href="#代价是什么？" class="headerlink" title="代价是什么？"></a>代价是什么？</h3><p><strong>代价1：用户看到「支付成功」但订单仍显示「待支付」</strong></p>
 <p>这是最终一致性的经典场景。用户在支付完成页面点「返回商家」，看到订单还是「待支付」——我们约定的SLA是 <strong>支付成功后3秒内订单状态必须刷新</strong>。实际监控P99是1.2秒，可以接受。</p>
 <p>代价不是不处理，而是设定一个业务上能容忍的SLA。</p>
@@ -812,7 +812,7 @@
 <div id="分布式事务从2PC改TCC" aria-hidden="true"></div>
 
 <h3 id="分布式事务从-Seata-AT-改为-TCC"><a href="#分布式事务从-Seata-AT-改为-TCC" class="headerlink" title="分布式事务从 Seata AT 改为 TCC"></a>分布式事务从 Seata AT 改为 TCC</h3><p>AT模式不行，我们决定上TCC（Try-Confirm-Cancel）。对于订单创建场景：</p>
-<figure class="highlight dts"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs dts">订单服务：<br><span class="hljs-symbol">  Try:</span> 预创建订单（状态=INIT）<br><span class="hljs-symbol">  Confirm:</span> 订单状态 INIT→PAID<br><span class="hljs-symbol">  Cancel:</span> 删除订单或标记CANCEL<br><br>库存服务：<br><span class="hljs-symbol">  Try:</span> 冻结库存（可用库存足以覆盖本次申请量时，转入冻结库存）<br><span class="hljs-symbol">  Confirm:</span> frozen_stock→真实扣减<br><span class="hljs-symbol">  Cancel:</span> frozen_stock→释放回stock<br><br>营销服务：<br><span class="hljs-symbol">  Try:</span> 检查券可用，冻结<br><span class="hljs-symbol">  Confirm:</span> 券标记已使用<br><span class="hljs-symbol">  Cancel:</span> 释放券<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><code class="hljs dart">订单服务：<br>  <span class="hljs-title class_">Try</span>: 预创建订单（状态=INIT）<br>  <span class="hljs-title class_">Confirm</span>: 订单状态 INIT→PAID<br>  <span class="hljs-title class_">Cancel</span>: 删除订单或标记CANCEL<br><br>库存服务：<br>  <span class="hljs-title class_">Try</span>: 冻结库存（可用库存足以覆盖本次申请量时，转入冻结库存）<br>  <span class="hljs-title class_">Confirm</span>: frozen_stock→真实扣减<br>  <span class="hljs-title class_">Cancel</span>: frozen_stock→释放回stock<br><br>营销服务：<br>  <span class="hljs-title class_">Try</span>: 检查券可用，冻结<br>  <span class="hljs-title class_">Confirm</span>: 券标记已使用<br>  <span class="hljs-title class_">Cancel</span>: 释放券<br></code></pre></td></tr></table></figure>
 
 <p>这个 TCC 实现将资源预留写入各分支的本地事务，避免了原 AT 方案的全局写锁与 <code>undo_log</code>。同一库存行在本地更新时仍可能争用。各分支还需实现 Try、Confirm、Cancel，并处理空回滚、幂等和悬挂。</p>
 <p>案例记录的事务超时率从 3.7% 降至 0.1% 以下，这里的历史记录没有列出完整统计窗口。<a href="/2024/04/06/2024-04-06-DDIA-08-2PC%E5%88%B0TCC/">同条件的单次压测</a>另行记录了平均响应时间从 820 毫秒降至 475 毫秒。</p>
@@ -823,7 +823,7 @@
 <li>履约（订单→拆单→调度仓库→WMS）是异步链路，天然适合拆分，且无联表查询</li>
 <li>订单中心保留在单体里，履约独立为微服务</li>
 </ul>
-<p>这是一个务实的选择。DDIA第五章（编码与演化）讲向后兼容的时候，大意（第5章）是：<strong>架构演进的目标不是追求某个技术名词的正确性，而是让系统在可控的代价下持续交付业务价值。</strong></p>
+<p>这是一个务实的选择。这里的判断标准可以概括为：<strong>架构演进的目标不是追求某个技术名词的正确性，而是让系统在可控的代价下持续交付业务价值。</strong></p>
 <p><strong>结论：微服务拆分不是判断题（拆or不拆），而是选择题（拆哪个）。评价标准只有一个：拆了以后，性能和数据一致性代价能否被业务价值覆盖？订单中心拆了是负收益，履约引擎拆了是正收益——这就是决策的全部。</strong></p>
 <hr>
 <h2 id="权衡4：自研vs开源——SyncTask为什么寄生在xxl-job上？"><a href="#权衡4：自研vs开源——SyncTask为什么寄生在xxl-job上？" class="headerlink" title="权衡4：自研vs开源——SyncTask为什么寄生在xxl-job上？"></a>权衡4：自研vs开源——SyncTask为什么寄生在xxl-job上？</h2><h3 id="SyncTask是什么"><a href="#SyncTask是什么" class="headerlink" title="SyncTask是什么"></a>SyncTask是什么</h3><p>同步任务驿传引擎是我们的核心组件。本质是一个异步任务编排调度框架，负责处理电商履约链路的复杂任务流转：订单拆单→仓库匹配→WMS下发→物流回传→签收完成。</p>
@@ -843,7 +843,7 @@
 <p>几乎没有。调度器本身不产生业务差异化——调度策略、重试策略、分片策略这些都是标准需求，行业有成熟的实现范式。自研一个，功能不会比xxl-job多，但bug一定比xxl-job多——因为xxl-job有几千个生产环境在验证。</p>
 <h3 id="「寄生」而不是「从零」"><a href="#「寄生」而不是「从零」" class="headerlink" title="「寄生」而不是「从零」"></a>「寄生」而不是「从零」</h3><p>最终方案：<strong>SyncTask作为xxl-job的一个执行器寄居在xxl-job调度中心上，xxl-job管调度，SyncTask管编排。</strong></p>
 <p>架构图简化：</p>
-<figure class="highlight mipsasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs mipsasm">xxl-<span class="hljs-keyword">job调度中心 </span>→ 下发任务到<span class="hljs-keyword">SyncTask执行器</span><br><span class="hljs-keyword"></span>                        ↓<br>              <span class="hljs-keyword">SyncTask </span>Core（任务编排引擎）<br>              ├── Handler Chain（<span class="hljs-number">93</span>个Handler）<br>              ├── SPI扩展点（<span class="hljs-number">10</span>个）<br>              └── 状态机 + 回调链<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs dart">xxl-job调度中心 → 下发任务到<span class="hljs-title class_">SyncTask</span>执行器<br>                        ↓<br>              <span class="hljs-title class_">SyncTask</span> <span class="hljs-title class_">Core</span>（任务编排引擎）<br>              ├── <span class="hljs-title class_">Handler</span> <span class="hljs-title class_">Chain</span>（<span class="hljs-number">93</span>个<span class="hljs-title class_">Handler</span>）<br>              ├── SPI扩展点（<span class="hljs-number">10</span>个）<br>              └── 状态机 + 回调链<br></code></pre></td></tr></table></figure>
 
 <p>我们只做了自己必须做的事情——编排引擎。调度、分片、重试、监控面板全部复用xxl-job。</p>
 <h3 id="后来为什么放弃了DAG？"><a href="#后来为什么放弃了DAG？" class="headerlink" title="后来为什么放弃了DAG？"></a>后来为什么放弃了DAG？</h3><p>这其实是我们做过的另一个关键权衡。任务编排普遍做法是DAG（有向无环图），但我评估后认为：</p>

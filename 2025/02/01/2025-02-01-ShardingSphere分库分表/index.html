@@ -665,7 +665,7 @@
         
         
         
-          25 分钟
+          26 分钟
         
       </span>
     
@@ -704,7 +704,7 @@
 <h4 id="困局-2：跨渠道查询噩梦"><a href="#困局-2：跨渠道查询噩梦" class="headerlink" title="困局 2：跨渠道查询噩梦"></a>困局 2：跨渠道查询噩梦</h4><p>运营要查一个用户在多个渠道的订单：</p>
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-comment">-- 需要 UNION ALL 多个表</span><br><span class="hljs-keyword">SELECT</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">FROM</span> order_pdd <span class="hljs-keyword">WHERE</span> user_id <span class="hljs-operator">=</span> ?<br><span class="hljs-keyword">UNION</span> <span class="hljs-keyword">ALL</span><br><span class="hljs-keyword">SELECT</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">FROM</span> order_jd <span class="hljs-keyword">WHERE</span> user_id <span class="hljs-operator">=</span> ?<br><span class="hljs-keyword">UNION</span> <span class="hljs-keyword">ALL</span><br><span class="hljs-keyword">SELECT</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">FROM</span> order_kuaishou <span class="hljs-keyword">WHERE</span> user_id <span class="hljs-operator">=</span> ?<br><span class="hljs-keyword">UNION</span> <span class="hljs-keyword">ALL</span><br><span class="hljs-keyword">SELECT</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">FROM</span> order_taobao <span class="hljs-keyword">WHERE</span> user_id <span class="hljs-operator">=</span> ?<br><span class="hljs-comment">-- ... 20 个渠道就要 20 个 UNION ALL</span><br></code></pre></td></tr></table></figure>
 
-<h4 id="困局-3：SQL-代码里散落着表名"><a href="#困局-3：SQL-代码里散落着表名" class="headerlink" title="困局 3：SQL 代码里散落着表名"></a>困局 3：SQL 代码里散落着表名</h4><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">// 渠道名硬编码在 SQL 里</span><br><span class="hljs-meta">@Select(&quot;SELECT * FROM order_$&#123;channel&#125; WHERE order_no = #&#123;orderNo&#125;&quot;)</span><br>Order <span class="hljs-title function_">selectByOrderNo</span><span class="hljs-params">(<span class="hljs-meta">@Param(&quot;channel&quot;)</span> String channel, <span class="hljs-meta">@Param(&quot;orderNo&quot;)</span> String orderNo)</span>;<br><br><span class="hljs-comment">// 改表名要改代码，风险极高</span><br></code></pre></td></tr></table></figure>
+<h4 id="困局-3：SQL-代码里散落着表名"><a href="#困局-3：SQL-代码里散落着表名" class="headerlink" title="困局 3：SQL 代码里散落着表名"></a>困局 3：SQL 代码里散落着表名</h4><figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">// 渠道名硬编码在 SQL 里</span><br><span class="hljs-meta">@Select(&quot;SELECT * FROM order_$&#123;channel&#125; WHERE order_no = #&#123;orderNo&#125;&quot;)</span><br><span class="hljs-type">Order</span> <span class="hljs-title function_">selectByOrderNo</span><span class="hljs-params">(<span class="hljs-meta">@Param(&quot;channel&quot;)</span> String channel, <span class="hljs-meta">@Param(&quot;orderNo&quot;)</span> String orderNo)</span>;<br><br><span class="hljs-comment">// 改表名要改代码，风险极高</span><br></code></pre></td></tr></table></figure>
 
 <h3 id="二、为什么选-ShardingSphere-JDBC？"><a href="#二、为什么选-ShardingSphere-JDBC？" class="headerlink" title="二、为什么选 ShardingSphere-JDBC？"></a>二、为什么选 ShardingSphere-JDBC？</h3><p>选型对比：</p>
 <table>
@@ -774,7 +774,7 @@
 
 <p><strong>解法</strong>：禁止深度分页，改用”游标分页”或 ES 搜索。</p>
 <h4 id="副作用-3：分布式事务"><a href="#副作用-3：分布式事务" class="headerlink" title="副作用 3：分布式事务"></a>副作用 3：分布式事务</h4><p>跨分片的写入需要分布式事务保证，用 Seata AT 模式：单分片内是本地事务，跨分片走全局事务。</p>
-<h4 id="副作用-4：全局-ID"><a href="#副作用-4：全局-ID" class="headerlink" title="副作用 4：全局 ID"></a>副作用 4：全局 ID</h4><p>分片环境下自增 ID 会冲突，改用百度 UidGenerator（雪花算法变体，性能更好）。</p>
+<h4 id="副作用-4：全局-ID"><a href="#副作用-4：全局-ID" class="headerlink" title="副作用 4：全局 ID"></a>副作用 4：全局 ID</h4><p>分片环境下自增 ID 会冲突，改用百度 UidGenerator（雪花算法变体，比自增 ID 更适合分片）。</p>
 <h3 id="五、渐进式迁移策略"><a href="#五、渐进式迁移策略" class="headerlink" title="五、渐进式迁移策略"></a>五、渐进式迁移策略</h3><p>直接在核心订单表上做分库分表风险太大，我们采用<strong>渐进式迁移</strong>：</p>
 <ol>
 <li><strong>第一步</strong>（试点）：选一个量最大的渠道（拼多多），新建 <code>order_pdd_sharded</code> 表组（2库4表），双写验证一个月</li>
@@ -784,7 +784,7 @@
 </ol>
 <h3 id="六、下一步：CDC-实时同步"><a href="#六、下一步：CDC-实时同步" class="headerlink" title="六、下一步：CDC 实时同步"></a>六、下一步：CDC 实时同步</h3><p>分库分表解决的是单表容量问题，但带来了一个新需求：数据分析（Doris&#x2F;ClickHouse）需要从多个分片汇总数据。</p>
 <p>方案是引入 <strong>CDC（Change Data Capture）</strong>：</p>
-<figure class="highlight nginx"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs nginx"><span class="hljs-attribute">MySQL</span> binlog → Canal/Debezium → RocketMQ → Doris<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs dart"><span class="hljs-title class_">MySQL</span> binlog → <span class="hljs-title class_">Canal</span>/<span class="hljs-title class_">Debezium</span> → <span class="hljs-title class_">RocketMQ</span> → <span class="hljs-title class_">Doris</span><br></code></pre></td></tr></table></figure>
 
 <p>MySQL 的写操作通过 binlog 实时同步到 Doris，OLAP 查询走 Doris 而不是直接查 MySQL 分片。这样写入走分库分表，分析走 Doris，读写分离。</p>
 <h3 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h3><p>分库分表不是银弹，是数据库容量问题的最后手段。在做之前先问自己：</p>

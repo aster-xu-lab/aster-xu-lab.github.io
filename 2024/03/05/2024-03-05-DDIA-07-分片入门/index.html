@@ -698,7 +698,7 @@
 <p>这就是分片（Sharding）要解决的问题。本文是DDIA学习笔记第7篇，聊聊分库分表的入门认知：什么时候该分、分片和垂直拆分有什么区别、分片的核心难点在哪里，以及一个来自真实业务场景的推演。</p>
 <h2 id="一、什么时候需要分片"><a href="#一、什么时候需要分片" class="headerlink" title="一、什么时候需要分片"></a>一、什么时候需要分片</h2><p>不是表大了就得拆。加索引、优化SQL、读写分离、加缓存，这些手段都试过之后，才轮到分片。判断标准可以从三个维度看：</p>
 <h3 id="1-1-单表数据量"><a href="#1-1-单表数据量" class="headerlink" title="1.1 单表数据量"></a>1.1 单表数据量</h3><p>MySQL InnoDB的一张表，B+树的高度取决于数据量和索引大小。假设一行数据1KB，2千万行大约就是20GB。这时候B+树高度大概3到4层——还在可控范围。</p>
-<p>超过2千万行之后，B+树的层数开始升高，每次查询涉及的磁盘IO次数增加，而MySQL的Buffer Pool就那么几百GB，热数据开始溢出到磁盘。<strong>实际上2千万行没有普遍意义——</strong> 这和行宽强相关。如果你的表一行只有200字节，一亿行也比不上一条宽表的2千万行。关键还是看磁盘和性能。</p>
+<p>超过2千万行之后，B+树的层数开始升高，每次查询涉及的磁盘IO次数增加，而MySQL的Buffer Pool就那么几百GB，热数据开始溢出到磁盘。<strong>实际上2千万行没有普遍意义——</strong> 这和行宽强相关。如果你的表一行只有200字节，一亿行占的空间，也未必比一张宽表的两千万行多。关键还是看磁盘和性能。</p>
 <p>一个更普适的经验值：<strong>单表超过20GB时，就开始警惕。</strong></p>
 <h3 id="1-2-磁盘空间"><a href="#1-2-磁盘空间" class="headerlink" title="1.2 磁盘空间"></a>1.2 磁盘空间</h3><p>单机磁盘容量是硬限制。云服务器附带的SSD云盘，典型容量在500GB到2TB之间。当你的一张表连同索引占用了300GB，剩下的空间还要留给binlog、备份、其他表——基本上已经到了该拆的时候。</p>
 <p>这里有一个很容易忽略的点：<strong>MySQL的数据文件和索引文件都在同一台机器上。</strong> 你把热数据和冷数据分区？MySQL不管你这些，索引还是得在这台机器上。</p>
@@ -717,7 +717,7 @@
 </ul>
 <p>技术上垂直拆分相对简单，因为不同业务的数据原本就没有强关联——订单表和用户表的join，本来就不应该在生产环境运行。</p>
 <h3 id="2-2-水平分片（按数据行）"><a href="#2-2-水平分片（按数据行）" class="headerlink" title="2.2 水平分片（按数据行）"></a>2.2 水平分片（按数据行）</h3><p>水平分片是把<strong>同一张表的数据行</strong>分布到多个数据库实例或表中。</p>
-<figure class="highlight routeros"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs routeros">原来：                         拆分后：<br>┌──────────────┐      ┌──────────────┐  ┌──────────────┐<br>│ t_order (1亿) │  →   │ t_order_1    │  │ t_order_2    │<br>│              │      │ (user_id%<span class="hljs-attribute">2</span>=0)│  │ (user_id%<span class="hljs-attribute">2</span>=1)│<br>└──────────────┘      └──────────────┘  └──────────────┘<br></code></pre></td></tr></table></figure>
+<figure class="highlight dns"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs dns">原来：                         拆分后：<br>┌──────────────┐      ┌──────────────┐  ┌──────────────┐<br>│ t_order <span class="hljs-punctuation">(</span><span class="hljs-number">1</span>亿<span class="hljs-punctuation">)</span> │  →   │ t_order_1    │  │ t_order_2    │<br>│              │      │ <span class="hljs-punctuation">(</span>user_id%<span class="hljs-number">2</span>=<span class="hljs-number">0</span><span class="hljs-punctuation">)</span>│  │ <span class="hljs-punctuation">(</span>user_id%<span class="hljs-number">2</span>=<span class="hljs-number">1</span><span class="hljs-punctuation">)</span>│<br>└──────────────┘      └──────────────┘  └──────────────┘<br></code></pre></td></tr></table></figure>
 
 <p>水平分片才是DDIA第7章讨论的”分区（Partitioning）”。这才是真正的技术难题——本来一张表里的数据现在散落在多台机器上，所有跨分片的操作都变得复杂起来。</p>
 <h3 id="2-3-真实世界的组合"><a href="#2-3-真实世界的组合" class="headerlink" title="2.3 真实世界的组合"></a>2.3 真实世界的组合</h3><p>实际项目里，两种方式是一起用的：<strong>先垂直拆库，再水平分片。</strong></p>
@@ -737,7 +737,7 @@
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-keyword">SELECT</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">FROM</span> t_order <span class="hljs-keyword">WHERE</span> status <span class="hljs-operator">=</span> <span class="hljs-string">&#x27;PAID&#x27;</span><br></code></pre></td></tr></table></figure>
 
 <p>而分片键是<code>user_id</code>，这就麻烦了——这个查询必须广播到所有分片，然后在中间件层合并结果。这就是”分片键不匹配查询条件”的痛苦。</p>
-<p>所以选择分片键，就是选择<strong>你的业务查询最大的那个入口条件</strong>。在订单系统里，用户查自己的订单占了绝大多数场景，分片键当然是<code>user_id</code>。在商户后台查询系统里，商户按店铺查订单，那分片键可能得是<code>merchant_id</code>。</p>
+<p>所以选择分片键，就是选择<strong>你业务查询里占比最高的那个入口条件</strong>。在订单系统里，用户查自己的订单占了绝大多数场景，分片键当然是<code>user_id</code>。在商户后台查询系统里，商户按店铺查订单，那分片键可能得是<code>merchant_id</code>。</p>
 <h3 id="3-2-跨分片查询"><a href="#3-2-跨分片查询" class="headerlink" title="3.2 跨分片查询"></a>3.2 跨分片查询</h3><p>有时候跨分片查询无法避免。最常见的是管理员后台的模糊查询、全量数据导出、跨用户的数据分析。</p>
 <p>处理策略有三种：</p>
 <ol>
@@ -809,7 +809,7 @@
 <li><strong>哈希分区</strong>：<code>user_id % N</code> → 数据均匀分布，但不支持范围查询</li>
 <li><strong>范围分区</strong>：按时间范围切分 → 范围查询（查某段时间）走单分片，但数据可能不均匀</li>
 </ul>
-<p>我们第四阶段的分库分表方案，是对DDIA这个理论的最好应用——先按哈希（user_id）横向分布，再按范围（月份）纵向分布。<strong>两者组合使用，取各自的优势。</strong></p>
+<p>我们第四阶段的分库分表方案，是对DDIA这个理论的最好应用——先按哈希（user_id）做水平分片，再在库内按范围（月份）分区。<strong>两者组合使用，取各自的优势。</strong></p>
 <h3 id="5-2-二级索引：本地索引-vs-全局索引"><a href="#5-2-二级索引：本地索引-vs-全局索引" class="headerlink" title="5.2 二级索引：本地索引 vs 全局索引"></a>5.2 二级索引：本地索引 vs 全局索引</h3><p>分片之后，非分片键的索引怎么办？比如订单表里有<code>status</code>状态字段，现在数据散在四个库里。</p>
 <p>DDIA区分了两种方案：</p>
 <p><strong>本地索引</strong>：每个分片独立维护自己的索引，<code>status</code>索引在每个数据库里都有。查<code>WHERE status=&#39;PAID&#39;</code>时必须广播到所有分片，然后在中间件合并。优点是简单，缺点就是广播查询的性能损耗。</p>

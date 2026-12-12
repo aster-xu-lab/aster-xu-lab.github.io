@@ -709,7 +709,7 @@
 <h2 id="三、写时复制：先共享，要改才复制"><a href="#三、写时复制：先共享，要改才复制" class="headerlink" title="三、写时复制：先共享，要改才复制"></a>三、写时复制：先共享，要改才复制</h2><p>COW 的做法，是把”复制”这件事<strong>推迟到不得不做的时候</strong>：</p>
 <ol>
 <li><strong>fork 时</strong>：复制页表，但把父子进程的所有页都标记为<strong>只读</strong>（页表项里清掉写权限位）；</li>
-<li><strong>读</strong>：父子和子进程共享同一批物理页，随便读，零成本；</li>
+<li><strong>读</strong>：父子进程共享同一批物理页，随便读，零成本；</li>
 <li><strong>第一次写</strong>：进程要改某个页 → CPU 发现该页只读 → 触发<strong>缺页异常（Page Fault）</strong> → 内核<strong>复制这一页</strong> → 给写者换成新的可写物理页 → 重新执行写指令。</li>
 </ol>
 <p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/3a9dcb8d7755a7108585d7d1d6905d1c.png#pic_center" alt="fork 写时复制：共享只读页、缺页异常与页复制" width="1600" height="900"></p>
@@ -730,7 +730,7 @@
 <li><strong>子进程把当前内存写进 RDB 文件</strong>——它看到的是 fork 瞬间的内存快照；</li>
 <li>主进程<strong>继续正常处理写命令</strong>，毫不停顿。</li>
 </ol>
-<p>这里有个矛盾：子进程写 RDB 文件可能要好几秒，而这期间主进程在<strong>疯狂改内存</strong>。如果没有 COW，子进程写出来的 RDB 会是一份”写了一半”的脏数据。</p>
+<p>这里有个矛盾：子进程写 RDB 文件可能要好几秒，而这期间主进程在<strong>疯狂改内存</strong>。如果 fork 后父子共享的页可写、没有写时复制，主进程的改动就会落进子进程正在读的内存，RDB 会混入 fork 之后的新数据。</p>
 <p>COW 解决了它：</p>
 <ul>
 <li><strong>fork 时</strong>，主进程和子进程共享所有物理页（只读）；</li>
@@ -740,10 +740,10 @@
 <p>结果：<strong>子进程永远在写一份”fork 瞬间的、完整一致的快照”</strong>，主进程在副本上继续演进，两边互不干扰。这就是”快照一致性”和”服务不停机”同时成立的底层原因。</p>
 <p>代价也讲清楚：主进程写越猛，COW 复制的页越多，内存峰值越高（最坏情况下约为原内存的 2 倍，再加上子进程页表的开销），这也是为什么 Redis 大实例做 BGSAVE 时要关注内存。</p>
 <h2 id="五、COW-思想在-Java-里：CopyOnWriteArrayList"><a href="#五、COW-思想在-Java-里：CopyOnWriteArrayList" class="headerlink" title="五、COW 思想在 Java 里：CopyOnWriteArrayList"></a>五、COW 思想在 Java 里：CopyOnWriteArrayList</h2><p>Java 并发包里有个名字直接叫”写时复制”的容器：</p>
-<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">// 读：不加锁，直接读数组</span><br><span class="hljs-keyword">public</span> E <span class="hljs-title function_">get</span><span class="hljs-params">(<span class="hljs-type">int</span> index)</span> &#123; <span class="hljs-keyword">return</span> elementData[index]; &#125;<br><br><span class="hljs-comment">// 写：加锁，复制整个数组，改完替换引用</span><br><span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">add</span><span class="hljs-params">(E e)</span> &#123;<br>    <span class="hljs-keyword">synchronized</span> (lock) &#123;<br>        Object[] elements = getArray();<br>        <span class="hljs-type">int</span> <span class="hljs-variable">len</span> <span class="hljs-operator">=</span> elements.length;<br>        Object[] newElements = Arrays.copyOf(elements, len + <span class="hljs-number">1</span>); <span class="hljs-comment">// 全量复制</span><br>        newElements[len] = e;<br>        setArray(newElements); <span class="hljs-comment">// 替换整个数组引用</span><br>    &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">// 读：不加锁，直接读数组</span><br><span class="hljs-keyword">public</span> <span class="hljs-type">E</span> <span class="hljs-title function_">get</span><span class="hljs-params">(<span class="hljs-type">int</span> index)</span> &#123; <span class="hljs-keyword">return</span> elementData[index]; &#125;<br><br><span class="hljs-comment">// 写：加锁，复制整个数组，改完替换引用</span><br><span class="hljs-keyword">public</span> <span class="hljs-type">boolean</span> <span class="hljs-title function_">add</span><span class="hljs-params">(E e)</span> &#123;<br>    <span class="hljs-keyword">synchronized</span> (lock) &#123;<br>        <span class="hljs-type">Object</span>[] <span class="hljs-variable">elements</span> <span class="hljs-operator">=</span> getArray();<br>        <span class="hljs-type">int</span> <span class="hljs-variable">len</span> <span class="hljs-operator">=</span> elements.length;<br>        <span class="hljs-type">Object</span>[] <span class="hljs-variable">newElements</span> <span class="hljs-operator">=</span> Arrays.copyOf(elements, len + <span class="hljs-number">1</span>); <span class="hljs-comment">// 全量复制</span><br>        newElements[len] = e;<br>        setArray(newElements); <span class="hljs-comment">// 替换整个数组引用</span><br>    &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
 
 <p>跟 OS 的 COW 是<strong>同一思路</strong>：读不走锁、永远读到一致快照；写时复制一份再改。只是 Java 这个”写时复制”是全量复制数组（因为数组没法按页共享），所以它适合<strong>读多写极少</strong>的场景，写频繁就是灾难。</p>
-<h2 id="六、和业务系统的连接"><a href="#六、和业务系统的连接" class="headerlink" title="六、和业务系统的连接"></a>六、和业务系统的连接</h2><p>我在做订单系统的时候，遇到过”<strong>大对象复制耗时</strong>“的排查：某段代码把一个大 List 深拷贝传给异步线程，高峰期复制占了不少 CPU。本质和朴素 fork 是同一个病——<strong>复制了可能没人看的数据</strong>。后来改成”只传只读引用 + 需要变更时才复制”，思路就是 COW：<strong>把复制推迟到真要改的那一刻。</strong></p>
+<h2 id="六、和业务系统的连接"><a href="#六、和业务系统的连接" class="headerlink" title="六、和业务系统的连接"></a>六、和业务系统的连接</h2><p>我在做订单系统的时候，做过”<strong>大对象复制耗时</strong>“的排查：某段代码把一个大 List 深拷贝传给异步线程，高峰期复制占了不少 CPU。本质和朴素 fork 是同一个病——<strong>复制了可能没人看的数据</strong>。后来改成”只传只读引用 + 需要变更时才复制”，思路就是 COW：<strong>把复制推迟到真要改的那一刻。</strong></p>
 <h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
 <li>fork 默认只复制页表，物理页父子共享、全部标记只读；</li>
 <li>第一次写某页触发<strong>缺页异常</strong> → 内核复制该页 → 写者改副本，父子从此分离；</li>

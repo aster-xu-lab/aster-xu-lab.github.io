@@ -696,7 +696,7 @@
 </blockquote>
 <p>DDIA第9章用整整一章来讲述这个问题。Martin Kleppmann反复强调一个观点：单机系统要么全好，要么全坏——你写一个函数，要么返回正确结果，要么抛出异常。但分布式系统不是这样，它可能部分正常、部分故障，就像一艘漏水的船，你永远在舀水。</p>
 <p>我职业生涯中处理过的生产事故不下几十次。每一次复盘，都会发现一个共同点：故障发生之前，我们从未想过这个环节会出问题。<strong>你没见过，不代表没发生过。</strong></p>
-<p>今天就聊聊分布式系统故障排查的实战经验——从一个经历过大促峰值约 130 万日订单体量的 Java 后端视角出发。</p>
+<p>今天就聊聊分布式系统故障排查的实战经验——从一个经历过大促、峰值约 130 万日订单的 Java 后端视角出发。</p>
 <h2 id="一、故障的本质：分布式系统天生不可靠"><a href="#一、故障的本质：分布式系统天生不可靠" class="headerlink" title="一、故障的本质：分布式系统天生不可靠"></a>一、故障的本质：分布式系统天生不可靠</h2><h3 id="1-1-部分失效，不是全部失效"><a href="#1-1-部分失效，不是全部失效" class="headerlink" title="1.1 部分失效，不是全部失效"></a>1.1 部分失效，不是全部失效</h3><p>DDIA第9章开篇就讲了一个关键概念：<strong>部分失效（Partial Failure）</strong>。在单机上，操作系统会用错误码告诉你文件不存在、内存不足、网络不通。但在分布式系统中，一个节点挂了，其他节点还在工作；一个网络包丢了，TCP会帮你重传但你不知道中间发生了什么。</p>
 <p>这意味着什么？<strong>你不能用”要么成功要么失败”的二元思维去理解分布式系统。</strong></p>
 <p>实际生产中最常见的部分失效场景：</p>
@@ -714,12 +714,12 @@
 </ul>
 <p><strong>你不知道。</strong> 这就是分布式系统的”不确定”状态。DDIA把这叫做 <strong>“Unbounded Delay”</strong>——在网络里，延迟没有理论上限，只有实践上限。</p>
 <h2 id="二、可观测性三件套：你不观测，就只能猜"><a href="#二、可观测性三件套：你不观测，就只能猜" class="headerlink" title="二、可观测性三件套：你不观测，就只能猜"></a>二、可观测性三件套：你不观测，就只能猜</h2><h3 id="2-1-全链路追踪：没有Tracing就是盲人摸象"><a href="#2-1-全链路追踪：没有Tracing就是盲人摸象" class="headerlink" title="2.1 全链路追踪：没有Tracing就是盲人摸象"></a>2.1 全链路追踪：没有Tracing就是盲人摸象</h3><p>假设一个订单请求进来：</p>
-<figure class="highlight nginx"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs nginx"><span class="hljs-attribute">Nginx</span> → 网关 → 订单服务 → 库存服务 → 支付服务 → 消息队列 → 履约服务<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs dart"><span class="hljs-title class_">Nginx</span> → 网关 → 订单服务 → 库存服务 → 支付服务 → 消息队列 → 履约服务<br></code></pre></td></tr></table></figure>
 
 <p>如果P99延迟突然从200ms飙升到2秒，你怎么办？你先看Nginx日志，Nginx说后端返回慢。你看订单服务日志，订单服务说库存接口慢。你看库存服务日志，库存服务说SQL执行时间长。</p>
 <p><strong>这就是盲人摸象。</strong> 你只能一个服务一个服务地排查，靠经验猜是哪个环节出的问题。</p>
 <p>有了全链路追踪，事情就完全不一样了。一个TraceId串起整个调用链，你在Jaeger&#x2F;Zipkin的UI上点一下，整个调用树一目了然：</p>
-<figure class="highlight scss"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs scss">订单创建 (TraceId: abc123)<br>├── 参数校验 (<span class="hljs-number">2ms</span>)<br>├── 查询库存 (<span class="hljs-number">1200ms</span>) ← 瓶颈在这里<br>│   ├── 查询Redis库存 (<span class="hljs-number">3ms</span>)<br>│   └── 更新MySQL库存 (<span class="hljs-number">1195ms</span>) ← 慢SQL<br>├── 创建支付单 (<span class="hljs-number">45ms</span>)<br>└── 发送MQ (<span class="hljs-number">8ms</span>)<br></code></pre></td></tr></table></figure>
+<figure class="highlight dns"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs dns">订单创建 <span class="hljs-punctuation">(</span>TraceId: abc123<span class="hljs-punctuation">)</span><br>├── 参数校验 <span class="hljs-punctuation">(</span><span class="hljs-number">2m</span>s<span class="hljs-punctuation">)</span><br>├── 查询库存 <span class="hljs-punctuation">(</span><span class="hljs-number">1200m</span>s<span class="hljs-punctuation">)</span> ← 瓶颈在这里<br>│   ├── 查询Redis库存 <span class="hljs-punctuation">(</span><span class="hljs-number">3m</span>s<span class="hljs-punctuation">)</span><br>│   └── 更新MySQL库存 <span class="hljs-punctuation">(</span><span class="hljs-number">1195m</span>s<span class="hljs-punctuation">)</span> ← 慢SQL<br>├── 创建支付单 <span class="hljs-punctuation">(</span><span class="hljs-number">45m</span>s<span class="hljs-punctuation">)</span><br>└── 发送MQ <span class="hljs-punctuation">(</span><span class="hljs-number">8m</span>s<span class="hljs-punctuation">)</span><br></code></pre></td></tr></table></figure>
 
 <p>每一个span的耗时、状态、关联日志都在上面。不是”你觉得”哪里慢，而是数据告诉你哪里慢。</p>
 <h3 id="2-2-诚实面对：我们团队目前没有完善的Tracing"><a href="#2-2-诚实面对：我们团队目前没有完善的Tracing" class="headerlink" title="2.2 诚实面对：我们团队目前没有完善的Tracing"></a>2.2 诚实面对：我们团队目前没有完善的Tracing</h3><p>但我要诚实地说：<strong>我们团队目前没有完善的分布式追踪系统。</strong></p>
@@ -727,7 +727,7 @@
 <figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs bash">grep <span class="hljs-string">&quot;traceId=abc123&quot;</span> /var/log/app/*.<span class="hljs-built_in">log</span> | <span class="hljs-built_in">sort</span> -t<span class="hljs-string">&#x27; &#x27;</span> -k1<br></code></pre></td></tr></table></figure>
 
 <p>对，就是grep。效率低吗？低。丢人吗？不丢人。</p>
-<p>我跟很多同行聊过，除了大厂有完善的Jaeger&#x2F;Zipkin部署，大部分中小团队都是在”手工链路追踪”。这不是什么需要羞愧的事情——现实就是这样，资源有限，优先级有限，我们先把更重要的事做了。</p>
+<p>我跟很多同行聊过，除了大厂有完善的Jaeger&#x2F;Zipkin部署，大部分中小团队都是在做”手工链路追踪”。这不是什么需要羞愧的事情——现实就是这样，资源有限，优先级有限，我们先把更重要的事做了。</p>
 <p><strong>但我很清楚这是技术债务。</strong> 全链路追踪不是锦上添花，而是分布式系统的必备基础设施。就像DDIA说的：<strong>你不能优化你看不到的东西。</strong> 没有Tracing，你永远在黑暗中摸索。</p>
 <p>在当前阶段，我们能做的是：</p>
 <ul>
@@ -789,7 +789,7 @@
 <li>长期：对关键从库独立部署，不和其他业务共用；从库延迟告警阈值设置为3秒</li>
 </ol>
 <p><strong>教训：</strong></p>
-<p>读写分离不是银弹。DDIA第6章和第9章都讨论过复制延迟的问题——读己之写（Read-Your-Writes）一致性是需要业务明确处理的，你不能指望主从之间没有延迟。<strong>这部分失效，就是分布式系统的常态。</strong></p>
+<p>读写分离不是银弹。DDIA第6章和第9章都讨论过复制延迟的问题——读己之写（Read-Your-Writes）一致性是需要业务明确处理的，你不能指望主从之间没有延迟。<strong>这种部分失效，就是分布式系统的常态。</strong></p>
 <h3 id="3-2-故障二：网关超时-上游重试-下游重复请求"><a href="#3-2-故障二：网关超时-上游重试-下游重复请求" class="headerlink" title="3.2 故障二：网关超时+上游重试&#x3D;下游重复请求"></a>3.2 故障二：网关超时+上游重试&#x3D;下游重复请求</h3><p><strong>现象：</strong></p>
 <p>财务对账发现几笔金额重复入账。追查到支付服务，发现同一个支付请求被执行了两次，中间间隔5秒。</p>
 <p><strong>排查过程：</strong></p>

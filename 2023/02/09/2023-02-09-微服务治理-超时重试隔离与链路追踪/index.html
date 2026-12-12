@@ -691,12 +691,12 @@
                 
                 <h2 id="一、治理的本质：让分布式系统可控"><a href="#一、治理的本质：让分布式系统可控" class="headerlink" title="一、治理的本质：让分布式系统可控"></a>一、治理的本质：让分布式系统可控</h2><p>微服务拆完只是开始，真正难的是<strong>治理</strong>——超时重试、隔离、配置管理、可观测、发布安全。这篇把治理的几个关键面理清楚。</p>
 <h2 id="二、超时与重试"><a href="#二、超时与重试" class="headerlink" title="二、超时与重试"></a>二、超时与重试</h2><ul>
-<li><strong>超时</strong>：Feign&#x2F;Dubbo 设置超时，分<strong>连接超时 + 读超时</strong>。每个调用都必须有超时——这是雪崩打断的第一道底线；</li>
+<li><strong>超时</strong>：Feign&#x2F;Dubbo 设置超时，分<strong>连接超时 + 读超时</strong>。每个调用都必须有超时——这是阻断雪崩的第一道防线；</li>
 <li><strong>重试</strong>：注意<strong>幂等</strong>——只有幂等接口才能重试，非幂等重试会造成重复扣款&#x2F;重复下单。Dubbo 默认重试 2 次，<strong>非幂等要关重试</strong>。</li>
 </ul>
 <p>一个坑（<a href="/2023/02/01/2023-02-01-%E5%BE%AE%E6%9C%8D%E5%8A%A1%E6%B3%A8%E5%86%8C%E5%8F%91%E7%8E%B0%E4%B8%8E%E7%BD%91%E5%85%B3-Nacos%E4%B8%8EDubbo/">上一篇</a>提过）：<strong>Dubbo 超时消费方优先</strong>——在 Reference 上配的 timeout 优先级最高，提供方配的会被覆盖。所以超时统一在消费方配。</p>
 <h2 id="三、配置中心：Nacos-动态配置"><a href="#三、配置中心：Nacos-动态配置" class="headerlink" title="三、配置中心：Nacos 动态配置"></a>三、配置中心：Nacos 动态配置</h2><p>配置中心解决”改配置要重启”的问题：</p>
-<figure class="highlight aspectj"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs aspectj">改配置 → Nacos 推变更给服务 → 服务用 <span class="hljs-meta">@RefreshScope</span>/监听刷新 Bean → 不停机生效<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs dart">改配置 → <span class="hljs-title class_">Nacos</span> 推变更给服务 → 服务用 <span class="hljs-meta">@RefreshScope</span>/监听刷新 <span class="hljs-title class_">Bean</span> → 不停机生效<br></code></pre></td></tr></table></figure>
 
 <p>注意：<code>@Value</code> 不会自动更新，要用 <strong>@ConfigurationProperties + @RefreshScope</strong>。我 SyncTask Starter 的动态线程池配置就是这么做的。</p>
 <h2 id="四、隔离：舱壁-线程池隔离"><a href="#四、隔离：舱壁-线程池隔离" class="headerlink" title="四、隔离：舱壁 + 线程池隔离"></a>四、隔离：舱壁 + 线程池隔离</h2><p>隔离是治理的核心手段：</p>
@@ -705,7 +705,7 @@
 <li><strong>连接池隔离（舱壁）</strong>：每个下游独立的连接池——我在订单中心给慢下游单独隔离连接池，防止拖垮全局。</li>
 </ul>
 <h2 id="五、链路追踪：Micrometer-Tracing-Zipkin"><a href="#五、链路追踪：Micrometer-Tracing-Zipkin" class="headerlink" title="五、链路追踪：Micrometer Tracing + Zipkin"></a>五、链路追踪：Micrometer Tracing + Zipkin</h2><p>分布式调用链长，定位”哪个服务慢”靠链路追踪（Spring Cloud Sleuth 已停止维护，新项目迁到 Micrometer Tracing）：</p>
-<figure class="highlight nginx"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs nginx"><span class="hljs-attribute">Micrometer</span> Tracing 给每个请求打 traceId（贯穿全调用链）+ 每段 spanId + 耗时<br>→ Zipkin 聚合展示整条链路的每段耗时瀑布<br>→ 一眼看到瓶颈在哪一段/哪个服务<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs dart"><span class="hljs-title class_">Micrometer</span> <span class="hljs-title class_">Tracing</span> 给每个请求打 traceId（贯穿全调用链）+ 每段 spanId + 耗时<br>→ <span class="hljs-title class_">Zipkin</span> 聚合展示整条链路的每段耗时瀑布<br>→ 一眼看到瓶颈在哪一段/哪个服务<br></code></pre></td></tr></table></figure>
 
 <p>我在订单中心定位”某个接口慢”就用它——从 traceId 串起全链路，看哪一段耗时最高。</p>
 <h2 id="六、优雅下线与灰度"><a href="#六、优雅下线与灰度" class="headerlink" title="六、优雅下线与灰度"></a>六、优雅下线与灰度</h2><p>发布时不能直接停服务（正在处理的请求会断）：</p>

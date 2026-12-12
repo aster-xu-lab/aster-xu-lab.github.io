@@ -729,16 +729,16 @@
 <p><strong>漏标必须同时满足两个条件</strong>：</p>
 <ol>
 <li>已访问的<strong>黑色</strong>对象，<strong>新增</strong>了指向白色对象的引用；</li>
-<li>这个白色对象，<strong>删掉了</strong>原本指向它的引用。</li>
+<li>这个白色对象，原本指向它的引用被删掉了。</li>
 </ol>
-<p>（缺任何一个都不行：只有 ① 没有 ②，D 还连着 B，B 标完孩子时还能扫到 D；只有 ② 没有 ①，D 断了 B 但也没人引它，本来就是垃圾。）</p>
+<p>（缺任何一个都不行：只有 ① 没有 ②，D 还连着 B，B 标完孩子时还能扫到 D；只有 ② 没有 ①，D 与 B 之间的引用断了，但也没人引用它，本来就是垃圾。）</p>
 <h2 id="三、两个解法：增量更新与原始快照"><a href="#三、两个解法：增量更新与原始快照" class="headerlink" title="三、两个解法：增量更新与原始快照"></a>三、两个解法：增量更新与原始快照</h2><p>要防漏标，打破上面任意一条即可。</p>
 <h3 id="解法一：增量更新（Incremental-Update，CMS-用）"><a href="#解法一：增量更新（Incremental-Update，CMS-用）" class="headerlink" title="解法一：增量更新（Incremental Update，CMS 用）"></a>解法一：增量更新（Incremental Update，CMS 用）</h3><p><strong>针对条件 ①</strong>：黑色对象新增了指向白色的引用时，把黑色对象<strong>重新标灰</strong>，丢回队列再扫一遍它的孩子。</p>
 <p>相当于说：你”黑”了也不许新增指向白的引用，一旦新增，我就把你打回灰重新标记，保证新增引用指向的对象能被扫到。</p>
-<h3 id="解法二：原始快照（SATB，G1-用）"><a href="#解法二：原始快照（SATB，G1-用）" class="headerlink" title="解法二：原始快照（SATB，G1 用）"></a>解法二：原始快照（SATB，G1 用）</h3><p><strong>针对条件 ②</strong>：记录<strong>并发开始那一刻</strong>的对象引用快照，以当时的图为准。即使 B 删掉了指向 D 的引用，SATB 仍然把 D 当作”并发开始时就存在”的引用保留下来。</p>
+<h3 id="解法二：原始快照（SATB，G1-用）"><a href="#解法二：原始快照（SATB，G1-用）" class="headerlink" title="解法二：原始快照（SATB，G1 用）"></a>解法二：原始快照（SATB，G1 用）</h3><p><strong>针对条件 ②</strong>：记录<strong>并发开始那一刻</strong>的对象引用快照，以当时的图为准。即使 B 删掉了指向 D 的引用，SATB 仍然把 D 当作”并发开始时就存在”的存活对象保留下来。</p>
 <p>代价：<strong>可能有更多本来可回收的垃圾被保留</strong>——这些”本该回收但被快照救活”的对象叫<strong>浮动垃圾</strong>，留给下一轮 GC 处理。SATB 的哲学是”宁可多留垃圾，绝不误回收活对象”。</p>
 <h2 id="四、写屏障：解法的实现载体"><a href="#四、写屏障：解法的实现载体" class="headerlink" title="四、写屏障：解法的实现载体"></a>四、写屏障：解法的实现载体</h2><p>增量更新和 SATB 都要求”对象引用被修改时”能感知到——靠的是<strong>写屏障（Write Barrier）</strong>：JIT 编译器在<strong>字段赋值处</strong>插入一段钩子逻辑，每次引用被改就执行。</p>
-<figure class="highlight 1c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs 1c"><span class="hljs-comment">// 源码</span><br>obj.field <span class="hljs-punctuation">=</span> newValue<span class="hljs-punctuation">;</span><br><br><span class="hljs-comment">// JIT 编译后（示意）</span><br>write_barrier<span class="hljs-punctuation">(</span>obj<span class="hljs-punctuation">,</span> newValue<span class="hljs-punctuation">)</span><span class="hljs-punctuation">;</span>   <span class="hljs-comment">// 钩子：更新卡表/记录快照</span><br>obj.field <span class="hljs-punctuation">=</span> newValue<span class="hljs-punctuation">;</span><br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs dart"><span class="hljs-comment">// 源码</span><br>obj.field = newValue;<br><br><span class="hljs-comment">// JIT 编译后（示意）</span><br><span class="hljs-title function_">write_barrier</span>(obj, newValue);   <span class="hljs-comment">// 钩子：更新卡表/记录快照</span><br>obj.field = newValue;<br></code></pre></td></tr></table></figure>
 
 <p>这里有一个非常容易搞混的点，相关复习笔记里我专门标过：</p>
 <blockquote>

@@ -708,7 +708,7 @@
 </ul>
 <p>听起来很美，但代价是什么呢？</p>
 <h3 id="1-2-冲突：多主复制的阿喀琉斯之踵"><a href="#1-2-冲突：多主复制的阿喀琉斯之踵" class="headerlink" title="1.2 冲突：多主复制的阿喀琉斯之踵"></a>1.2 冲突：多主复制的阿喀琉斯之踵</h3><p>两个 Leader 同时接受写入，同一个 key 被改成不同的值——这个矛盾不解决，多主复制就是一场灾难。DDIA 给出了几种策略，我用一个实际例子串起来。</p>
-<p><strong>场景</strong>：用户 Alice 在全球有两个数据中心（北京和法兰克福），她在两地各改了一次昵称。北京数据中心把昵称改成了”AliceBJ”，法兰克福改成了”AliceEU”。两个 Leader 都接受了写入，然后各自向对方同步。到了对方眼里：同一个 key(<code>user:alice:nickname</code>)，两个不同的新值，谁对？</p>
+<p><strong>场景</strong>：系统在北京和法兰克福各有一个数据中心，用户 Alice 在两地各改了一次昵称。北京数据中心把昵称改成了”AliceBJ”，法兰克福改成了”AliceEU”。两个 Leader 都接受了写入，然后各自向对方同步。到了对方眼里：同一个 key(<code>user:alice:nickname</code>)，两个不同的新值，谁对？</p>
 <h4 id="最后写入胜出（LWW）"><a href="#最后写入胜出（LWW）" class="headerlink" title="最后写入胜出（LWW）"></a>最后写入胜出（LWW）</h4><p>最简单粗暴的方案：谁的写入时间戳更大，谁赢。</p>
 <p>问题在于，分布式系统中没有全局一致的时钟。NTP 同步有误差，几十毫秒的偏差就可能导致”先写入的反而被认为是后写入的”。更糟的是，LWW 会<strong>静默丢弃数据</strong>——被覆盖的那个值永久消失，且没有任何异常提示。对于一个计数器类字段（比如库存），LWW 是灾难性的：扣了两次库存，数据库里可能只体现一次。</p>
 <p>LWW 适合的场景极其有限：<strong>写入天然幂等、数据是覆盖式语义</strong>，比如缓存、用户头像图片URL。DDIA 的原话是：”LWW is the only conflict resolution method supported by many replicated databases, because it is simple to implement. Unfortunately, it is also quite prone to data loss.”</p>
@@ -794,7 +794,7 @@
 <li>写入可用性优先——黑五高峰期，加购不能因为一个机房故障卡顿。</li>
 </ul>
 <p>这就是 Dynamo 的原始场景。Redis Cluster（多主分片）和 Cassandra（无主）都是购物车的合理选择。Redis 用 hash slot 把购物车按用户分片，每个 slot 单主写入天然避免冲突；Cassandra 用 LWW + TTL 做最终一致，丢弃旧版本也不痛不痒。</p>
-<h3 id="4-3-浏览历史：最终一致的完美案例"><a href="#4-3-浏览历史：最终一致的完美案例" class="headerlink" title="4.3 浏览历史：最终一致的完美案例"></a>4.3 浏览历史：最终一致的完美案例</h3><p>用户浏览了什么商品，幂等写入就行。丢了几条不会投诉，多了几条更好（反正用户不在乎）。场景完美适配 Dynamo 风格——无主复制 + 读修复，用一个 Cassandra&#x2F;Riak 集群就解决了。甚至可以用 Redis 的 SortedSet 做最近浏览，E9x 可用性就够了，不用 99.99%。</p>
+<h3 id="4-3-浏览历史：最终一致的完美案例"><a href="#4-3-浏览历史：最终一致的完美案例" class="headerlink" title="4.3 浏览历史：最终一致的完美案例"></a>4.3 浏览历史：最终一致的完美案例</h3><p>用户浏览了什么商品，幂等写入就行。丢了几条不会投诉，多了几条更好（反正用户不在乎）。场景完美适配 Dynamo 风格——无主复制 + 读修复，用一个 Cassandra&#x2F;Riak 集群就解决了。甚至可以用 Redis 的 SortedSet 做最近浏览，99.9%（三个九）可用性就够了，不用 99.99%。</p>
 <hr>
 <h2 id="五、SyncTask：为什么明知无主复制够用，还是选了-MySQL"><a href="#五、SyncTask：为什么明知无主复制够用，还是选了-MySQL" class="headerlink" title="五、SyncTask：为什么明知无主复制够用，还是选了 MySQL"></a>五、SyncTask：为什么明知无主复制够用，还是选了 MySQL</h2><p>讲一个我自己的案例。</p>
 <p>SyncTask 是电商中台的任务调度引擎，有一个表叫 <code>sync_task_execution</code>，存储每次任务执行的当前状态。这个表的使用模式非常特殊：</p>
@@ -840,7 +840,7 @@
 <ol>
 <li><p><strong>先问”写错了会怎样”</strong>。订单扣款错了要退款、要客服、要客诉，成本巨大——选强一致。购物车多一件商品删掉就是——选最终一致。这不是技术问题，是业务风险评估。</p>
 </li>
-<li><p><strong>可用性的缺陷比一致性的缺陷更难发现</strong>。一致性问题你会立刻看到（用户投诉数据不对），可用性问题可能发生在半夜 3 点你不在的时候。但可用性缺陷的代价可能是整站宕机——所以金融系统宁可选 C，社交系统宁可选 A。</p>
+<li><p><strong>可用性的缺陷比一致性的缺陷更难发现</strong>。一致性问题你会立刻看到（用户投诉数据不对），可用性问题可能发生在半夜 3 点你不在的时候。但可用性缺陷的代价可能是整站宕机——所以可用性缺陷要单独投入监控和演练。至于 C&#x2F;A，看业务更怕哪种错误——金融怕账错，宁可选 C；社交怕不可用，宁可选 A。</p>
 </li>
 <li><p><strong>LWW 是最后的选择，不是第一选择</strong>。除非你明确知道你的数据是覆盖式语义（缓存、配置、最新状态），否则不要指望”时间戳大者胜”能正确。</p>
 </li>

@@ -663,7 +663,7 @@
         
         
         
-          39 分钟
+          38 分钟
         
       </span>
     
@@ -708,7 +708,7 @@
 <p>DDIA（Designing Data-Intensive Applications）第二章就花了大量篇幅讨论这个问题。Martin Kleppmann把非功能性需求放到和功能需求同等重要的位置，因为在数据密集型系统中，<strong>非功能性需求往往决定了架构选型的天花板</strong>。</p>
 <p>举一个直观的例子：</p>
 <blockquote>
-<p>同样是「用户可以下单」，淘宝和公司内部OA系统的审批流，背后的技术方案完全不同。不是因为「下单」这个功能不一样，而是非功能性需求不一样——淘宝要支撑每秒几十万笔订单，OA系统可能一天就几十笔。</p>
+<p>同样是「用户可以下单」，淘宝和公司内部OA系统，背后的技术方案完全不同。不是因为「下单」这个功能不一样，而是非功能性需求不一样——淘宝要支撑每秒几十万笔订单，OA系统可能一天就几十笔。</p>
 </blockquote>
 <p>功能需求决定你能不能用，非功能需求决定你用得好不好。</p>
 <hr>
@@ -772,18 +772,18 @@
 <h3 id="4-2-不好量化"><a href="#4-2-不好量化" class="headerlink" title="4.2 不好量化"></a>4.2 不好量化</h3><p>「系统要好用」和「系统响应时间P99不超过200ms」之间的差距，就是模糊表述和可量化指标之间的距离。</p>
 <p>大部分团队不是不想量化，是不会量化。不知道该定多少合适，不知道该用什么工具测。</p>
 <h3 id="4-3-开发阶段不明显"><a href="#4-3-开发阶段不明显" class="headerlink" title="4.3 开发阶段不明显"></a>4.3 开发阶段不明显</h3><p>在本地开发环境，数据量小、并发低，一切看起来都很快。非功能性需求的缺失在开发阶段几乎感知不到。</p>
-<p>但一旦上线面对真实流量——1200万行的全表扫描、瞬时数万并发 QPS（示例口径）——差距就出来了。</p>
+<p>但一旦上线面对真实流量——1200万行的全表扫描、瞬时数万QPS（示例口径）——差距就出来了。</p>
 <p><strong>非功能性债务和金融复利一样，越晚还代价越高。</strong></p>
 <h3 id="4-4-交付压力"><a href="#4-4-交付压力" class="headerlink" title="4.4 交付压力"></a>4.4 交付压力</h3><p>迭代节奏紧的时候，PM盯着功能上线日期，技术负责人也很难坚持「先把P99降下来再上线」。</p>
 <p>这是现实问题。但我的经验是：<strong>把非功能性需求变成上线卡点，而不是可有可无的建议。</strong> 我们团队现在的规则是——核心接口P99超过500ms、慢SQL超过20条&#x2F;天，禁止上线。</p>
 <hr>
 <h2 id="五、用数字说话：如何量化非功能性需求"><a href="#五、用数字说话：如何量化非功能性需求" class="headerlink" title="五、用数字说话：如何量化非功能性需求"></a>五、用数字说话：如何量化非功能性需求</h2><p>回到我们自己的项目。SyncTask驿传引擎V2版本在做技术方案评审时，我要求每个模块的文档里必须包含一张「非功能指标表」。这里拿一个典型的例子：</p>
-<figure class="highlight gherkin"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs gherkin">模块：任务调度引擎<br>|<span class="hljs-string"> 指标           </span>|<span class="hljs-string"> 目标值          </span>|<span class="hljs-string"> 测量方式          </span>|<span class="hljs-string"> 超过阈值怎么办     </span>|<br>|<span class="hljs-string"> -------------- </span>|<span class="hljs-string"> --------------- </span>|<span class="hljs-string"> ----------------- </span>|<span class="hljs-string"> ------------------ </span>|<br>|<span class="hljs-string"> 调度延迟P99    </span>|<span class="hljs-string"> &lt;100ms          </span>|<span class="hljs-string"> Prometheus + Grafana </span>|<span class="hljs-string"> 触发告警，降级手动调度 </span>|<br>|<span class="hljs-string"> 单节点QPS      </span>|<span class="hljs-string"> &gt;5000           </span>|<span class="hljs-string"> JMeter压测        </span>|<span class="hljs-string"> 水平扩容           </span>|<br>|<span class="hljs-string"> 任务丢失率     </span>|<span class="hljs-string"> 0               </span>|<span class="hljs-string"> 对账脚本每10分钟   </span>|<span class="hljs-string"> 触发P0告警，人工补偿 </span>|<br>|<span class="hljs-string"> 错误恢复时间   </span>|<span class="hljs-string"> &lt;30s            </span>|<span class="hljs-string"> 故障演练每季度    </span>|<span class="hljs-string"> 优化自动切换逻辑   </span>|<br>|<span class="hljs-string"> API P99        </span>|<span class="hljs-string"> &lt;50ms           </span>|<span class="hljs-string"> SkyWalking       </span>|<span class="hljs-string"> 排查瓶颈点，加缓存  </span>|<br></code></pre></td></tr></table></figure>
+<figure class="highlight gherkin"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs gherkin">模块：任务调度引擎<br>|<span class="hljs-string"> 指标           </span>|<span class="hljs-string"> 目标值          </span>|<span class="hljs-string"> 测量方式          </span>|<span class="hljs-string"> 超过阈值怎么办     </span>|<br>|<span class="hljs-string"> -------------- </span>|<span class="hljs-string"> --------------- </span>|<span class="hljs-string"> ----------------- </span>|<span class="hljs-string"> ------------------ </span>|<br>|<span class="hljs-string"> 调度延迟P99    </span>|<span class="hljs-string"> </span>&lt;<span class="hljs-string">100ms          </span>|<span class="hljs-string"> Prometheus + Grafana </span>|<span class="hljs-string"> 触发告警，降级手动调度 </span>|<br>|<span class="hljs-string"> 单节点QPS      </span>|<span class="hljs-string"> &gt;5000           </span>|<span class="hljs-string"> JMeter压测        </span>|<span class="hljs-string"> 水平扩容           </span>|<br>|<span class="hljs-string"> 任务丢失率     </span>|<span class="hljs-string"> 0               </span>|<span class="hljs-string"> 对账脚本每10分钟   </span>|<span class="hljs-string"> 触发P0告警，人工补偿 </span>|<br>|<span class="hljs-string"> 错误恢复时间   </span>|<span class="hljs-string"> </span>&lt;<span class="hljs-string">30s            </span>|<span class="hljs-string"> 故障演练每季度    </span>|<span class="hljs-string"> 优化自动切换逻辑   </span>|<br>|<span class="hljs-string"> API P99        </span>|<span class="hljs-string"> </span>&lt;<span class="hljs-string">50ms           </span>|<span class="hljs-string"> SkyWalking       </span>|<span class="hljs-string"> 排查瓶颈点，加缓存  </span>|<br></code></pre></td></tr></table></figure>
 
 <p><strong>一个合格的量化指标必须具备四要素</strong>：目标值、测量方式、告警阈值、超标处理方案。缺任何一个，这个指标就是纸上谈兵。</p>
 <h3 id="量化技巧"><a href="#量化技巧" class="headerlink" title="量化技巧"></a>量化技巧</h3><ol>
 <li><strong>不要凭空定目标</strong>：基线来自压测数据和历史监控数据。先看现状能跑多少，再定一个25%-50%的优化目标。</li>
-<li><strong>P99比平均值重要</strong>：平均值会掩盖长尾请求，P99才是真实用户体验。一个P99&#x3D;2s的接口，意味着每100个用户里就有1个在等2秒。</li>
+<li><strong>P99比平均值重要</strong>：平均值会掩盖长尾请求，P99才是真实用户体验。一个P99&#x3D;2s的接口，意味着每100个请求里就有1个在等2秒以上。</li>
 <li><strong>区分稳态和非稳态</strong>：大促期间的QPS可能是平时的10倍，大促的非功能指标要单独制定。</li>
 <li><strong>做减法</strong>：一开始不要定太多指标。先盯住「核心接口P99」和「慢SQL数量」这2个，等稳定了再加更多维度。</li>
 </ol>

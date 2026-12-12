@@ -746,7 +746,7 @@
 </tbody></table>
 <p><strong>B+Tree 做对了两件事</strong>：</p>
 <p><strong>第一，把所有数据压到叶子节点。</strong> 内部节点不存数据，只存索引键和子节点指针。这样一来，同样 16KB 的页，内部节点能存更多 Key，扇出更大，树更矮。根节点通常可以常驻在 Buffer Pool 中，又省了一次 IO。</p>
-<p><strong>第二，用链表串联所有叶子节点。</strong> 这是一个天才设计。范围查询 <code>WHERE id BETWEEN 100 AND 200</code> 只需要二分定位到 id&#x3D;100 所在的叶子节点，然后顺着链表往后扫，读到 id &gt; 200 就停。InnoDB 用的是双向链表——叶子节点之间维护了 <code>prev</code> 和 <code>next</code> 指针——让升序和降序扫描都流畅通。</p>
+<p><strong>第二，用链表串联所有叶子节点。</strong> 这是一个天才设计。范围查询 <code>WHERE id BETWEEN 100 AND 200</code> 只需要二分定位到 id&#x3D;100 所在的叶子节点，然后顺着链表往后扫，读到 id &gt; 200 就停。InnoDB 用的是双向链表——叶子节点之间维护了 <code>prev</code> 和 <code>next</code> 指针——让升序和降序扫描都流畅。</p>
 <h3 id="2-2-为什么链表这么重要"><a href="#2-2-为什么链表这么重要" class="headerlink" title="2.2 为什么链表这么重要"></a>2.2 为什么链表这么重要</h3><p>想象没有链表的范围查询：你需要从根节点出发，多次二分查找才能覆盖一段连续范围。因为叶子节点之间没有引线，每找一个下一个值都等于重新查询一次——这是 O(log n) × 范围大小的开销。</p>
 <p>有了链表之后，一次二分定位到起点，后面全是 O(1) 的顺序移动。<strong>范围查询从 O(k × log n) 降到了 O(log n + k)</strong>，其中 k 是结果集大小。</p>
 <p>订单中心的典型场景——「查询昨天所有已支付订单」「导出上个月某商户的全部交易」——都是范围查询。没有 B+Tree 的叶子链表，这些查询的性能根本撑不住 130 万日单。</p>
@@ -770,7 +770,7 @@
 <li>这就是「回表」</li>
 </ol>
 <p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/a168d1b158741fe5935583eb0dd57613.png#pic_center" alt="回表：二级索引 B+Tree 到聚簇索引 B+Tree 的两次查找" width="1600" height="900"></p>
-<p><strong>回表问题是慢 SQL 优化的核心战场。</strong> 一次查询需要两颗 B+Tree、两次 IO 遍历。如果你查 1000 条数据，就是 1000 次随机 IO 回表——在 QPS 高的场景下直接打垮数据库。</p>
+<p><strong>回表问题是慢 SQL 优化的核心战场。</strong> 一次查询需要两棵 B+Tree、两次 IO 遍历。如果你查 1000 条数据，就是 1000 次随机 IO 回表——在 QPS 高的场景下直接打垮数据库。</p>
 <p>如何避免回表？答案是<strong>覆盖索引</strong>。</p>
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-comment">-- 覆盖索引：查询的列全部在二级索引中，不需要回表</span><br><span class="hljs-keyword">CREATE</span> INDEX idx_merchant_status_cover <span class="hljs-keyword">ON</span> t_order(merchant_id, status, order_no, amount, create_time);<br></code></pre></td></tr></table></figure>
 
@@ -782,7 +782,7 @@
 <li><code>WHERE a = 1 AND b = 2</code> 走索引——a 和 b 都匹配</li>
 <li><code>WHERE a = 1 AND b = 2 AND c = 3</code> 走索引——全量匹配，最佳</li>
 <li><code>WHERE b = 2</code> <strong>不走索引</strong>——联合索引的排序是先按 a，再按 b。没有 a 的限定，b 在全局不是有序的，B+Tree 无法利用二分查找</li>
-<li><code>WHERE a = 1 AND c = 3</code> —— a 走索引，c 不走索引。<strong>等值查询可以跳过中间的 b</strong>，但 a 之后的数据按 b 排序，c 在 b 的值组内才有序，所以 c 的条件无法利用索引</li>
+<li><code>WHERE a = 1 AND c = 3</code> —— a 走索引，c 不走索引。<strong>a 之后的数据先按 b 排序，c 在 b 的值组内才有序，所以 c 的条件无法利用索引</strong></li>
 </ul>
 <p>关键记忆法：<strong>等值可跳过，范围不可跳过</strong>。</p>
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-comment">-- (a, b, c) 联合索引</span><br><span class="hljs-keyword">WHERE</span> a <span class="hljs-operator">=</span> <span class="hljs-number">1</span> <span class="hljs-keyword">AND</span> c <span class="hljs-operator">=</span> <span class="hljs-number">3</span>       <span class="hljs-comment">-- a走索引，c不走（跳过了b但b是等值可跳过？等一下）</span><br><br><span class="hljs-comment">-- 注意这里：中间跳过的列如果是等值查询则后续可用，但这说的是另一回事</span><br><span class="hljs-comment">-- 实际上：只有 a 能用，c 在 a 确定后理论上按 b 排序，c 并不是有序的，所以 c 不走索引</span><br><br><span class="hljs-keyword">WHERE</span> a <span class="hljs-operator">=</span> <span class="hljs-number">1</span> <span class="hljs-keyword">AND</span> b <span class="hljs-operator">&gt;</span> <span class="hljs-number">5</span> <span class="hljs-keyword">AND</span> c <span class="hljs-operator">=</span> <span class="hljs-number">3</span>   <span class="hljs-comment">-- a走索引，b走索引（范围），c不走索引</span><br><span class="hljs-comment">-- 因为 b 是范围查询，b 之后的 c 在 b 范围内可能是无序的</span><br></code></pre></td></tr></table></figure>

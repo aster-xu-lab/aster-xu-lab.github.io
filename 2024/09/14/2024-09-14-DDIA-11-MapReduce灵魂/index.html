@@ -691,11 +691,11 @@
                 
                 <h2 id="一、为什么今天还要聊MapReduce？"><a href="#一、为什么今天还要聊MapReduce？" class="headerlink" title="一、为什么今天还要聊MapReduce？"></a>一、为什么今天还要聊MapReduce？</h2><p>这个问题我问过自己很多次。MapReduce这个2004年发表的模型，在今天看来已经是一个”古董级”的技术。日常开发中你大概率不会直接写MapReduce代码——Hive写SQL、Spark写DataFrame API、Flink写流式拓扑，都比手写Mapper和Reducer舒服得多。</p>
 <p>但是，如果你问我近些年对分布式系统理解最深的一个顿悟瞬间，我会毫不犹豫地说：<strong>当我意识到Spark的Shuffle本质上就是MapReduce的Partition→Sort→Reduce三连击的时候。</strong></p>
-<p>那一刻突然就通了。原来你看过的所有批处理引擎——无论它披着SQL的外衣、Streaming的管道、还是DataFrame的API——骨子里都在执行同一套模式：分区、排序、归并。</p>
+<p>那一刻突然就通了。原来你看过的所有批处理引擎——无论它外面是SQL、Streaming的管道还是DataFrame的API——骨子里都在执行同一套模式：分区、排序、归并。</p>
 <p>这也是《Designing Data-Intensive Applications》第11章花了整整一节讲MapReduce的原因。Martin Kleppmann不是在介绍一个落伍的技术，而是在解剖批处理系统最核心的DNA。</p>
 <h2 id="二、拆解MapReduce的三步曲"><a href="#二、拆解MapReduce的三步曲" class="headerlink" title="二、拆解MapReduce的三步曲"></a>二、拆解MapReduce的三步曲</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/ca9788469308b91a04398bfb8f2293c9.png#pic_center" alt="MapReduce 的三步曲：分区 → 排序 → 归并" width="1520" height="860"></p>
 <h3 id="2-1-Mapper：提取、变换、分发"><a href="#2-1-Mapper：提取、变换、分发" class="headerlink" title="2.1 Mapper：提取、变换、分发"></a>2.1 Mapper：提取、变换、分发</h3><p>MapReduce的编程模型极其简单，简单到很多人第一次看都会觉得”就这？”。它只要求你实现两个函数：</p>
-<figure class="highlight scss"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs scss"><span class="hljs-built_in">map</span>(k1, v1) → <span class="hljs-built_in">list</span>(k2, v2)<br><span class="hljs-built_in">reduce</span>(k2, list(v2)) → <span class="hljs-built_in">list</span>(v3)<br></code></pre></td></tr></table></figure>
+<figure class="highlight dns"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs dns">map<span class="hljs-punctuation">(</span>k1, v1<span class="hljs-punctuation">)</span> → list<span class="hljs-punctuation">(</span>k2, v2<span class="hljs-punctuation">)</span><br>reduce<span class="hljs-punctuation">(</span>k2, list<span class="hljs-punctuation">(</span>v2<span class="hljs-punctuation">)</span><span class="hljs-punctuation">)</span> → list<span class="hljs-punctuation">(</span>v3<span class="hljs-punctuation">)</span><br></code></pre></td></tr></table></figure>
 
 <p>Mapper做的事情很纯粹：从输入数据中提取key-value对。每个Mapper处理输入文件的一个分片，文件分片之间没有任何依赖关系。这意味着：</p>
 <ul>
@@ -714,7 +714,7 @@
 <li><strong>归并（Reduce）</strong>：Reducer拿到 <code>(key, [v1, v2, v3, …])</code> 这样结构的数据，执行用户定义的归并逻辑。</li>
 </ol>
 <p>这里有一个容易忽略的细节：<strong>排序不是为了排序本身，而是为了让归并成为可能。</strong> 你对key排序之后，同一个key的所有value在物理上连续排列，Reducer才能一次性拿到这个key的完整value列表。如果没有排序，你要么得维护一个内存中的哈希表（数据量大就爆了），要么得做多次磁盘查找（性能会崩）。</p>
-<h3 id="2-3-为什么是”分区→排序→归并”，而不是别的什么？"><a href="#2-3-为什么是”分区→排序→归并”，而不是别的什么？" class="headerlink" title="2.3 为什么是”分区→排序→归并”，而不是别的什么？"></a>2.3 为什么是”分区→排序→归并”，而不是别的什么？</h3><p>你可以把MapReduce想象成一个更大、更慢的无锁编程。在并发编程中，多个线程修改共享状态需要加锁——MapReduce的方案是：我们干脆不让多个Reducer访问同一个key的数据。每个key的数据都只属于一个Reducer，Reducer之间没有共享状态。</p>
+<h3 id="2-3-为什么是”分区→排序→归并”，而不是别的什么？"><a href="#2-3-为什么是”分区→排序→归并”，而不是别的什么？" class="headerlink" title="2.3 为什么是”分区→排序→归并”，而不是别的什么？"></a>2.3 为什么是”分区→排序→归并”，而不是别的什么？</h3><p>你可以把MapReduce想象成一个更大、更慢的无锁系统。在并发编程中，多个线程修改共享状态需要加锁——MapReduce的方案是：我们干脆不让多个Reducer访问同一个key的数据。每个key的数据都只属于一个Reducer，Reducer之间没有共享状态。</p>
 <p>这个设计的精妙之处在于：<strong>通过分区实现隔离，通过排序实现聚合，通过归并实现结果。</strong></p>
 <p>分区保证了数据不冲突，排序保证了数据可聚合，归并保证了计算能收敛。三大支柱少一个都玩不转。</p>
 <h2 id="三、现代引擎不过是换了一层皮"><a href="#三、现代引擎不过是换了一层皮" class="headerlink" title="三、现代引擎不过是换了一层皮"></a>三、现代引擎不过是换了一层皮</h2><h3 id="3-1-Spark的Shuffle：骨子里的MapReduce"><a href="#3-1-Spark的Shuffle：骨子里的MapReduce" class="headerlink" title="3.1 Spark的Shuffle：骨子里的MapReduce"></a>3.1 Spark的Shuffle：骨子里的MapReduce</h3><p>拿Spark来说，你写的是：</p>
@@ -743,7 +743,7 @@
 <li>归并：将两个有序流中key匹配的记录做连接</li>
 </ol>
 <p>你看，即便是”无限流”这种看起来跟批处理完全不同的场景，核心思路依然是分区→排序→归并。分区保证数据不散，排序保证数据有序，归并保证计算完整。</p>
-<h2 id="四、实战：从全量扫表到增量快照"><a href="#四、实战：从全量扫表到增量快照" class="headerlink" title="四、实战：从全量扫表到增量快照"></a>四、实战：从全量扫表到增量快照</h2><p>讲完理论，来一段我工作里碰到过的真实场景。供应链场景下，我们每天早上需要跑一份”前天订单汇总报表”——统计每个仓库&#x2F;品类的出库量、金额、时效等指标，推送给各仓负责人。</p>
+<h2 id="四、实战：从全量扫表到增量快照"><a href="#四、实战：从全量扫表到增量快照" class="headerlink" title="四、实战：从全量扫表到增量快照"></a>四、实战：从全量扫表到增量快照</h2><p>讲完理论，来一段我工作里碰到过的真实场景。供应链场景下，我们每天早上需要跑一份”昨天订单汇总报表”——统计每个仓库&#x2F;品类的出库量、金额、时效等指标，推送给各仓负责人。</p>
 <h3 id="4-1-初期版本：一条SQL全量扫"><a href="#4-1-初期版本：一条SQL全量扫" class="headerlink" title="4.1 初期版本：一条SQL全量扫"></a>4.1 初期版本：一条SQL全量扫</h3><p>刚开始很简单，凌晨3点直接跑一条SQL：</p>
 <figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-keyword">SELECT</span> warehouse_id, category_code,<br>       <span class="hljs-built_in">COUNT</span>(order_id) <span class="hljs-keyword">AS</span> order_cnt,<br>       <span class="hljs-built_in">SUM</span>(order_amount) <span class="hljs-keyword">AS</span> total_amount,<br>       <span class="hljs-built_in">AVG</span>(delivery_hours) <span class="hljs-keyword">AS</span> avg_delivery_time<br><span class="hljs-keyword">FROM</span> t_order<br><span class="hljs-keyword">WHERE</span> create_time <span class="hljs-operator">&gt;=</span> <span class="hljs-string">&#x27;2024-01-01&#x27;</span> <span class="hljs-keyword">AND</span> create_time <span class="hljs-operator">&lt;</span> <span class="hljs-string">&#x27;2024-01-02&#x27;</span><br><span class="hljs-keyword">GROUP</span> <span class="hljs-keyword">BY</span> warehouse_id, category_code;<br></code></pre></td></tr></table></figure>
 
@@ -753,7 +753,7 @@
 <p>在订单表上按 <code>dt</code>（日期）做分区。每日凌晨Spark任务只读取昨天分区：</p>
 <figure class="highlight scala"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs scala"><span class="hljs-keyword">val</span> yesterdayDF = spark.read.parquet(<span class="hljs-string">s&quot;hdfs://data/orders/dt=<span class="hljs-subst">$yesterday</span>&quot;</span>)<br></code></pre></td></tr></table></figure>
 
-<p>不再全量扫描，IO量直接缩减到日粒度的1&#x2F;365。</p>
+<p>不再全量扫描，IO量直接缩减到全量扫描的1&#x2F;365。</p>
 <p><strong>第二步：增量快照 + 归并</strong></p>
 <p>昨天的明细数据虽然变小了，但如果每个仓库&#x2F;品类组合的订单量很大（比如核心大仓日单几十万），单次聚合还是一个重操作。我们建立了一张 <code>t_order_daily_report</code> 快照表，结构为：</p>
 <figure class="highlight autohotkey"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs autohotkey"><span class="hljs-built_in">warehouse_id,</span> category_code, dt, order_cnt, total_amount, avg_delivery_time<br></code></pre></td></tr></table></figure>

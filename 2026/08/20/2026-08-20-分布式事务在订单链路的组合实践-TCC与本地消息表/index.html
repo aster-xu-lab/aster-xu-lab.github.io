@@ -691,7 +691,7 @@
               <div class="markdown-body">
                 
                 <p>发货确认需要先知道资源预留结果，订单状态回传允许延后。前者用 TCC 处理预留、确认与释放，后者把发送意图写入本地事务，提交以后再投递。</p>
-<h2 id="一、用-TCC-管理资源预留"><a href="#一、用-TCC-管理资源预留" class="headerlink" title="一、用 TCC 管理资源预留"></a>一、用 TCC 管理资源预留</h2><p>发货确认、库存扣减需要资源侧校验约束。TCC 把它拆成三个动作：</p>
+<h2 id="一、用-TCC-管理资源预留"><a href="#一、用-TCC-管理资源预留" class="headerlink" title="一、用 TCC 管理资源预留"></a>一、用 TCC 管理资源预留</h2><p>发货确认、库存扣减需要资源侧做约束校验。TCC 把它拆成三个动作：</p>
 <ul>
 <li><strong>Try</strong>：资源预留（预扣库存，锁住不真扣）；</li>
 <li><strong>Confirm</strong>：确认执行（真正扣减，落实 Try 预留；失败要重试&#x2F;补偿，不能假设一定成功）；</li>
@@ -701,7 +701,7 @@
 <p><strong>TCC 的三个坑（必须处理）</strong>：</p>
 <ol>
 <li><strong>空回滚</strong>：Cancel 到了但尚无 Try 记录。先按事务分支标识原子写入已取消状态，再返回成功。此时没有资源需要释放。</li>
-<li><strong>悬挂</strong>：迟到的 Try 遇到已取消状态时拒绝预留。状态判断、状态迁移和资源更新应在同一个本地事务内完成，分支记录用唯一约束、锁或条件更新处理并发。</li>
+<li><strong>悬挂</strong>：迟到的 Try 遇到已取消状态时应被拒绝。状态判断、状态迁移和资源更新应在同一个本地事务内完成，分支记录用唯一约束、锁或条件更新处理并发。</li>
 <li><strong>幂等</strong>：重复的 Confirm 或 Cancel 返回该分支已完成的结果。只有合法的状态迁移能修改资源。</li>
 </ol>
 <p>实现示例可对照 <a target="_blank" rel="noopener" href="https://seata.apache.org/blog/seata-tcc-fence/">Seata TCC Fence</a>。</p>

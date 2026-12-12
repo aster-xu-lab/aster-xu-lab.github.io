@@ -711,7 +711,7 @@
 <p>这是一个危险的误解。</p>
 <p>TCP 确实能在一段连接中保证：<strong>如果对端确认收到了数据，那数据一定到达了；如果连接断开，你一定会知道。</strong> 但 TCP 不能回答一个关键问题：<strong>你发了一个请求，在对端确认之前，数据到底有没有被处理？</strong></p>
 <p>典型场景如下：</p>
-<figure class="highlight arduino"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs arduino"><span class="hljs-built_in">Client</span>  →  [request]  →  <span class="hljs-built_in">Server</span><br><span class="hljs-built_in">Client</span>  ←  [? ? ? ?]  ←  <span class="hljs-built_in">Server</span>  (网络中断)<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs dart"><span class="hljs-title class_">Client</span>  →  [request]  →  <span class="hljs-title class_">Server</span><br><span class="hljs-title class_">Client</span>  ←  [? ? ? ?]  ←  <span class="hljs-title class_">Server</span>  (网络中断)<br></code></pre></td></tr></table></figure>
 
 <p>客户端发了一个扣减库存的请求，然后 TCP 连接断了。此时客户端的 TCP 栈告诉你「连接已断开」，但它不能告诉你：<strong>服务端到底有没有执行这次扣减。</strong></p>
 <ul>
@@ -760,7 +760,7 @@
 <p>如果两个订单分别在机房 A 和机房 B 创建，机房 A 的 NTP 慢了 500ms，那你按 <code>created_at</code> 排序出来的结果就是错的——先创建的订单可能排在了后面。</p>
 <p>Kleppmann 为此提出了一个关键建议：<strong>将时间戳视为置信区间，而非精确值。</strong> 比如 Google 的 Spanner 用原子钟 + GPS 将 uncertainty 控制在 7ms 以内（TrueTime API），从而可以用时间戳安全地做出全局顺序判断。但对于绝大多数没有原子钟的普通系统，<strong>时间戳只能用于展示，不能用于决策。</strong></p>
 <h4 id="3-3-「等待固定时间」vs「等待逻辑条件」"><a href="#3-3-「等待固定时间」vs「等待逻辑条件」" class="headerlink" title="3.3 「等待固定时间」vs「等待逻辑条件」"></a>3.3 「等待固定时间」vs「等待逻辑条件」</h4><p>另一个因为时钟不可靠导致的典型 bug：「sleep + 假设数据已经可用」。</p>
-<figure class="highlight scss"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs scss">Thread<span class="hljs-selector-class">.sleep</span>(<span class="hljs-number">5000</span>);  <span class="hljs-comment">// 假设5秒后数据一定到了</span><br><span class="hljs-built_in">processNextStep</span>();<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs dart"><span class="hljs-title class_">Thread</span>.<span class="hljs-title function_">sleep</span>(<span class="hljs-number">5000</span>);  <span class="hljs-comment">// 假设5秒后数据一定到了</span><br><span class="hljs-title function_">processNextStep</span>();<br></code></pre></td></tr></table></figure>
 
 <p>在分布式系统中，正确的做法不是等「物理时间」，而是等「逻辑条件」——用消息通知、回调、轮询检查标识位等方式。Kleppmann 明确指出：<strong>时钟只能用于测量超时（告诉你可以放弃等待），不能用于保障状态（断言数据已经就绪）。</strong></p>
 <hr>
@@ -784,7 +784,7 @@
 <p>具体来说——</p>
 <ul>
 <li>配置超时不只是一个运维参数，它是一个<strong>设计决策</strong>：选择了什么超时阈值，就等于选择了「宁可被误判为故障（false positive）」还是「宁可延误发现故障（false negative）」。</li>
-<li><strong>死信队列</strong>和<strong>人工补偿工单</strong>不是失败的设计，而是<strong>必须存在</strong>的后备手段——因为有些部分失效机器无法自动判断意图。</li>
+<li><strong>死信队列</strong>和<strong>人工补偿工单</strong>不是失败的设计，而是<strong>必须存在</strong>的后备手段——因为有些部分失效，机器无法自动判断意图。</li>
 <li>回滚不一定可行（下游已经消费了消息、第三方已经扣了钱），此时需要**补偿事务（Saga Pattern）**而非简单的 try-catch。</li>
 </ul>
 <hr>
@@ -799,7 +799,7 @@
 <ul>
 <li>心跳间隔和超时判断解耦（间隔 3s，至少要等 3 个间隔以上才判死）。</li>
 <li>增加重连试探阶段（判死后先尝试 re-establish connection，失败再确认）。</li>
-<li>判死和判活的阈值不对称（恢复需要更多次连续成功，避免「飘变」）。</li>
+<li>判死和判活的阈值不对称（恢复需要更多次连续成功，避免状态来回翻转）。</li>
 </ul>
 <h4 id="5-2-幂等操作：at-least-once-去重"><a href="#5-2-幂等操作：at-least-once-去重" class="headerlink" title="5.2 幂等操作：at-least-once + 去重"></a>5.2 幂等操作：at-least-once + 去重</h4><p>既然网络不可靠，那<strong>不重试是不可能的</strong>。但如果你要重试，就必须让操作幂等。</p>
 <p>让一个非幂等操作变成幂等，有几种常见手段——</p>
@@ -837,7 +837,7 @@
 <li>41 位毫秒时间戳 + 10 位机器 ID + 12 位序列号。</li>
 <li>毫秒时间戳来自单调时钟（用服务启动基准时间 + <code>System.nanoTime()</code> 差值推算），不受 NTP 回拨影响。</li>
 <li>即使两个节点的时间存在微量偏差，机器 ID 的差异也能保证 ID 的全局唯一性。</li>
-<li>订单列表排序改为 <code>ORDER BY id DESC</code>，时间复杂度不变，可靠性质的飞跃。</li>
+<li>订单列表排序改为 <code>ORDER BY id DESC</code>，时间复杂度不变，可靠性是质的飞跃。</li>
 </ul>
 <blockquote>
 <p>这次事故的教训：<strong>永远不要在分布式系统中把墙上时钟当作因果顺序的依据。</strong> 时间戳可以作为辅助信息展示（用户看到的「下单时间」），但不能参与任何业务逻辑判断——排序、幂等判定、因果推断，都不能依赖它。</p>

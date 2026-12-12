@@ -654,7 +654,7 @@
       <span class="post-meta mr-2">
         <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
         
-          4.9k 字
+          5k 字
         
       </span>
     
@@ -796,8 +796,8 @@
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">物理节点 A → 虚拟节点 A#1, A#2, ..., A#200<br>物理节点 B → 虚拟节点 B#1, B#2, ..., B#200<br>物理节点 C → 虚拟节点 C#1, C#2, ..., C#200<br></code></pre></td></tr></table></figure>
 
 <p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/9256ec0125fdf0c9d25be91789689e7a.png#pic_center" alt="虚拟节点：把物理节点打散到环上" width="1520" height="880"></p>
-<p>200 个虚拟节点分布在环上的不同位置。当 600 个虚拟节点（3 物理 × 200 虚拟）近乎均匀地覆盖整个环，每个物理节点负担的数据量就会非常接近 1&#x2F;3。</p>
-<p><strong>一个关键性质：虚拟节点本质是用节点数量换取负载均衡。</strong> 虚拟节点数越多，负载越均匀；但维护成本也越高。经验值是 100-200 个，实际足够覆盖绝大多数场景。</p>
+<p>每个物理节点的 200 个虚拟节点分散在环上的不同位置。当 600 个虚拟节点（3 物理 × 200 虚拟）近乎均匀地覆盖整个环，每个物理节点负担的数据量就会非常接近 1&#x2F;3。</p>
+<p><strong>一个关键性质：虚拟节点本质是用虚拟节点数量换取负载均衡。</strong> 虚拟节点数越多，负载越均匀；但维护成本也越高。经验值是 100-200 个，实际足够覆盖绝大多数场景。</p>
 <h3 id="3-3-为什么是-100-200-个"><a href="#3-3-为什么是-100-200-个" class="headerlink" title="3.3 为什么是 100-200 个"></a>3.3 为什么是 100-200 个</h3><p>这个数字并非臆造。Apache Cassandra 的默认配置 <code>num_tokens=256</code>，elastiCache 和 Twemproxy 也采用了类似的量级。</p>
 <p>背后有一个统计原理：N 个随机点落在 [0,1) 上，相邻点间距期望值是 1&#x2F;N，标准差约也是 1&#x2F;N。虚拟节点把间距的标准差压到这个数量级，从而把负载差异控制在几个百分点。</p>
 <hr>
@@ -868,7 +868,7 @@
 <h3 id="5-3-订单分片实战做法"><a href="#5-3-订单分片实战做法" class="headerlink" title="5.3 订单分片实战做法"></a>5.3 订单分片实战做法</h3><p>对于订单数据存储，业界成熟的做法不是一致性哈希，而是<strong>分片键 + 固定分片数 + 映射表</strong>：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs text">架构简图：<br><br>             ┌─────────────┐<br>             │  ShardProxy  │  ← 内部持有映射表<br>             └──────┬──────┘<br>        ┌───────────┼───────────┐<br>        │           │           │<br>   ┌────▼────┐ ┌───▼────┐ ┌───▼────┐<br>   │ DB_0    │ │ DB_1   │ │ DB_2   │<br>   │shard 0-3│ │shard 4-7│ │shard8-11│<br>   └─────────┘ └────────┘ └────────┘<br><br>规则：<br>- orders_0 到 orders_99：固定 100 个物理分片<br>- 分片键 = order_id 的 hash % 100<br>- 映射表记录 shard_i → 在哪台机器上<br>- 扩容时不改 hash 函数，只更新映射表 → 只迁移指定分片<br></code></pre></td></tr></table></figure>
 
-<p>这和 Redis Cluster 的 slot 机制如出一辙：<strong>hash 层的分区数是固定的，物理层的节点映射是可以动的。</strong> 这种设计同时兼顾了”范围查询的分组”和”扩容时的最小迁移”——同一分片内仍然是连续存储，可以做批量查询；扩容时动的是映射表，不是 hash 函数。</p>
+<p>这和 Redis Cluster 的 slot 机制如出一辙：<strong>hash 层的分区数是固定的，物理层的节点映射是可以动的。</strong> 这种设计同时兼顾了范围查询、分组查询的需要和扩容时的最小迁移——同一分片内仍然是连续存储，可以做批量查询；扩容时动的是映射表，不是 hash 函数。</p>
 <hr>
 <h2 id="六、DDIA-第七章的呼应"><a href="#六、DDIA-第七章的呼应" class="headerlink" title="六、DDIA 第七章的呼应"></a>六、DDIA 第七章的呼应</h2><p>DDIA 第 7 章的核心洞察之一是：<strong>分区策略的本质是在”使分区变小变多”（fine-grained partitioning）和”使分区变少变大”之间做权衡。</strong></p>
 <p>一致性哈希代表了”极细粒度分区”的思路——每个 key 都是独立的一小片，重构映射时成本极低——一个节点下线只需要重映射它上面的那部分 key，剩下的不动。这种策略天然适合无状态、不需要跨分区查询的缓存和路由场景。</p>

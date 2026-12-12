@@ -692,7 +692,7 @@
                 <h2 id="一、TCC-的三个坑：都在解决”网络不可靠下的状态错乱”"><a href="#一、TCC-的三个坑：都在解决”网络不可靠下的状态错乱”" class="headerlink" title="一、TCC 的三个坑：都在解决”网络不可靠下的状态错乱”"></a>一、TCC 的三个坑：都在解决”网络不可靠下的状态错乱”</h2><p>TCC 用了 Try&#x2F;Confirm&#x2F;Cancel 三阶段，但<strong>网络是不可靠的</strong>——请求可能丢、可能乱序、可能重试。由此产生三个经典问题。</p>
 <h3 id="坑-1：空回滚"><a href="#坑-1：空回滚" class="headerlink" title="坑 1：空回滚"></a>坑 1：空回滚</h3><p><strong>场景</strong>：Cancel 被调用，但 Try 没执行&#x2F;没成功（Try 请求网络丢了，或 Cancel 先到了）。</p>
 <p><strong>后果</strong>：直接回滚会报错&#x2F;误删——“没 Try 过，怎么 Cancel”。</p>
-<p><strong>解决</strong>：Cancel 未发现 Try 分支记录时，按事务分支标识原子记录已取消，然后返回成功。此时不执行实际资源回滚。</p>
+<p><strong>解决</strong>：Cancel 未发现 Try 分支记录时，按事务分支标识原子地记录为已取消，然后返回成功。此时不执行实际资源回滚。</p>
 <h3 id="坑-2：悬挂"><a href="#坑-2：悬挂" class="headerlink" title="坑 2：悬挂"></a>坑 2：悬挂</h3><p><strong>场景</strong>：Cancel 先执行成功回滚了，<strong>Try 才后到</strong>（网络延迟）——预留了一个”已回滚”的资源，产生悬挂。</p>
 <p><strong>解决</strong>：Try 遇到已取消的分支就拒绝。已取消标记和 Try 预留必须按同一事务分支标识互斥，分支状态迁移和资源变更放在同一个本地事务里。否则，先查后改仍可能和 Cancel 并发。可对照 <a target="_blank" rel="noopener" href="https://seata.apache.org/blog/seata-tcc-fence/">Seata TCC Fence</a>。</p>
 <h3 id="坑-3：幂等"><a href="#坑-3：幂等" class="headerlink" title="坑 3：幂等"></a>坑 3：幂等</h3><p><strong>场景</strong>：网络重试导致 Confirm&#x2F;Cancel 重复执行。</p>
@@ -722,7 +722,7 @@
 <h2 id="五、结合我的项目"><a href="#五、结合我的项目" class="headerlink" title="五、结合我的项目"></a>五、结合我的项目</h2><p>订单中心计划把发货确认、库存扣减这类核心链路从 AT 迁到 <strong>TCC</strong>：AT 的全局写锁会把冲突行串行化（不是可串行化隔离），争用高时开销大；TCC 在 Try 阶段用宽松隔离、只在 Confirm 做短临界区提交，预期在争用高的链路上吞吐更好（迁移与对比放到后续复盘，无统一压测基线，不报具体百分比）。</p>
 <p>同时订单同步这种最终一致场景用<strong>本地消息表 + 幂等</strong>（那套和 SAGA 的”最终一致 + 补偿”是一路）。</p>
 <h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><ul>
-<li>TCC 三坑：<strong>空回滚（没 Try 却 Cancel）、悬挂（Cancel 后 Try 才到）、幂等（重试重复）</strong>——用预留记录 + 状态标记 + 幂等解决；</li>
+<li>TCC 三坑：<strong>空回滚（没 Try 却 Cancel）、悬挂（Cancel 后 Try 才到）、重复执行（靠幂等解决）</strong>——用预留记录 + 状态标记 + 幂等解决；</li>
 <li>Seata AT 回滚：<strong>一阶段记前后镜像到 undo_log，二阶段 Rollback 用 before-image 反向 SQL 补偿</strong>；</li>
 <li>AT 全局写锁 → 冲突行串行化 → 争用高时并发低，是 2PC → TCC 的动机；</li>
 <li>TCC 准确定位：<strong>应用层多段提交、近似强一致、本质靠幂等兜底</strong>，别吹过头；</li>

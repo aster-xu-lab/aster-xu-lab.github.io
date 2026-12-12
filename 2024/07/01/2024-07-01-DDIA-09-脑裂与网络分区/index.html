@@ -692,7 +692,7 @@
               <div class="markdown-body">
                 
                 <h2 id="一、一个真实的噩梦"><a href="#一、一个真实的噩梦" class="headerlink" title="一、一个真实的噩梦"></a>一、一个真实的噩梦</h2><p>某天凌晨2点，订单中心的MySQL主库突然不可达。</p>
-<p>MHA（Master High Availability）检测到主库心跳超时，在15秒内完成了自动切换：选定一个从库提升为新主库，写入VIP漂移过去，一切看起来非常标准。</p>
+<p>MHA（Master High Availability）检测到主库心跳超时，在15秒内完成了自动切换：选定一个从库提升为新主库，写入流量用的 VIP 漂移过去，一切看起来非常标准。</p>
 <p>但问题是——旧主库并没有真的挂。它只是和MHA管理器之间的网络抖动了3秒。</p>
 <p>3秒后网络恢复，旧主库”苏醒”过来，它不知道自己已经被”夺权”了，继续把自己当成主库，继续接收上游的写入请求。</p>
 <p>于是，同一个订单中心，<strong>两个MySQL实例同时认为自己才是主库</strong>，同时接受写入。</p>
@@ -723,7 +723,7 @@
 <p>所有写入请求都必须携带这个Token，存储层只接受Token &gt;&#x3D; 当前已记录的最大Token的写入。</p>
 <figure class="highlight routeros"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs routeros">时序：<br>T0: 旧Leader，<span class="hljs-attribute">epoch</span>=1           → 写入正常<br>T1: 网络分区发生<br>T2: 集群选出新Leader，<span class="hljs-attribute">epoch</span>=2<br>T3: 新Leader写入数据，<span class="hljs-attribute">epoch</span>=2   → 存储层记录 <span class="hljs-attribute">max_epoch</span>=2<br>T4: 旧Leader恢复，用<span class="hljs-attribute">epoch</span>=1写入 → 存储层拒绝（1 &lt; 2）<br></code></pre></td></tr></table></figure>
 
-<p>旧主库的写入被存储在底层直接拒绝，<strong>数据冲突从根本上被消除了</strong>。</p>
+<p>存储层在底层直接拒绝旧主库的写入，<strong>数据冲突从根本上被消除了</strong>。</p>
 <h3 id="3-3-工程落地细节"><a href="#3-3-工程落地细节" class="headerlink" title="3.3 工程落地细节"></a>3.3 工程落地细节</h3><p>这个概念听起来很简单，但工程上有几个细节：</p>
 <p><strong>Token的生成</strong>：必须是全局单调递增的。可以用ZooKeeper的zxid、etcd的revision，或者自己维护一个全局计数器。关键是不能回退。</p>
 <p><strong>Token的传递</strong>：写入链路中的每一跳都要携带Token。如果存储层是分片的（比如分布式KV），每个分片要独立记录max_epoch。</p>
@@ -767,7 +767,7 @@
 <p>问题出在第2步：如果因为网络问题，MHA连接旧主库的ssh也断了，那MHA就<strong>没法执行”杀掉旧主库”的操作</strong>。旧主库的<code>read_only</code>没有被设回1，继续接受写入。</p>
 <p>这是<strong>MHA的致命缺陷</strong>：它的fencing依赖ssh连接，而ssh连接本身也走网络——当网络就是故障源时，fencing机制也跟着失效了。</p>
 <h3 id="5-2-如果加入Fencing"><a href="#5-2-如果加入Fencing" class="headerlink" title="5.2 如果加入Fencing"></a>5.2 如果加入Fencing</h3><p>如果我们在订单中心的写入链路上加一套Fencing机制：</p>
-<figure class="highlight abnf"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs abnf">写入链路：<br>  业务服务 → ORM拦截器（附带epoch） → 写MySQL<br><br>MySQL存储层改造：<br>  在每张核心表上增加一个 epoch 字段<br>  写入条件：WHERE epoch &gt;<span class="hljs-operator">=</span> &#123;全局维护的当前合法epoch&#125;<br></code></pre></td></tr></table></figure>
+<figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs dart">写入链路：<br>  业务服务 → ORM拦截器（附带epoch） → 写<span class="hljs-title class_">MySQL</span><br><br><span class="hljs-title class_">MySQL</span>存储层改造：<br>  在每张核心表上增加一个 epoch 字段<br>  写入条件：WHERE epoch &gt;= &#123;全局维护的当前合法epoch&#125;<br></code></pre></td></tr></table></figure>
 
 <p>新主库提升时，先通过<strong>共识组件</strong>（比如etcd）获得一个新的epoch号，更新全局epoch。旧主库的所有写SQL因为epoch字段不满足条件，直接被WHERE子句过滤掉——物理上不可写。</p>
 <p>这不是事后补数据，而是<strong>事前阻止冲突发生</strong>。</p>
