@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="抽奖活动状态机：初始为 NoRaffleState，deductMoney 扣 50 积分后进入 CanRaffleState；CanRaffleState 抽奖 10% 中奖进入 DispenseState，未中奖回到 NoRaffleState；DispenseState 发放奖品后 count 大于 0 回到 NoRaffleState，count 归零后再次中奖进入 DispenseOutState 终态">
+  <style>
+    :root {
+    --bg: #FFFFFF;
+    --bg-grid: #FFFFFF;
+    --mask: #FFFFFF;
+    --text: #181D26;
+    --text-muted: #5A6473;
+    --arrow: #5A6473;
+    --color-primary-fill: #E8F1FF;
+    --color-primary-stroke: #1B61C9;
+    --color-secondary-fill: #E4F7EF;
+    --color-secondary-stroke: #0F7A5A;
+    --color-tertiary-fill: #F0EBFF;
+    --color-tertiary-stroke: #6B3FD4;
+    --color-accent-fill: #FFF4DE;
+    --color-accent-stroke: #8A5A00;
+    --color-alert-fill: #FDE8EF;
+    --color-alert-stroke: #B02A55;
+    --color-connector-fill: #E3F6FD;
+    --color-connector-stroke: #0A6E93;
+    --color-neutral-fill: #F8FAFC;
+    --color-neutral-stroke: #677287;
+    --color-highlight-fill: #E6F0FF;
+    --color-highlight-stroke: #1B61C9;
+}
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', 'DejaVu Sans Mono', monospace; }
+    .fg { fill: var(--text); }
+    .fgm { fill: var(--text-muted); }
+    .state-no { fill: var(--color-neutral-fill); stroke: var(--color-neutral-stroke); stroke-width: 2; }
+    .state-can { fill: var(--color-primary-fill); stroke: var(--color-primary-stroke); stroke-width: 2; }
+    .state-dispense { fill: var(--color-secondary-fill); stroke: var(--color-secondary-stroke); stroke-width: 2; }
+    .state-out { fill: var(--color-alert-fill); stroke: var(--color-alert-stroke); stroke-width: 2; }
+    .panel { fill: var(--color-neutral-fill); stroke: var(--color-neutral-stroke); stroke-width: 1.2; }
+    .line { fill: none; stroke: var(--text-muted); stroke-width: 2; }
+    .divider { stroke: var(--bg-grid); stroke-width: 1; }
+    .mk-muted { fill: var(--text-muted); }
+    .mk-bg { fill: var(--bg); }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow-muted" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" class="mk-muted"/>
+    </marker>
+  </defs>
+
+  <!-- background -->
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <!-- title -->
+  <text x="60" y="56" class="fg" font-size="30" font-weight="700">抽奖活动状态机：扣积分 → 抽奖 → 发奖</text>
+  <text x="60" y="92" class="fgm" font-size="15">RaffleActivity 持有 State 实例，事件委托给当前状态对象；状态对象在处理方法里调用 setState() 完成迁移</text>
+
+  <!-- initial -->
+  <circle cx="88" cy="435" r="11" class="fg"/>
+  <text x="88" y="404" class="fgm" font-size="12" text-anchor="middle">初始</text>
+  <line x1="101" y1="435" x2="142" y2="435" class="line" marker-end="url(#arrow-muted)"/>
+
+  <!-- transitions drawn before boxes -->
+
+  <!-- NoRaffle -> CanRaffle -->
+  <path d="M 370 360 Q 470 250 612 214" class="line" marker-end="url(#arrow-muted)"/>
+  <text x="455" y="212" class="fg" font-size="16" font-weight="700">deductMoney()</text>
+  <text x="455" y="232" class="fgm" font-size="13">扣除 50 积分</text>
+
+  <!-- CanRaffle -> NoRaffle (lose) -->
+  <path d="M 700 310 Q 600 360 488 400" class="line" marker-end="url(#arrow-muted)"/>
+  <text x="714" y="352" class="fg" font-size="15" font-weight="700">raffle()：未中奖（90%）</text>
+  <text x="714" y="372" class="fgm" font-size="13">setState(noRafflleState)</text>
+
+  <!-- CanRaffle -> Dispense (win) -->
+  <path d="M 960 240 Q 1060 280 1116 398" class="line" marker-end="url(#arrow-muted)"/>
+  <text x="1072" y="262" class="fg" font-size="15" font-weight="700">raffle()：中奖</text>
+  <text x="1072" y="282" class="fgm" font-size="13">num == 0（10% 概率）</text>
+
+  <!-- Dispense -> NoRaffle (count > 0) -->
+  <path d="M 1240 510 L 1240 590 L 315 590 L 315 518" class="line" marker-end="url(#arrow-muted)"/>
+  <text x="760" y="542" class="fg" font-size="15" font-weight="700" text-anchor="middle">dispensePrize()：count &gt; 0，发放奖品</text>
+  <text x="760" y="562" class="fgm" font-size="13" text-anchor="middle">回到不能抽奖状态，可再次扣积分</text>
+
+  <!-- Dispense -> DispenseOut (count <= 0) -->
+  <path d="M 1285 510 L 1285 632" class="line" marker-end="url(#arrow-muted)"/>
+  <text x="1310" y="552" class="fg" font-size="15" font-weight="700">count ≤ 0</text>
+  <text x="1310" y="572" class="fgm" font-size="13">奖品发送完毕</text>
+
+  <!-- DispenseOut -> final -->
+  <line x1="1450" y1="710" x2="1492" y2="710" class="line" marker-end="url(#arrow-muted)"/>
+  <circle cx="1516" cy="710" r="16" fill="none" stroke="var(--text-muted)" stroke-width="2"/>
+  <circle cx="1516" cy="710" r="7" class="fgm"/>
+  <text x="1516" y="748" class="fgm" font-size="12" text-anchor="middle">终态</text>
+
+  <!-- NoRaffleState -->
+  <rect x="150" y="360" width="330" height="150" rx="16" fill="var(--mask)"/>
+  <rect x="150" y="360" width="330" height="150" rx="16" class="state-no"/>
+  <text x="315" y="392" class="fg" font-size="20" font-weight="700" text-anchor="middle">NoRaffleState</text>
+  <text x="315" y="416" class="fgm" font-size="13" text-anchor="middle">不能抽奖（初始状态）</text>
+  <line x1="170" y1="430" x2="460" y2="430" class="divider"/>
+  <text x="315" y="456" class="fgm" font-size="12" text-anchor="middle">deductMoney()：扣除 50 积分</text>
+  <text x="315" y="478" class="fgm" font-size="12" text-anchor="middle">raffle()：提示「扣了积分才能抽奖」</text>
+
+  <!-- CanRaffleState -->
+  <rect x="620" y="160" width="340" height="150" rx="16" fill="var(--mask)"/>
+  <rect x="620" y="160" width="340" height="150" rx="16" class="state-can"/>
+  <text x="790" y="192" class="fg" font-size="20" font-weight="700" text-anchor="middle">CanRaffleState</text>
+  <text x="790" y="216" class="fgm" font-size="13" text-anchor="middle">可以抽奖（已扣 50 积分）</text>
+  <line x1="640" y1="230" x2="940" y2="230" class="divider"/>
+  <text x="790" y="256" class="fgm" font-size="12" text-anchor="middle">deductMoney()：已扣取过积分</text>
+  <text x="790" y="278" class="fgm" font-size="12" text-anchor="middle">raffle()：抽奖，10% 中奖</text>
+
+  <!-- DispenseState -->
+  <rect x="1120" y="360" width="330" height="150" rx="16" fill="var(--mask)"/>
+  <rect x="1120" y="360" width="330" height="150" rx="16" class="state-dispense"/>
+  <text x="1285" y="392" class="fg" font-size="20" font-weight="700" text-anchor="middle">DispenseState</text>
+  <text x="1285" y="416" class="fgm" font-size="13" text-anchor="middle">发放奖品</text>
+  <line x1="1140" y1="430" x2="1430" y2="430" class="divider"/>
+  <text x="1285" y="456" class="fgm" font-size="12" text-anchor="middle">raffle()：提示「不能抽奖」</text>
+  <text x="1285" y="478" class="fgm" font-size="12" text-anchor="middle">dispensePrize()：发奖并判断 count</text>
+
+  <!-- DispenseOutState -->
+  <rect x="1120" y="640" width="330" height="140" rx="16" fill="var(--mask)"/>
+  <rect x="1120" y="640" width="330" height="140" rx="16" class="state-out"/>
+  <text x="1285" y="672" class="fg" font-size="20" font-weight="700" text-anchor="middle">DispenseOutState</text>
+  <text x="1285" y="696" class="fgm" font-size="13" text-anchor="middle">奖品发放完毕</text>
+  <line x1="1140" y1="710" x2="1430" y2="710" class="divider"/>
+  <text x="1285" y="736" class="fgm" font-size="12" text-anchor="middle">三个方法都只提示：</text>
+  <text x="1285" y="758" class="fgm" font-size="12" text-anchor="middle">「奖品发送完了，请下次再参加」</text>
+
+  <!-- note panel -->
+  <rect x="110" y="610" width="900" height="170" rx="12" fill="var(--mask)"/>
+  <rect x="110" y="610" width="900" height="170" rx="12" class="panel"/>
+  <text x="136" y="646" class="fg" font-size="14" font-weight="700">读图提示</text>
+  <text x="136" y="686" class="fgm" font-size="13">1. 构造器把 state 初始化为 noRafflleState；中奖判定为 nextInt(10) == 0，即 10% 概率。</text>
+  <text x="136" y="714" class="fgm" font-size="13">2. raffle() 返回 true 时，RaffleActivity 在同一调用里继续执行 dispensePrize()，图中拆成两条边。</text>
+  <text x="136" y="742" class="fgm" font-size="13">3. getCount() 先返回当前 count 再自减；奖池归零后再次中奖，才从 DispenseState 进入终态。</text>
+</svg>

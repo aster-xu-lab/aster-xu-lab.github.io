@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="百万订单三级缓存架构：请求先查 Caffeine 本地 L1，未命中查 Redis L2，再未命中回源 MySQL L3；标注各级 QPS 能力、失效策略与降级入口">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+    .mono { font-family: 'SF Mono', 'JetBrains Mono', 'Cascadia Code', 'Noto Sans Mono', monospace; }
+    .title { font-size: 26px; font-weight: 700; fill: var(--text); }
+    .sub { font-size: 13px; fill: var(--text-muted); }
+    .box-name { font-size: 18px; font-weight: 700; fill: var(--text); }
+    .box-sub { font-size: 12px; fill: var(--text-muted); }
+    .box-mono { font-size: 10.5px; fill: var(--text-muted); }
+    .panel-title { font-size: 15px; font-weight: 700; fill: var(--text); }
+    .sec { font-size: 10px; font-weight: 600; fill: var(--color-highlight-stroke); letter-spacing: 0.5px; }
+    .line { font-size: 12px; fill: var(--text-muted); }
+    .strong { font-size: 12px; font-weight: 600; fill: var(--text); }
+    .step-title { font-size: 14px; font-weight: 700; fill: var(--text); }
+    .step-line { font-size: 11.5px; fill: var(--text-muted); }
+    .note { font-size: 12px; fill: var(--text-muted); }
+    .arrow-label { font-size: 10px; fill: var(--text-muted); }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-highlight-stroke)"/>
+    </marker>
+    <marker id="arrow-muted" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-neutral-stroke)"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="48" class="title">百万订单缓存：Caffeine L1 → Redis L2 → MySQL L3</text>
+  <text x="60" y="76" class="sub">订单详情接口 QPS 8000+；逐级回源、命中回填，写入后刷新，TTL 兜底最终一致</text>
+
+  <!-- ================= top flow ================= -->
+  <rect x="60" y="115" width="170" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="115" width="170" height="130" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="80" y="150" class="box-name">订单详情查询</text>
+  <text x="80" y="176" class="box-mono mono">getOrder(orderNo)</text>
+  <text x="80" y="214" class="strong">QPS 8000+</text>
+
+  <line x1="230" y1="185" x2="264" y2="185" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+  <text x="247" y="173" class="arrow-label" text-anchor="middle">未命中</text>
+
+  <rect x="270" y="115" width="310" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="270" y="115" width="310" height="130" rx="10" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="294" y="150" class="box-name">Caffeine（L1 本地）</text>
+  <text x="294" y="176" class="box-sub">JVM 进程内 · 单机 QPS 10 万+</text>
+  <text x="294" y="202" class="box-mono mono">maximumSize 10000 · 5 分钟过期</text>
+  <text x="294" y="226" class="box-sub">命中即返回</text>
+
+  <line x1="580" y1="185" x2="634" y2="185" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+  <text x="607" y="173" class="arrow-label" text-anchor="middle">未命中</text>
+
+  <rect x="640" y="115" width="310" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="640" y="115" width="310" height="130" rx="10" fill="var(--color-connector-fill)" stroke="var(--color-connector-stroke)" stroke-width="1.5"/>
+  <text x="664" y="150" class="box-name">Redis（L2 集中）</text>
+  <text x="664" y="176" class="box-sub">跨节点共享 · TTL 30 分钟</text>
+  <text x="664" y="202" class="box-mono mono">key: order:{orderNo}</text>
+  <text x="664" y="226" class="box-sub">命中后回填 L1</text>
+
+  <line x1="950" y1="185" x2="1004" y2="185" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+  <text x="977" y="173" class="arrow-label" text-anchor="middle">未命中</text>
+
+  <rect x="1010" y="115" width="310" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="1010" y="115" width="310" height="130" rx="10" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="1034" y="150" class="box-name">MySQL（L3 持久）</text>
+  <text x="1034" y="176" class="box-sub">订单真相源</text>
+  <text x="1034" y="202" class="box-mono mono">selectByOrderNo</text>
+  <text x="1034" y="226" class="box-sub">命中后回填 L2 / L1</text>
+
+  <!-- ================= left read path ================= -->
+  <rect x="60" y="285" width="170" height="330" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="285" width="170" height="330" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="80" y="316" class="panel-title">读取路径</text>
+  <line x1="80" y1="330" x2="210" y2="330" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+  <text x="80" y="360" class="strong">L1 命中</text>
+  <text x="80" y="380" class="line">直接返回</text>
+  <text x="80" y="412" class="strong">L2 命中</text>
+  <text x="80" y="432" class="line">回填 L1 后返回</text>
+  <text x="80" y="464" class="strong">L3 命中</text>
+  <text x="80" y="484" class="line">回填 L2 与 L1</text>
+  <text x="80" y="516" class="strong">全部未命中</text>
+  <text x="80" y="536" class="line">返回空</text>
+  <text x="80" y="584" class="line">命中即返回，</text>
+  <text x="80" y="602" class="line">逐级回填上级缓存</text>
+
+  <!-- ================= L1 panel ================= -->
+  <line x1="425" y1="245" x2="425" y2="281" stroke="var(--color-neutral-stroke)" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow-muted)"/>
+  <rect x="270" y="285" width="310" height="330" rx="10" fill="var(--mask)"/>
+  <rect x="270" y="285" width="310" height="330" rx="10" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="294" y="316" class="panel-title">L1 · Caffeine 策略</text>
+  <line x1="294" y1="330" x2="556" y2="330" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+  <text x="294" y="356" class="sec">能力与容量</text>
+  <text x="294" y="380" class="line">单机 QPS 10 万+（JVM 内缓存）</text>
+  <text x="294" y="400" class="line">maximumSize 10000（1 万个订单）</text>
+  <text x="294" y="420" class="line">订单详情 8000+ QPS 先打 L1</text>
+  <line x1="294" y1="434" x2="556" y2="434" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+  <text x="294" y="460" class="sec">失效策略</text>
+  <text x="294" y="484" class="line">expireAfterWrite 5 分钟</text>
+  <text x="294" y="504" class="line">写入后刷新 + 广播 invalidate</text>
+  <text x="294" y="524" class="line">多节点 L1 靠广播 / 版本号收敛</text>
+  <line x1="294" y1="538" x2="556" y2="538" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+  <text x="294" y="564" class="sec">降级入口</text>
+  <text x="294" y="588" class="line">Redis 不可用时由 L1 承接</text>
+  <text x="294" y="608" class="line">命中即兜底，不再向下回源</text>
+
+  <!-- ================= L2 panel ================= -->
+  <line x1="795" y1="245" x2="795" y2="281" stroke="var(--color-neutral-stroke)" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow-muted)"/>
+  <rect x="640" y="285" width="310" height="330" rx="10" fill="var(--mask)"/>
+  <rect x="640" y="285" width="310" height="330" rx="10" fill="var(--color-connector-fill)" stroke="var(--color-connector-stroke)" stroke-width="1.5"/>
+  <text x="664" y="316" class="panel-title">L2 · Redis 策略</text>
+  <line x1="664" y1="330" x2="926" y2="330" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+  <text x="664" y="356" class="sec">能力与容量</text>
+  <text x="664" y="380" class="line">跨节点共享的集中缓存</text>
+  <text x="664" y="400" class="line">8000+ QPS 全穿透，网卡成瓶颈</text>
+  <text x="664" y="420" class="line">百万订单中最近 7 天为热点</text>
+  <line x1="664" y1="434" x2="926" y2="434" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+  <text x="664" y="460" class="sec">失效策略</text>
+  <text x="664" y="484" class="line">TTL 30 分钟</text>
+  <text x="664" y="504" class="line">afterCommit 写入后刷新</text>
+  <text x="664" y="524" class="line">Pub/Sub 广播失效各节点 L1</text>
+  <line x1="664" y1="538" x2="926" y2="538" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+  <text x="664" y="564" class="sec">降级入口</text>
+  <text x="664" y="588" class="line">Redis 异常 → 降级 Caffeine</text>
+  <text x="664" y="608" class="line">L1 未命中再兜底 MySQL</text>
+
+  <!-- ================= L3 panel ================= -->
+  <line x1="1165" y1="245" x2="1165" y2="281" stroke="var(--color-neutral-stroke)" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow-muted)"/>
+  <rect x="1010" y="285" width="310" height="330" rx="10" fill="var(--mask)"/>
+  <rect x="1010" y="285" width="310" height="330" rx="10" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="1034" y="316" class="panel-title">L3 · MySQL 策略</text>
+  <line x1="1034" y1="330" x2="1296" y2="330" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+  <text x="1034" y="356" class="sec">能力与角色</text>
+  <text x="1034" y="380" class="line">订单真相源</text>
+  <text x="1034" y="400" class="line">只承接缓存未命中与关键操作</text>
+  <text x="1034" y="420" class="line">订单详情回源 selectByOrderNo</text>
+  <line x1="1034" y1="434" x2="1296" y2="434" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+  <text x="1034" y="460" class="sec">写入路径</text>
+  <text x="1034" y="484" class="line">updateOrderStatus 先更新 MySQL</text>
+  <text x="1034" y="504" class="line">事务提交后刷新 Redis + Caffeine</text>
+  <text x="1034" y="524" class="line">订单数据从各平台批量同步写入</text>
+  <line x1="1034" y1="538" x2="1296" y2="538" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+  <text x="1034" y="564" class="sec">兜底入口</text>
+  <text x="1034" y="588" class="line">缓存全失效时最终兜底</text>
+  <text x="1034" y="608" class="line">状态流转直读 DB，不走缓存</text>
+
+  <!-- ================= right key operations ================= -->
+  <rect x="1360" y="285" width="180" height="330" rx="10" fill="var(--mask)"/>
+  <rect x="1360" y="285" width="180" height="330" rx="10" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1.5"/>
+  <text x="1380" y="316" class="panel-title">关键操作</text>
+  <line x1="1380" y1="330" x2="1520" y2="330" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+  <text x="1380" y="358" class="sec">状态流转</text>
+  <text x="1380" y="382" class="line">待发货 → 已发货</text>
+  <text x="1380" y="402" class="line">→ 已签收</text>
+  <text x="1380" y="430" class="line">用户最敏感的路径</text>
+  <text x="1380" y="458" class="line">这类查询直接走</text>
+  <text x="1380" y="478" class="line">MySQL</text>
+  <text x="1380" y="506" class="strong">不走缓存</text>
+  <text x="1380" y="540" class="box-mono mono" font-size="9.5">getOrderForFulfillment()</text>
+  <text x="1380" y="572" class="line">缓存带来最大的挑战</text>
+  <text x="1380" y="590" class="line">就是数据不一致</text>
+
+  <!-- ================= bottom write / invalidation ================= -->
+  <rect x="60" y="655" width="1480" height="190" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="655" width="1480" height="190" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="84" y="686" class="panel-title">写入与失效：写入后刷新 + 多节点 L1 失效广播</text>
+
+  <rect x="60" y="700" width="300" height="88" rx="8" fill="var(--mask)"/>
+  <rect x="60" y="700" width="300" height="88" rx="8" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="80" y="728" class="step-title">① 更新 MySQL</text>
+  <text x="80" y="752" class="step-line">updateOrderStatus 更新订单状态</text>
+  <text x="80" y="772" class="step-line">先落库，保证真相源</text>
+
+  <line x1="360" y1="744" x2="394" y2="744" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <rect x="400" y="700" width="300" height="88" rx="8" fill="var(--mask)"/>
+  <rect x="400" y="700" width="300" height="88" rx="8" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="420" y="728" class="step-title">② 事务提交后刷新</text>
+  <text x="420" y="752" class="step-line">afterCommit 刷新 Redis（30 分钟）</text>
+  <text x="420" y="772" class="step-line">同时刷新本节点 Caffeine</text>
+
+  <line x1="700" y1="744" x2="734" y2="744" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <rect x="740" y="700" width="300" height="88" rx="8" fill="var(--mask)"/>
+  <rect x="740" y="700" width="300" height="88" rx="8" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="760" y="728" class="step-title">③ 广播失效其它节点</text>
+  <text x="760" y="752" class="step-line">Redis Pub/Sub（或监听 binlog）</text>
+  <text x="760" y="772" class="step-line">各节点 invalidate(orderNo)</text>
+
+  <line x1="1040" y1="744" x2="1074" y2="744" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <rect x="1080" y="700" width="460" height="88" rx="8" fill="var(--mask)"/>
+  <rect x="1080" y="700" width="460" height="88" rx="8" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+  <text x="1100" y="728" class="step-title">最终防线</text>
+  <text x="1100" y="752" class="step-line">TTL 5–30 分钟，最长 30 分钟内一定变一致</text>
+  <text x="1100" y="772" class="step-line">缓存值带版本号，避免失效消息丢失后长期脏读</text>
+
+  <text x="84" y="822" class="note">大促三层降级：关闭非核心功能 → 缓存降级（Redis 故障走 Caffeine） → 熔断（Sentinel）；关键操作直读 DB 不缓存；L1 命中率 &lt; 70% 或 L2 命中率 &lt; 90% 时告警</text>
+</svg>

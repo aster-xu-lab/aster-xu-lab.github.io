@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="TCC 状态机：Cancel 先到导致空回滚，Try 迟到导致悬挂，重复消息靠幂等吸收">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--text-muted)"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="80" y="70" fill="var(--text)" font-size="30" font-weight="700">TCC 三坑：消息乱序下的状态机</text>
+  <text x="80" y="104" fill="var(--text-muted)" font-size="15">Try / Cancel 是两条独立消息：Cancel 先到、Try 迟到、重复到达，都会把状态推向非法分支</text>
+
+  <!-- ============ state nodes ============ -->
+  <!-- 未执行 -->
+  <rect x="140" y="210" width="260" height="110" rx="10" fill="var(--mask)"/>
+  <rect x="140" y="210" width="260" height="110" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="270" y="252" fill="var(--text)" font-size="19" font-weight="600" text-anchor="middle">未执行</text>
+  <text x="270" y="278" fill="var(--text-muted)" font-size="13" text-anchor="middle">Try 未到达 / 未成功</text>
+  <text x="270" y="300" fill="var(--text-muted)" font-size="12" text-anchor="middle">无预留记录</text>
+
+  <!-- 已预留 -->
+  <rect x="620" y="210" width="280" height="110" rx="10" fill="var(--mask)"/>
+  <rect x="620" y="210" width="280" height="110" rx="10" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="760" y="252" fill="var(--text)" font-size="19" font-weight="600" text-anchor="middle">已预留</text>
+  <text x="760" y="278" fill="var(--text-muted)" font-size="13" text-anchor="middle">Try 成功，预留记录已写</text>
+  <text x="760" y="300" fill="var(--text-muted)" font-size="12" text-anchor="middle">持有预留记录</text>
+
+  <!-- 已完成 -->
+  <rect x="1140" y="210" width="260" height="110" rx="10" fill="var(--mask)"/>
+  <rect x="1140" y="210" width="260" height="110" rx="10" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="1270" y="252" fill="var(--text)" font-size="19" font-weight="600" text-anchor="middle">已完成</text>
+  <text x="1270" y="278" fill="var(--text-muted)" font-size="13" text-anchor="middle">Confirm 已提交</text>
+  <text x="1270" y="300" fill="var(--text-muted)" font-size="12" text-anchor="middle">二阶段确认完成</text>
+
+  <!-- 已取消 -->
+  <rect x="620" y="560" width="280" height="110" rx="10" fill="var(--mask)"/>
+  <rect x="620" y="560" width="280" height="110" rx="10" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+  <text x="760" y="602" fill="var(--text)" font-size="19" font-weight="600" text-anchor="middle">已取消</text>
+  <text x="760" y="628" fill="var(--text-muted)" font-size="13" text-anchor="middle">Cancel 执行过</text>
+  <text x="760" y="650" fill="var(--text-muted)" font-size="12" text-anchor="middle">状态标记：已回滚</text>
+
+  <!-- ============ normal edges ============ -->
+  <line x1="400" y1="265" x2="620" y2="265" stroke="var(--text-muted)" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="510" y="248" fill="var(--text)" font-size="14" text-anchor="middle">Try 成功，写预留记录</text>
+
+  <line x1="900" y1="265" x2="1140" y2="265" stroke="var(--text-muted)" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="1020" y="248" fill="var(--text)" font-size="14" text-anchor="middle">Confirm 提交</text>
+
+  <line x1="760" y1="320" x2="760" y2="560" stroke="var(--text-muted)" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="775" y="440" fill="var(--text)" font-size="14">Cancel 回滚（正常）</text>
+  <text x="775" y="462" fill="var(--text-muted)" font-size="12">二阶段正常路径</text>
+
+  <!-- ============ anomaly 1: empty rollback ============ -->
+  <line x1="270" y1="320" x2="650" y2="560" stroke="var(--color-highlight-stroke)" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="150" y="450" fill="var(--text-muted)" font-size="14">Cancel 先到（空回滚）</text>
+  <text x="150" y="472" fill="var(--text-muted)" font-size="12">查无预留 → 直接成功返回，不做实际回滚</text>
+
+  <!-- ============ anomaly 2: hanging (late Try) ============ -->
+  <path d="M 620 615 C 550 610, 550 665, 620 660" fill="none" stroke="var(--color-highlight-stroke)" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="535" y="620" fill="var(--text-muted)" font-size="13" text-anchor="end">Try 迟到（悬挂）</text>
+  <text x="535" y="642" fill="var(--text-muted)" font-size="12" text-anchor="end">查到已回滚标记 → 拒绝 Try</text>
+
+  <!-- ============ anomaly 3: duplicates ============ -->
+  <path d="M 690 210 C 690 152, 830 152, 830 210" fill="none" stroke="var(--color-highlight-stroke)" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="760" y="140" fill="var(--text-muted)" font-size="13" text-anchor="middle">Try 重复到达 · 预留记录已存在 → 幂等</text>
+
+  <path d="M 1190 210 C 1190 155, 1330 155, 1330 210" fill="none" stroke="var(--color-highlight-stroke)" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="1260" y="145" fill="var(--text-muted)" font-size="13" text-anchor="middle">Confirm 重复 → 幂等键，只生效一次</text>
+
+  <path d="M 700 670 C 700 725, 840 725, 840 670" fill="none" stroke="var(--color-highlight-stroke)" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="770" y="752" fill="var(--text-muted)" font-size="13" text-anchor="middle">Cancel 重复 → 幂等键，只生效一次</text>
+
+  <!-- ============ defenses panel ============ -->
+  <rect x="1080" y="340" width="430" height="270" rx="10" fill="var(--mask)"/>
+  <rect x="1080" y="340" width="430" height="270" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="1300" y="372" fill="var(--text)" font-size="16" font-weight="600" text-anchor="middle">三道防线：对应三个坑</text>
+
+  <circle cx="1100" cy="402" r="10" fill="var(--color-alert-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.2"/>
+  <text x="1100" y="406" fill="var(--text)" font-size="12" text-anchor="middle">1</text>
+  <text x="1120" y="407" fill="var(--text)" font-size="14" font-weight="600">预留记录</text>
+  <text x="1100" y="431" fill="var(--text-muted)" font-size="12">Try 前判断；Cancel 查无预留 → 直接成功</text>
+
+  <circle cx="1100" cy="462" r="10" fill="var(--color-alert-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.2"/>
+  <text x="1100" y="466" fill="var(--text)" font-size="12" text-anchor="middle">2</text>
+  <text x="1120" y="467" fill="var(--text)" font-size="14" font-weight="600">状态标记</text>
+  <text x="1100" y="491" fill="var(--text-muted)" font-size="12">Cancel 记「已回滚」，迟到的 Try 被拒绝</text>
+
+  <circle cx="1100" cy="522" r="10" fill="var(--color-alert-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.2"/>
+  <text x="1100" y="526" fill="var(--text)" font-size="12" text-anchor="middle">3</text>
+  <text x="1120" y="527" fill="var(--text)" font-size="14" font-weight="600">幂等键</text>
+  <text x="1100" y="551" fill="var(--text-muted)" font-size="12">业务主键 + 状态/版本号，重复只生效一次</text>
+
+  <text x="1300" y="585" fill="var(--text-muted)" font-size="12" text-anchor="middle">三者合起来：兜住空回滚、悬挂、重复</text>
+
+  <!-- ============ bottom summary ============ -->
+  <rect x="80" y="775" width="1430" height="50" rx="10" fill="var(--mask)"/>
+  <rect x="80" y="775" width="1430" height="50" rx="10" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1"/>
+  <text x="795" y="806" fill="var(--text)" font-size="15" text-anchor="middle">本质：网络不可靠下的状态错乱 —— 预留记录 + 状态标记 + 幂等兜底</text>
+</svg>

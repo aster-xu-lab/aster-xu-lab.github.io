@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="fork 写时复制三阶段：fork 前父进程独占可写物理页，fork 后父子页表指向同一只读物理页，子进程第一次写触发缺页异常并复制出新可写页">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--text-muted)"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="80" y="70" fill="var(--text)" font-size="30" font-weight="700">fork 写时复制：页表、物理页与第一次写</text>
+  <text x="80" y="104" fill="var(--text-muted)" font-size="15">fork 只复制页表；父子共享物理页并全部标为只读；谁先写，谁触发 Page Fault 并拿到一页可写副本</text>
+
+  <!-- stage dividers -->
+  <line x1="547" y1="190" x2="547" y2="650" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="5,6" stroke-opacity="0.25"/>
+  <line x1="1032" y1="190" x2="1032" y2="650" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="5,6" stroke-opacity="0.25"/>
+
+  <!-- ============ stage 1 ============ -->
+  <text x="305" y="170" fill="var(--text)" font-size="18" font-weight="600" text-anchor="middle">① fork 前：父进程独占物理页</text>
+
+  <rect x="105" y="250" width="190" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="105" y="250" width="190" height="130" rx="10" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="200" y="282" fill="var(--text)" font-size="17" font-weight="600" text-anchor="middle">父进程页表</text>
+  <text x="200" y="310" fill="var(--text-muted)" font-size="12" text-anchor="middle">VPN x → PFN P</text>
+  <text x="200" y="334" fill="var(--text-muted)" font-size="12" text-anchor="middle">写位 = 1（可写）</text>
+
+  <rect x="365" y="250" width="150" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="365" y="250" width="150" height="130" rx="10" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="440" y="282" fill="var(--text)" font-size="17" font-weight="600" text-anchor="middle">物理页 P</text>
+  <text x="440" y="310" fill="var(--text-muted)" font-size="12" text-anchor="middle">进程数据</text>
+  <text x="440" y="334" fill="var(--text)" font-size="12" text-anchor="middle">可写</text>
+
+  <line x1="295" y1="315" x2="365" y2="315" stroke="var(--text-muted)" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="330" y="300" fill="var(--text-muted)" font-size="12" text-anchor="middle">映射</text>
+
+  <text x="105" y="430" fill="var(--text)" font-size="14">页表是「虚拟 → 物理」的映射，独立于数据</text>
+  <text x="105" y="455" fill="var(--text-muted)" font-size="12">每个进程有独立虚拟地址空间；物理内存按 4KB 分页</text>
+
+  <!-- ============ stage 2 ============ -->
+  <text x="790" y="170" fill="var(--text)" font-size="18" font-weight="600" text-anchor="middle">② fork 后：两个页表，同一批只读页</text>
+
+  <rect x="590" y="230" width="185" height="100" rx="10" fill="var(--mask)"/>
+  <rect x="590" y="230" width="185" height="100" rx="10" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="682" y="260" fill="var(--text)" font-size="16" font-weight="600" text-anchor="middle">父进程页表</text>
+  <text x="682" y="284" fill="var(--text-muted)" font-size="11" text-anchor="middle">VPN x → PFN P</text>
+  <text x="682" y="306" fill="var(--text-muted)" font-size="11" text-anchor="middle">写位 = 0（只读）</text>
+
+  <rect x="590" y="380" width="185" height="100" rx="10" fill="var(--mask)"/>
+  <rect x="590" y="380" width="185" height="100" rx="10" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="682" y="410" fill="var(--text)" font-size="16" font-weight="600" text-anchor="middle">子进程页表</text>
+  <text x="682" y="434" fill="var(--text-muted)" font-size="11" text-anchor="middle">VPN x → PFN P</text>
+  <text x="682" y="456" fill="var(--text-muted)" font-size="11" text-anchor="middle">写位 = 0（只读）</text>
+
+  <rect x="840" y="300" width="155" height="110" rx="10" fill="var(--mask)"/>
+  <rect x="840" y="300" width="155" height="110" rx="10" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+  <text x="917" y="330" fill="var(--text)" font-size="17" font-weight="600" text-anchor="middle">物理页 P</text>
+  <text x="917" y="356" fill="var(--text-muted)" font-size="12" text-anchor="middle">同一份数据</text>
+  <text x="917" y="380" fill="var(--text)" font-size="12" text-anchor="middle">只读（写位已清）</text>
+
+  <line x1="775" y1="270" x2="840" y2="330" stroke="var(--text-muted)" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="775" y1="430" x2="840" y2="390" stroke="var(--text-muted)" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <text x="590" y="520" fill="var(--text)" font-size="14">fork 只复制页表，不复制物理数据</text>
+  <text x="590" y="545" fill="var(--text-muted)" font-size="12">父子页表指向同一批物理页，所有页清掉写权限位</text>
+
+  <!-- ============ stage 3 ============ -->
+  <text x="1275" y="170" fill="var(--text)" font-size="18" font-weight="600" text-anchor="middle">③ 子进程第一次写：触发 COW</text>
+
+  <rect x="1075" y="230" width="175" height="100" rx="10" fill="var(--mask)"/>
+  <rect x="1075" y="230" width="175" height="100" rx="10" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="1162" y="258" fill="var(--text)" font-size="16" font-weight="600" text-anchor="middle">父进程页表</text>
+  <text x="1162" y="282" fill="var(--text-muted)" font-size="11" text-anchor="middle">VPN x → PFN P</text>
+  <text x="1162" y="304" fill="var(--text-muted)" font-size="11" text-anchor="middle">仍指向旧页</text>
+
+  <rect x="1075" y="390" width="175" height="100" rx="10" fill="var(--mask)"/>
+  <rect x="1075" y="390" width="175" height="100" rx="10" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="1162" y="418" fill="var(--text)" font-size="16" font-weight="600" text-anchor="middle">子进程页表</text>
+  <text x="1162" y="442" fill="var(--text-muted)" font-size="11" text-anchor="middle">VPN x → PFN P′</text>
+  <text x="1162" y="464" fill="var(--text-muted)" font-size="11" text-anchor="middle">指向新页</text>
+
+  <rect x="1310" y="230" width="170" height="100" rx="10" fill="var(--mask)"/>
+  <rect x="1310" y="230" width="170" height="100" rx="10" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="1395" y="258" fill="var(--text)" font-size="16" font-weight="600" text-anchor="middle">旧物理页 P</text>
+  <text x="1395" y="282" fill="var(--text-muted)" font-size="12" text-anchor="middle">父进程的值不变</text>
+  <text x="1395" y="304" fill="var(--text-muted)" font-size="11" text-anchor="middle">旧页</text>
+
+  <rect x="1310" y="390" width="170" height="100" rx="10" fill="var(--mask)"/>
+  <rect x="1310" y="390" width="170" height="100" rx="10" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="1395" y="418" fill="var(--text)" font-size="16" font-weight="600" text-anchor="middle">新物理页 P′</text>
+  <text x="1395" y="442" fill="var(--text-muted)" font-size="12" text-anchor="middle">内核复制的副本</text>
+  <text x="1395" y="464" fill="var(--text)" font-size="11" text-anchor="middle">可写</text>
+
+  <line x1="1250" y1="280" x2="1310" y2="280" stroke="var(--text-muted)" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="1250" y1="440" x2="1310" y2="440" stroke="var(--text-muted)" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="1395" y1="330" x2="1395" y2="390" stroke="var(--color-secondary-stroke)" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="1405" y="364" fill="var(--text-muted)" font-size="12">内核复制该页</text>
+
+  <rect x="1075" y="530" width="405" height="90" rx="10" fill="var(--mask)"/>
+  <rect x="1075" y="530" width="405" height="90" rx="10" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="1090" y="555" fill="var(--text)" font-size="13" font-weight="600">Page Fault 处理流程</text>
+  <text x="1090" y="581" fill="var(--text)" font-size="12">写只读页 → Page Fault → 内核复制该页</text>
+  <text x="1090" y="604" fill="var(--text)" font-size="12">子进程页表改指新页 → 重新执行写指令</text>
+
+  <!-- ============ bottom note ============ -->
+  <rect x="80" y="680" width="1420" height="145" rx="10" fill="var(--mask)"/>
+  <rect x="80" y="680" width="1420" height="145" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="100" y="716" fill="var(--text)" font-size="15">谁先写，内核就给谁复制一页；本图示例画的是子进程写，Redis BGSAVE 里则是主进程写、子进程继续读旧页</text>
+  <text x="100" y="748" fill="var(--text-muted)" font-size="13">Redis RDB：子进程 fork 后看到的是 fork 瞬间的完整快照；主进程写页触发 COW，旧页不受影响 —— 快照一致 + 服务不停机</text>
+  <text x="100" y="778" fill="var(--text-muted)" font-size="12">代价：缺页异常有处理开销；写越猛复制越多，最坏内存约为原来的 2 倍（另加子进程页表的开销）</text>
+  <text x="100" y="802" fill="var(--text-muted)" font-size="12">适用边界：读多写少；写多时 COW 的复制与缺页开销会被放大</text>
+</svg>

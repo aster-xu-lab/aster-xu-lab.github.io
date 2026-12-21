@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="Spring 循环依赖三级缓存：A 实例化放入 singletonFactories，B 需要 A 时从工厂取早期引用放入 earlySingletonObjects，B、A 先后进入 singletonObjects">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--text-muted)"/>
+    </marker>
+    <marker id="arrow-secondary" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-secondary-stroke)"/>
+    </marker>
+    <marker id="arrow-highlight" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-highlight-stroke)"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="80" y="70" fill="var(--text)" font-size="30" font-weight="700">Spring 循环依赖：A、B 在三级缓存中的流转</text>
+  <text x="80" y="104" fill="var(--text-muted)" font-size="15">A 实例化放三级 → B 需要 A，从工厂取早期引用放二级 → B 完成进一级 → A 完成进一级</text>
+
+  <!-- 左侧流程（①-⑥） -->
+  <rect x="120" y="150" width="680" height="74" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="142" y="178" fill="var(--text)" font-size="15" font-weight="600">① A 开始创建</text>
+  <text x="142" y="204" fill="var(--text-muted)" font-size="13">实例化（new 出来，还没填属性）→ 放进三级缓存（存 ObjectFactory）</text>
+
+  <rect x="120" y="244" width="680" height="66" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="142" y="272" fill="var(--text)" font-size="15" font-weight="600">② A 填充属性，发现需要 B</text>
+  <text x="142" y="296" fill="var(--text-muted)" font-size="13">→ 去创建 B</text>
+
+  <rect x="120" y="330" width="680" height="66" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="142" y="358" fill="var(--text)" font-size="15" font-weight="600">③ B 开始创建</text>
+  <text x="142" y="382" fill="var(--text-muted)" font-size="13">实例化 → 放进三级缓存</text>
+
+  <rect x="120" y="416" width="680" height="84" rx="10" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="2"/>
+  <text x="142" y="444" fill="var(--text)" font-size="15" font-weight="600">④ B 填充属性，发现需要 A</text>
+  <text x="142" y="468" fill="var(--text-muted)" font-size="13">从三级缓存拿 A 的 ObjectFactory → 调用工厂</text>
+  <text x="142" y="490" fill="var(--text-muted)" font-size="13">产出 A 的早期引用（原始对象）→ 放到二级缓存</text>
+
+  <rect x="120" y="520" width="680" height="66" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="142" y="548" fill="var(--text)" font-size="15" font-weight="600">⑤ B 拿到 A 的引用，注入完成</text>
+  <text x="142" y="572" fill="var(--text-muted)" font-size="13">B 初始化完成 → 进一级缓存</text>
+
+  <rect x="120" y="606" width="680" height="66" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="142" y="634" fill="var(--text)" font-size="15" font-weight="600">⑥ A 拿到 B，注入完成</text>
+  <text x="142" y="658" fill="var(--text-muted)" font-size="13">A 初始化完成 → 进一级缓存</text>
+
+  <!-- 流程连接 -->
+  <line x1="150" y1="224" x2="150" y2="244" stroke="var(--text-muted)" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="150" y1="310" x2="150" y2="330" stroke="var(--text-muted)" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="150" y1="396" x2="150" y2="416" stroke="var(--text-muted)" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="150" y1="500" x2="150" y2="520" stroke="var(--text-muted)" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="150" y1="586" x2="150" y2="606" stroke="var(--text-muted)" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- 右侧三个缓存 -->
+  <rect x="880" y="150" width="580" height="120" rx="10" fill="var(--mask)"/>
+  <rect x="880" y="150" width="580" height="120" rx="10" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="2"/>
+  <text x="900" y="180" fill="var(--text)" font-size="16" font-weight="600">一级缓存 · singletonObjects</text>
+  <text x="900" y="202" fill="var(--text-muted)" font-size="12">成品、完整初始化的 Bean</text>
+  <text x="900" y="230" fill="var(--text)" font-size="13">⑤ 键 B → B（成品）</text>
+  <text x="900" y="254" fill="var(--text)" font-size="13">⑥ 键 A → A（成品）</text>
+
+  <rect x="880" y="320" width="580" height="120" rx="10" fill="var(--mask)"/>
+  <rect x="880" y="320" width="580" height="120" rx="10" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="2"/>
+  <text x="900" y="350" fill="var(--text)" font-size="16" font-weight="600">二级缓存 · earlySingletonObjects</text>
+  <text x="900" y="372" fill="var(--text-muted)" font-size="12">早期暴露的 Bean（未完成初始化）</text>
+  <text x="900" y="400" fill="var(--text)" font-size="13">④ 键 A → A 的早期引用</text>
+  <text x="900" y="424" fill="var(--text-muted)" font-size="12">（原始对象，还没初始化完）</text>
+
+  <rect x="880" y="490" width="580" height="120" rx="10" fill="var(--mask)"/>
+  <rect x="880" y="490" width="580" height="120" rx="10" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="2"/>
+  <text x="900" y="520" fill="var(--text)" font-size="16" font-weight="600">三级缓存 · singletonFactories</text>
+  <text x="900" y="542" fill="var(--text-muted)" font-size="12">ObjectFactory 工厂，能产出早期 Bean 的引用</text>
+  <text x="900" y="570" fill="var(--text)" font-size="13">① 键 A → A 的 ObjectFactory</text>
+  <text x="900" y="594" fill="var(--text)" font-size="13">③ 键 B → B 的 ObjectFactory</text>
+
+  <!-- 缓存间搬移 -->
+  <line x1="1000" y1="490" x2="1000" y2="440" stroke="var(--color-secondary-stroke)" stroke-width="2" marker-end="url(#arrow-secondary)"/>
+  <text x="1014" y="470" fill="var(--text)" font-size="11">④ 工厂产出 → 放入二级缓存</text>
+
+  <line x1="1120" y1="320" x2="1120" y2="270" stroke="var(--color-highlight-stroke)" stroke-width="2" marker-end="url(#arrow-highlight)"/>
+  <text x="1134" y="300" fill="var(--text)" font-size="11">⑥ A 初始化完成</text>
+
+  <path d="M 1460 550 H 1495 V 210 H 1460" fill="none" stroke="var(--color-highlight-stroke)" stroke-width="2" stroke-dasharray="7,5" marker-end="url(#arrow-highlight)"/>
+  <text x="1486" y="400" transform="rotate(-90 1486 400)" fill="var(--color-highlight-stroke)" font-size="11" text-anchor="middle">⑤ B 初始化完成 → 一级</text>
+
+  <!-- 为什么必须三级 -->
+  <rect x="880" y="650" width="580" height="170" rx="10" fill="var(--mask)"/>
+  <rect x="880" y="650" width="580" height="170" rx="10" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1" stroke-dasharray="7,5"/>
+  <text x="900" y="682" fill="var(--color-highlight-stroke)" font-size="16" font-weight="600">为什么必须三级：为了 AOP</text>
+  <text x="900" y="712" fill="var(--text)" font-size="13">如果只有二级：提前暴露的 A 是原始对象</text>
+  <text x="900" y="736" fill="var(--text-muted)" font-size="13">若 A 需要 AOP 代理（如 @Transactional），B 持有的</text>
+  <text x="900" y="760" fill="var(--text-muted)" font-size="13">仍是原始对象 —— AOP 对 B 就失效了</text>
+  <text x="900" y="786" fill="var(--text)" font-size="13">三级存 ObjectFactory：等 A 实例化完成后，再决定返回原始对象还是代理</text>
+  <text x="900" y="810" fill="var(--text)" font-size="13" font-weight="600">一句话：存工厂，解耦「早期暴露」与「AOP 代理」</text>
+</svg>

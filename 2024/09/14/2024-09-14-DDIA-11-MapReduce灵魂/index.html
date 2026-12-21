@@ -30,14 +30,14 @@
 <meta property="og:site_name" content="AsterXu Lab">
 <meta property="og:description" content="MapReduce虽然用得少了，但分区→排序→归并的设计思想是Spark&#x2F;Hive&#x2F;Flink等所有现代批处理引擎的基石。本文从设计哲学出发，结合供应链日报表的实战场景，深入剖析为什么这个看似老掉牙的模型依然在支配着今天的海量数据处理。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/ca9788469308b91a04398bfb8f2293c9.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/posts/mapreduce-three-steps.light.svg">
 <meta property="article:published_time" content="2024-09-13T22:14:30.000Z">
 <meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="DDIA">
 <meta property="article:tag" content="流处理">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/ca9788469308b91a04398bfb8f2293c9.png">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/images/diagrams/posts/mapreduce-three-steps.light.svg">
   
   
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-11-MapReduce的灵魂：分区、排序、归并为什么是批处理的基石","datePublished":"2024-09-13T22:14:30.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/09/14/2024-09-14-DDIA-11-MapReduce%E7%81%B5%E9%AD%82/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"MapReduce虽然用得少了，但分区→排序→归并的设计思想是Spark/Hive/Flink等所有现代批处理引擎的基石。本文从设计哲学出发，结合供应链日报表的实战场景，深入剖析为什么这个看似老掉牙的模型依然在支配着今天的海量数据处理。","inLanguage":"zh-CN"}</script>
@@ -679,7 +679,7 @@
 <p>但是，如果你问我近些年对分布式系统理解最深的一个顿悟瞬间，我会毫不犹豫地说：<strong>当我意识到Spark的Shuffle本质上就是MapReduce的Partition→Sort→Reduce三连击的时候。</strong></p>
 <p>那一刻突然就通了。原来你看过的所有批处理引擎——无论它外面是SQL、Streaming的管道还是DataFrame的API——骨子里都在执行同一套模式：分区、排序、归并。</p>
 <p>这也是《Designing Data-Intensive Applications》第11章花了整整一节讲MapReduce的原因。Martin Kleppmann不是在介绍一个落伍的技术，而是在解剖批处理系统最核心的DNA。</p>
-<h2 id="二、拆解MapReduce的三步曲"><a href="#二、拆解MapReduce的三步曲" class="headerlink" title="二、拆解MapReduce的三步曲"></a>二、拆解MapReduce的三步曲</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/ca9788469308b91a04398bfb8f2293c9.png#pic_center" alt="MapReduce 的三步曲：分区 → 排序 → 归并" width="1520" height="860"></p>
+<h2 id="二、拆解MapReduce的三步曲"><a href="#二、拆解MapReduce的三步曲" class="headerlink" title="二、拆解MapReduce的三步曲"></a>二、拆解MapReduce的三步曲</h2><p><img loading="lazy" decoding="async" src="/images/diagrams/posts/mapreduce-three-steps.light.svg#pic_center" alt="MapReduce 的三步曲：分区 → 排序 → 归并" width="1600" height="900"></p>
 <h3 id="2-1-Mapper：提取、变换、分发"><a href="#2-1-Mapper：提取、变换、分发" class="headerlink" title="2.1 Mapper：提取、变换、分发"></a>2.1 Mapper：提取、变换、分发</h3><p>MapReduce的编程模型极其简单，简单到很多人第一次看都会觉得”就这？”。它只要求你实现两个函数：</p>
 <figure class="highlight dns"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs dns">map<span class="hljs-punctuation">(</span>k1, v1<span class="hljs-punctuation">)</span> → list<span class="hljs-punctuation">(</span>k2, v2<span class="hljs-punctuation">)</span><br>reduce<span class="hljs-punctuation">(</span>k2, list<span class="hljs-punctuation">(</span>v2<span class="hljs-punctuation">)</span><span class="hljs-punctuation">)</span> → list<span class="hljs-punctuation">(</span>v3<span class="hljs-punctuation">)</span><br></code></pre></td></tr></table></figure>
 

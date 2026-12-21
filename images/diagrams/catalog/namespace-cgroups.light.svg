@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="容器与宿主内核结构：左侧 Namespace 隔离容器看到什么，两个容器各有独立的 PID、Network、Mount、UTS/IPC/User 视图；右侧 Cgroups 对每个容器控制组限制 CPU 份额、内存上限和 IO；底部是共用的宿主 Linux 内核">
+  <style>
+    :root {
+    --bg: #FFFFFF;
+    --bg-grid: #FFFFFF;
+    --mask: #FFFFFF;
+    --text: #181D26;
+    --text-muted: #5A6473;
+    --arrow: #5A6473;
+    --color-primary-fill: #E8F1FF;
+    --color-primary-stroke: #1B61C9;
+    --color-secondary-fill: #E4F7EF;
+    --color-secondary-stroke: #0F7A5A;
+    --color-tertiary-fill: #F0EBFF;
+    --color-tertiary-stroke: #6B3FD4;
+    --color-accent-fill: #FFF4DE;
+    --color-accent-stroke: #8A5A00;
+    --color-alert-fill: #FDE8EF;
+    --color-alert-stroke: #B02A55;
+    --color-connector-fill: #E3F6FD;
+    --color-connector-stroke: #0A6E93;
+    --color-neutral-fill: #F8FAFC;
+    --color-neutral-stroke: #677287;
+    --color-highlight-fill: #E6F0FF;
+    --color-highlight-stroke: #1B61C9;
+}
+    text { font-family: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+    .title { font-size: 26px; font-weight: 700; fill: var(--text); }
+    .sub { font-size: 13px; fill: var(--text-muted); }
+    .ptitle { font-size: 15px; font-weight: 600; fill: var(--text-muted); }
+    .ctitle { font-size: 18px; font-weight: 700; fill: var(--text); }
+    .csub { font-size: 11.5px; fill: var(--text-muted); }
+    .row-title { font-size: 13px; font-weight: 600; fill: var(--text); }
+    .row-sub { font-size: 11px; fill: var(--text-muted); }
+    .lbl { font-size: 11px; fill: var(--text-muted); }
+    .note { font-size: 12.5px; fill: var(--text-muted); }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow-hi" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-highlight-stroke)"/>
+    </marker>
+    <marker id="arrow-neutral" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-neutral-stroke)"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="50" class="title">容器：Namespace 管“看到什么”，Cgroups 管“能用多少”</text>
+  <text x="60" y="78" class="sub">容器不是“轻量虚拟机”，是“被隔离的进程”——两种机制都由宿主内核提供，所有容器共用同一份内核</text>
+
+  <!-- ================= Left panel: Namespace ================= -->
+  <rect x="60" y="112" width="730" height="488" rx="12" fill="none" stroke="var(--color-neutral-stroke)" stroke-width="1" stroke-dasharray="8,4"/>
+  <text x="84" y="142" class="ptitle">轴一：Namespace —— 隔离“看到什么”</text>
+
+  <!-- container A -->
+  <rect x="90" y="170" width="325" height="400" rx="10" fill="var(--mask)"/>
+  <rect x="90" y="170" width="325" height="400" rx="10" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="110" y="204" class="ctitle">容器 A</text>
+  <text x="110" y="226" class="csub">一套独立的“视图”</text>
+
+  <text x="110" y="260" class="row-title">PID 命名空间</text>
+  <text x="110" y="278" class="row-sub">进程号——容器内进程号从 1 开始</text>
+  <text x="110" y="318" class="row-title">Network 命名空间</text>
+  <text x="110" y="336" class="row-sub">独立网络栈、IP、端口</text>
+  <text x="110" y="376" class="row-title">Mount 命名空间</text>
+  <text x="110" y="394" class="row-sub">独立文件系统挂载</text>
+  <text x="110" y="434" class="row-title">UTS / IPC / User</text>
+  <text x="110" y="452" class="row-sub">主机名、进程间通信、用户</text>
+
+  <text x="110" y="508" class="row-sub">ps 看到 PID 1 是自己的进程</text>
+  <text x="110" y="530" class="row-sub">ifconfig 看到的是自己的 IP</text>
+
+  <!-- container B -->
+  <rect x="435" y="170" width="325" height="400" rx="10" fill="var(--mask)"/>
+  <rect x="435" y="170" width="325" height="400" rx="10" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="455" y="204" class="ctitle">容器 B</text>
+  <text x="455" y="226" class="csub">同一套内核，另一套“视图”</text>
+
+  <text x="455" y="260" class="row-title">PID 命名空间</text>
+  <text x="455" y="278" class="row-sub">进程号——容器内进程号从 1 开始</text>
+  <text x="455" y="318" class="row-title">Network 命名空间</text>
+  <text x="455" y="336" class="row-sub">独立网络栈、IP、端口</text>
+  <text x="455" y="376" class="row-title">Mount 命名空间</text>
+  <text x="455" y="394" class="row-sub">独立文件系统挂载</text>
+  <text x="455" y="434" class="row-title">UTS / IPC / User</text>
+  <text x="455" y="452" class="row-sub">主机名、进程间通信、用户</text>
+
+  <text x="455" y="508" class="row-sub">ps 看到 PID 1 是自己的进程</text>
+  <text x="455" y="530" class="row-sub">ifconfig 看到的是自己的 IP</text>
+
+  <!-- ================= Right panel: Cgroups ================= -->
+  <rect x="820" y="112" width="720" height="488" rx="12" fill="none" stroke="var(--color-neutral-stroke)" stroke-width="1" stroke-dasharray="8,4"/>
+  <text x="844" y="142" class="ptitle">轴二：Cgroups —— 限制“能用多少”</text>
+
+  <!-- cgroup A -->
+  <rect x="850" y="170" width="340" height="190" rx="10" fill="var(--mask)"/>
+  <rect x="850" y="170" width="340" height="190" rx="10" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="870" y="202" class="ctitle" font-size="16">容器 A 的控制组</text>
+  <text x="870" y="224" class="csub">把进程分到控制组：限制 + 记账</text>
+
+  <text x="870" y="256" class="row-title">CPU 份额</text>
+  <rect x="975" y="246" width="195" height="10" rx="5" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <rect x="975" y="246" width="120" height="10" rx="5" fill="var(--color-highlight-stroke)"/>
+
+  <text x="870" y="294" class="row-title">内存上限</text>
+  <rect x="975" y="284" width="195" height="10" rx="5" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <rect x="975" y="284" width="150" height="10" rx="5" fill="var(--color-highlight-stroke)"/>
+
+  <text x="870" y="332" class="row-title">IO 上限</text>
+  <rect x="975" y="322" width="195" height="10" rx="5" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <rect x="975" y="322" width="90" height="10" rx="5" fill="var(--color-highlight-stroke)"/>
+
+  <!-- cgroup B -->
+  <rect x="850" y="380" width="340" height="190" rx="10" fill="var(--mask)"/>
+  <rect x="850" y="380" width="340" height="190" rx="10" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="870" y="412" class="ctitle" font-size="16">容器 B 的控制组</text>
+  <text x="870" y="434" class="csub">同一个宿主，独立的一份额度</text>
+
+  <text x="870" y="466" class="row-title">CPU 份额</text>
+  <rect x="975" y="456" width="195" height="10" rx="5" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <rect x="975" y="456" width="80" height="10" rx="5" fill="var(--color-highlight-stroke)"/>
+
+  <text x="870" y="504" class="row-title">内存上限</text>
+  <rect x="975" y="494" width="195" height="10" rx="5" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <rect x="975" y="494" width="110" height="10" rx="5" fill="var(--color-highlight-stroke)"/>
+
+  <text x="870" y="542" class="row-title">IO 上限</text>
+  <rect x="975" y="532" width="195" height="10" rx="5" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <rect x="975" y="532" width="140" height="10" rx="5" fill="var(--color-highlight-stroke)"/>
+
+  <!-- host resource -->
+  <rect x="1220" y="170" width="290" height="400" rx="10" fill="var(--mask)"/>
+  <rect x="1220" y="170" width="290" height="400" rx="10" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+  <text x="1240" y="204" class="ctitle" font-size="16">宿主整机资源</text>
+  <text x="1240" y="228" class="csub">CPU / 内存 / IO 总量是天花板</text>
+
+  <text x="1240" y="278" class="row-sub">Cgroups 对每个控制组记账 + 限额</text>
+  <text x="1240" y="306" class="row-sub">防止一个容器吃光整机 CPU / 内存</text>
+  <text x="1240" y="334" class="row-sub">每个容器有自己的额度，互不挤占</text>
+
+  <text x="1240" y="420" class="row-title" font-size="12">容器 A 额度</text>
+  <text x="1240" y="448" class="row-sub">CPU 份额 · 内存上限 · IO</text>
+  <text x="1240" y="500" class="row-title" font-size="12">容器 B 额度</text>
+  <text x="1240" y="528" class="row-sub">CPU 份额 · 内存上限 · IO</text>
+
+  <text x="1020" y="590" class="lbl" text-anchor="middle">Namespace / Cgroups 都是宿主内核提供的机制，不是虚拟机</text>
+
+  <!-- ================= Kernel band ================= -->
+  <rect x="60" y="640" width="1480" height="100" rx="12" fill="var(--mask)"/>
+  <rect x="60" y="640" width="1480" height="100" rx="12" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="800" y="682" class="ctitle" text-anchor="middle">宿主内核（Linux Kernel，只有一份）</text>
+  <text x="800" y="708" class="csub" text-anchor="middle">调度、内存管理、网络协议栈、文件系统——容器进程直接跑在它上面</text>
+
+  <line x1="300" y1="604" x2="300" y2="634" stroke="var(--color-neutral-stroke)" stroke-width="1.4" marker-end="url(#arrow-neutral)"/>
+  <text x="308" y="626" class="lbl">系统调用</text>
+  <line x1="1300" y1="604" x2="1300" y2="634" stroke="var(--color-neutral-stroke)" stroke-width="1.4" marker-end="url(#arrow-neutral)"/>
+  <text x="1308" y="626" class="lbl">系统调用</text>
+
+  <text x="800" y="790" class="note" text-anchor="middle">容器 = 被隔离的进程：没有自己的内核，进程直接跑在宿主内核上</text>
+  <text x="800" y="824" class="note" text-anchor="middle">虚拟机对照：独立内核 + 硬件虚拟化——隔离更强，但启动分钟级、重量 GB 级；容器共享内核，轻量秒启但隔离更弱</text>
+</svg>

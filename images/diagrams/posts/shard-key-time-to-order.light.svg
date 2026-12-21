@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="分片键选型：从时间主分片修正为单号主分片">
+  <style>
+    :root {
+    --bg: #FFFFFF;
+    --bg-grid: #FFFFFF;
+    --mask: #FFFFFF;
+    --text: #181D26;
+    --text-muted: #5A6473;
+    --arrow: #5A6473;
+    --color-primary-fill: #E8F1FF;
+    --color-primary-stroke: #1B61C9;
+    --color-secondary-fill: #E4F7EF;
+    --color-secondary-stroke: #0F7A5A;
+    --color-tertiary-fill: #F0EBFF;
+    --color-tertiary-stroke: #6B3FD4;
+    --color-accent-fill: #FFF4DE;
+    --color-accent-stroke: #8A5A00;
+    --color-alert-fill: #FDE8EF;
+    --color-alert-stroke: #B02A55;
+    --color-connector-fill: #E3F6FD;
+    --color-connector-stroke: #0A6E93;
+    --color-neutral-fill: #F8FAFC;
+    --color-neutral-stroke: #677287;
+    --color-highlight-fill: #E6F0FF;
+    --color-highlight-stroke: #1B61C9;
+}
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', sans-serif; }
+    .fg { fill: var(--text); }
+    .fgm { fill: var(--text-muted); }
+    .fp { fill: var(--color-primary-stroke); }
+    .fs { fill: var(--color-secondary-stroke); }
+    .fa { fill: var(--color-accent-stroke); }
+    .falert { fill: var(--color-alert-stroke); }
+    .fc { fill: var(--color-connector-stroke); }
+    .box-a { fill: var(--color-accent-fill); stroke: var(--color-accent-stroke); stroke-width: 1.6; }
+    .box-p { fill: var(--color-primary-fill); stroke: var(--color-primary-stroke); stroke-width: 1.6; }
+    .box-s { fill: var(--color-secondary-fill); stroke: var(--color-secondary-stroke); stroke-width: 1.6; }
+    .row-alert { fill: var(--color-alert-fill); stroke: var(--color-alert-stroke); stroke-width: 1.4; }
+    .row-s { fill: var(--color-secondary-fill); stroke: var(--color-secondary-stroke); stroke-width: 1.4; }
+    .line { fill: none; stroke: var(--arrow); stroke-width: 2; }
+    .mk { fill: var(--arrow); }
+    .rule { stroke: var(--text-muted); stroke-width: 1.2; }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" class="mk"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="62" class="fg" font-size="32" font-weight="700">分片键选型：从时间主分片修正为单号主分片</text>
+  <text x="60" y="98" class="fgm" font-size="16">两个查询入口，一个分片键；业务确认所有事件按单号后，答案变了</text>
+  <line x1="60" y1="118" x2="1540" y2="118" class="rule"/>
+
+  <rect x="60" y="140" width="440" height="200" rx="12" fill="var(--mask)"/>
+  <rect x="60" y="140" width="440" height="200" rx="12" class="box-a"/>
+  <text x="280" y="182" class="fa" font-size="20" font-weight="700" text-anchor="middle">初始：两个查询入口</text>
+  <text x="280" y="222" class="fg" font-size="15" text-anchor="middle">按时间：WHERE trade_time</text>
+  <text x="280" y="254" class="fg" font-size="15" text-anchor="middle">按单号：WHERE outer_order_no</text>
+  <text x="280" y="300" class="falert" font-size="15" font-weight="600" text-anchor="middle">一个分片键没法同时命中</text>
+
+  <line x1="500" y1="240" x2="548" y2="240" class="line" marker-end="url(#arrow)"/>
+
+  <rect x="560" y="140" width="440" height="200" rx="12" fill="var(--mask)"/>
+  <rect x="560" y="140" width="440" height="200" rx="12" class="box-p"/>
+  <text x="780" y="182" class="fp" font-size="20" font-weight="700" text-anchor="middle">转折：业务确认</text>
+  <text x="780" y="222" class="fg" font-size="15" text-anchor="middle">所有事件都按单号处理</text>
+  <text x="780" y="254" class="fg" font-size="15" text-anchor="middle">创建 / 发货 / 取消 / 签收</text>
+  <text x="780" y="300" class="falert" font-size="15" font-weight="600" text-anchor="middle">写广播比读广播更严重</text>
+
+  <line x1="1000" y1="240" x2="1048" y2="240" class="line" marker-end="url(#arrow)"/>
+
+  <rect x="1060" y="140" width="480" height="200" rx="12" fill="var(--mask)"/>
+  <rect x="1060" y="140" width="480" height="200" rx="12" class="box-s"/>
+  <text x="1300" y="182" class="fs" font-size="20" font-weight="700" text-anchor="middle">结论：单号主分片</text>
+  <text x="1300" y="222" class="fg" font-size="15" text-anchor="middle">单号查询精准路由，0 广播</text>
+  <text x="1300" y="254" class="fg" font-size="15" text-anchor="middle">时间统计走 Doris 宽表</text>
+  <text x="1300" y="300" class="fs" font-size="15" font-weight="600" text-anchor="middle">不需要单号反向索引表</text>
+
+  <line x1="60" y1="364" x2="1540" y2="364" class="rule"/>
+  <text x="60" y="400" class="fg" font-size="20" font-weight="700">两种主分片键对比</text>
+
+  <text x="80" y="440" class="fgm" font-size="14" font-weight="600">主分片键</text>
+  <text x="480" y="440" class="fgm" font-size="14" font-weight="600">单号查询</text>
+  <text x="860" y="440" class="fgm" font-size="14" font-weight="600">时间查询</text>
+  <text x="1220" y="440" class="fgm" font-size="14" font-weight="600">反向索引</text>
+
+  <rect x="60" y="456" width="1480" height="72" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="456" width="1480" height="72" rx="10" class="row-alert"/>
+  <text x="80" y="500" class="fg" font-size="16" font-weight="600">时间主分片</text>
+  <text x="480" y="500" class="falert" font-size="16">广播所有月表</text>
+  <text x="860" y="500" class="fs" font-size="16">精准</text>
+  <text x="1220" y="500" class="falert" font-size="16">需要单号索引表</text>
+
+  <rect x="60" y="540" width="1480" height="72" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="540" width="1480" height="72" rx="10" class="row-s"/>
+  <text x="80" y="584" class="fg" font-size="16" font-weight="600">单号主分片</text>
+  <text x="480" y="584" class="fs" font-size="16">精准，0 广播</text>
+  <text x="860" y="584" class="fc" font-size="16">走 Doris</text>
+  <text x="1220" y="584" class="fs" font-size="16">不需要</text>
+
+  <line x1="60" y1="640" x2="1540" y2="640" class="rule"/>
+  <text x="60" y="700" class="fc" font-size="15" font-weight="600">代价：单号 hash 分片扩容 8→16 需要 rehash（双写 → 回填 → 对账 → 灰度），时间分片加月表则不用。</text>
+  <text x="60" y="748" class="fgm" font-size="15">第一原则：分片键要匹配业务事件的主维度，写路径零广播优先于读报表方便。</text>
+</svg>

@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="Fencing Token 时序：客户端 A 持锁拿到 token 33 后 GC 停顿 60 秒，锁过期，客户端 B 拿到 token 34 并写入存储，存储记录 max_token 为 34；A 醒来后带 token 33 写入被拒绝">
+  <style>
+    :root {
+    --bg: #FFFFFF;
+    --bg-grid: #FFFFFF;
+    --mask: #FFFFFF;
+    --text: #181D26;
+    --text-muted: #5A6473;
+    --arrow: #5A6473;
+    --color-primary-fill: #E8F1FF;
+    --color-primary-stroke: #1B61C9;
+    --color-secondary-fill: #E4F7EF;
+    --color-secondary-stroke: #0F7A5A;
+    --color-tertiary-fill: #F0EBFF;
+    --color-tertiary-stroke: #6B3FD4;
+    --color-accent-fill: #FFF4DE;
+    --color-accent-stroke: #8A5A00;
+    --color-alert-fill: #FDE8EF;
+    --color-alert-stroke: #B02A55;
+    --color-connector-fill: #E3F6FD;
+    --color-connector-stroke: #0A6E93;
+    --color-neutral-fill: #F8FAFC;
+    --color-neutral-stroke: #677287;
+    --color-highlight-fill: #E6F0FF;
+    --color-highlight-stroke: #1B61C9;
+}
+    text { font-family: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', 'Noto Sans Mono', monospace; }
+    .title { font-size: 26px; font-weight: 700; fill: var(--text); }
+    .sub { font-size: 13px; fill: var(--text-muted); }
+    .actor { font-size: 15px; font-weight: 700; fill: var(--text); }
+    .actor-sub { font-size: 9.5px; fill: var(--text-muted); }
+    .msg { font-size: 11.5px; fill: var(--text); }
+    .ret { font-size: 10.5px; fill: var(--text-muted); }
+    .note { font-size: 11px; fill: var(--text); }
+    .card-title { font-size: 13px; font-weight: 700; fill: var(--text); }
+    .card-line { font-size: 11px; fill: var(--text-muted); }
+    .lg { font-size: 11px; fill: var(--text-muted); }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--text-muted)"/>
+    </marker>
+    <marker id="arrow-hl" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-highlight-stroke)"/>
+    </marker>
+    <marker id="arrow-alert" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-alert-stroke)"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="50" class="title">Fencing Token：一次 GC 停顿下的僵尸写入</text>
+  <text x="60" y="80" class="sub">客户端 A 持锁期间 GC 停顿 60 秒，锁过期后被 B 获取；共享资源用单调递增的令牌拒绝 A 的迟到写入</text>
+
+  <!-- actors -->
+  <rect x="120" y="112" width="220" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="120" y="112" width="220" height="60" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.6"/>
+  <text x="230" y="140" class="actor" text-anchor="middle">客户端 A</text>
+  <text x="230" y="159" class="actor-sub" text-anchor="middle">先获取锁的一方</text>
+
+  <rect x="470" y="112" width="280" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="470" y="112" width="280" height="60" rx="8" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.6"/>
+  <text x="610" y="140" class="actor" text-anchor="middle">锁服务</text>
+  <text x="610" y="159" class="actor-sub" text-anchor="middle">ZK 临时顺序节点 / etcd Lease</text>
+
+  <rect x="840" y="112" width="220" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="840" y="112" width="220" height="60" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.6"/>
+  <text x="950" y="140" class="actor" text-anchor="middle">客户端 B</text>
+  <text x="950" y="159" class="actor-sub" text-anchor="middle">锁过期后获取锁的一方</text>
+
+  <rect x="1210" y="112" width="290" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="1210" y="112" width="290" height="60" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.6"/>
+  <text x="1355" y="140" class="actor" text-anchor="middle">共享资源</text>
+  <text x="1355" y="159" class="actor-sub" text-anchor="middle">数据库 / 文件存储</text>
+
+  <!-- lifelines -->
+  <line x1="230" y1="172" x2="230" y2="724" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="4,5" opacity="0.6"/>
+  <line x1="610" y1="172" x2="610" y2="724" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="4,5" opacity="0.6"/>
+  <line x1="950" y1="172" x2="950" y2="724" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="4,5" opacity="0.6"/>
+  <line x1="1355" y1="172" x2="1355" y2="724" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="4,5" opacity="0.6"/>
+
+  <!-- 1: A locks, gets token 33 -->
+  <line x1="340" y1="204" x2="466" y2="204" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="405" y="196" class="msg" text-anchor="middle">lock("my_resource") → token=33</text>
+
+  <!-- 2: return token 33 -->
+  <line x1="470" y1="240" x2="344" y2="240" stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+  <text x="405" y="232" class="ret" text-anchor="middle">token = 33</text>
+
+  <!-- 3: A writes -->
+  <line x1="230" y1="278" x2="1206" y2="278" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="760" y="270" class="msg" text-anchor="middle">带着 token=33 开始操作共享资源</text>
+
+  <!-- GC pause on A -->
+  <rect x="180" y="318" width="100" height="136" rx="8" fill="var(--mask)"/>
+  <rect x="180" y="318" width="100" height="136" rx="8" fill="var(--color-alert-fill)" stroke="var(--text-muted)" stroke-width="1.4" stroke-dasharray="5,3"/>
+  <text x="230" y="376" class="note" text-anchor="middle">GC 停顿</text>
+  <text x="230" y="396" class="note" text-anchor="middle">60 秒</text>
+
+  <!-- lock expiry -->
+  <line x1="120" y1="412" x2="1206" y2="412" stroke="var(--text-muted)" stroke-width="1.3" stroke-dasharray="8,5"/>
+  <circle cx="1198" cy="412" r="4" fill="var(--color-alert-stroke)"/>
+  <text x="1186" y="404" class="note" font-weight="700" text-anchor="end">锁过期</text>
+
+  <!-- 4: B locks -->
+  <line x1="840" y1="492" x2="754" y2="492" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="797" y="484" class="msg" text-anchor="middle">lock → token=34</text>
+
+  <!-- 5: return token 34 -->
+  <line x1="750" y1="528" x2="836" y2="528" stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+  <text x="793" y="520" class="ret" text-anchor="middle">token = 34</text>
+
+  <!-- 6: B writes -->
+  <line x1="1060" y1="566" x2="1206" y2="566" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-hl)"/>
+  <text x="1133" y="558" class="msg" text-anchor="middle">写存储（token=34）</text>
+
+  <!-- storage records max_token -->
+  <rect x="1225" y="584" width="260" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="1225" y="584" width="260" height="34" rx="6" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.3"/>
+  <text x="1355" y="605" class="note" text-anchor="middle">存储记录 max_token = 34</text>
+
+  <!-- A wakes -->
+  <rect x="150" y="620" width="160" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="150" y="620" width="160" height="34" rx="6" fill="var(--color-neutral-fill)" stroke="var(--text-muted)" stroke-width="1.2"/>
+  <text x="230" y="641" class="note" text-anchor="middle">A 醒来</text>
+
+  <!-- 7: A writes stale token -->
+  <line x1="230" y1="672" x2="1206" y2="672" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="760" y="664" class="msg" text-anchor="middle">带着 token=33 写存储</text>
+
+  <!-- 8: rejected -->
+  <line x1="1210" y1="708" x2="234" y2="708" stroke="var(--color-alert-stroke)" stroke-width="1.6" stroke-dasharray="6,4" marker-end="url(#arrow-alert)"/>
+  <rect x="640" y="693" width="240" height="30" rx="15" fill="var(--mask)"/>
+  <rect x="640" y="693" width="240" height="30" rx="15" fill="var(--text)"/>
+  <text x="760" y="713" class="msg" font-weight="700" style="fill:var(--bg)" text-anchor="middle">33 &lt; 34，拒绝写入！</text>
+
+  <!-- takeaway cards -->
+  <rect x="120" y="748" width="640" height="96" rx="10" fill="var(--mask)"/>
+  <rect x="120" y="748" width="640" height="96" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.2"/>
+  <text x="144" y="774" class="card-title">Fencing Token（栅栏令牌）</text>
+  <text x="144" y="800" class="card-line">锁服务在授予锁的同时，返回一个单调递增的令牌编号。</text>
+  <text x="144" y="822" class="card-line">共享资源只接受编号更大的写请求，拒绝编号更小的“僵尸”写入。</text>
+
+  <rect x="800" y="748" width="680" height="96" rx="10" fill="var(--mask)"/>
+  <rect x="800" y="748" width="680" height="96" rx="10" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.4"/>
+  <text x="824" y="774" class="card-title">关键转移：锁的安全性从锁服务转移到共享资源</text>
+  <text x="824" y="800" class="card-line">即使锁偶尔出问题，只要共享资源拒绝过期请求，整体系统仍然是安全的。</text>
+  <text x="824" y="822" class="card-line">实现：ZK 用顺序节点的序号；etcd 用 ModRevision；Redis 可用 INCR 自行实现。</text>
+
+  <!-- legend -->
+  <line x1="120" y1="872" x2="160" y2="872" stroke="var(--text-muted)" stroke-width="1.4"/>
+  <text x="170" y="876" class="lg">请求</text>
+  <line x1="230" y1="872" x2="270" y2="872" stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="5,4"/>
+  <text x="280" y="876" class="lg">响应</text>
+  <line x1="340" y1="872" x2="380" y2="872" stroke="var(--text-muted)" stroke-width="1.4" stroke-dasharray="6,4"/>
+  <text x="390" y="876" class="lg">锁过期 / 拒绝</text>
+  <line x1="520" y1="872" x2="560" y2="872" stroke="var(--color-highlight-stroke)" stroke-width="1.6"/>
+  <text x="570" y="876" class="lg">令牌更大的写入被接受</text>
+  <text x="1536" y="876" class="lg" text-anchor="end">锁只解决互斥，共享资源是否知道锁的存在，要靠 Fencing Token</text>
+</svg>

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="SyncTaskJob 就是一张本地消息表">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', sans-serif; }
+    .fg { fill: var(--text); }
+    .fgm { fill: var(--text-muted); }
+    .facc { fill: var(--color-accent-stroke); }
+    .ts { fill: var(--color-secondary-stroke); }
+    .tp { fill: var(--color-primary-stroke); }
+    .ta { fill: var(--color-accent-stroke); }
+    .tal { fill: var(--color-alert-stroke); }
+    .panel-p { fill: var(--color-primary-fill); stroke: var(--color-primary-stroke); stroke-width: 1.6; }
+    .panel-s { fill: var(--color-secondary-fill); stroke: var(--color-secondary-stroke); stroke-width: 1.6; }
+    .step { fill: var(--color-highlight-fill); stroke: var(--color-highlight-stroke); stroke-width: 1.3; }
+    .card-a { fill: var(--color-accent-fill); stroke: var(--color-accent-stroke); stroke-width: 1.5; }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+  </defs>
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="62" class="fg" font-size="32" font-weight="700">SyncTaskJob 就是一张本地消息表</text>
+  <text x="60" y="98" class="fgm" font-size="16">业务 + 消息同事务；轮询 + 状态 + 重试 + 幂等；缺口是同事务未强制</text>
+
+  <rect x="60" y="130" width="720" height="400" rx="14" fill="var(--mask)"/>
+  <rect x="60" y="130" width="720" height="400" rx="14" class="panel-p"/>
+  <text x="420" y="174" class="tp" font-size="20" font-weight="700" text-anchor="middle">标准本地消息表（Outbox）</text>
+  <rect x="100" y="198" width="640" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="100" y="198" width="640" height="64" rx="8" class="step"/>
+  <text x="420" y="238" class="fg" font-size="16" text-anchor="middle">① 同一事务：业务数据 + 消息记录</text>
+  <rect x="100" y="278" width="640" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="100" y="278" width="640" height="64" rx="8" class="step"/>
+  <text x="420" y="318" class="fg" font-size="16" text-anchor="middle">② 定时轮询消息表</text>
+  <rect x="100" y="358" width="640" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="100" y="358" width="640" height="64" rx="8" class="step"/>
+  <text x="420" y="398" class="fg" font-size="16" text-anchor="middle">③ 发送 MQ / 外部 API</text>
+  <rect x="100" y="438" width="640" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="100" y="438" width="640" height="64" rx="8" class="step"/>
+  <text x="420" y="478" class="fg" font-size="16" text-anchor="middle">④ 成功 / 失败 → 标记状态</text>
+
+  <rect x="820" y="130" width="720" height="400" rx="14" fill="var(--mask)"/>
+  <rect x="820" y="130" width="720" height="400" rx="14" class="panel-s"/>
+  <text x="1180" y="174" class="ts" font-size="20" font-weight="700" text-anchor="middle">SyncTaskJob 对照：做到 80%</text>
+  <text x="860" y="222" class="ts" font-size="16">√ sync_task 表 = 消息记录表</text>
+  <text x="860" y="258" class="ts" font-size="16">√ xxl-job cron = 定时轮询</text>
+  <text x="860" y="294" class="ts" font-size="16">√ status 状态字段 + 重试</text>
+  <text x="860" y="330" class="ts" font-size="16">√ 投递端幂等：@XLock + 二次查库</text>
+  <text x="860" y="366" class="ts" font-size="16">√ 消费端幂等：Handler 自己实现</text>
+  <text x="860" y="418" class="tal" font-size="16" font-weight="700">⚠ 同事务未强制：靠调用方 @Transactional</text>
+  <text x="860" y="462" class="fgm" font-size="15">补法：@Transactional(MANDATORY) 或 saveOnCommit</text>
+
+  <text x="60" y="572" class="fg" font-size="20" font-weight="700">比标准本地消息表多做的三层</text>
+
+  <rect x="60" y="596" width="470" height="150" rx="12" fill="var(--mask)"/>
+  <rect x="60" y="596" width="470" height="150" rx="12" class="card-a"/>
+  <text x="295" y="652" class="ta" font-size="20" font-weight="700" text-anchor="middle">① 策略路由</text>
+  <text x="295" y="694" class="fgm" font-size="16" text-anchor="middle">orderType × taskType × system</text>
+
+  <rect x="565" y="596" width="470" height="150" rx="12" fill="var(--mask)"/>
+  <rect x="565" y="596" width="470" height="150" rx="12" class="card-a"/>
+  <text x="800" y="652" class="ta" font-size="20" font-weight="700" text-anchor="middle">② 告警分级</text>
+  <text x="800" y="694" class="fgm" font-size="16" text-anchor="middle">单条 / 批量 / 最小值阈值</text>
+
+  <rect x="1070" y="596" width="470" height="150" rx="12" fill="var(--mask)"/>
+  <rect x="1070" y="596" width="470" height="150" rx="12" class="card-a"/>
+  <text x="1305" y="652" class="ta" font-size="20" font-weight="700" text-anchor="middle">③ 可靠性增强</text>
+  <text x="1305" y="694" class="fgm" font-size="16" text-anchor="middle">双层调度 + 状态机 + 锁</text>
+
+  <text x="60" y="812" class="facc" font-size="16" font-weight="700">"你不知不觉实现了一个经典模式"——但缺口要说清楚：同事务不强制，消息就可能丢。</text>
+</svg>

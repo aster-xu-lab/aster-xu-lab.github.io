@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="Redis 五种数据类型的紧凑编码与升级关系：String 始终用 SDS，List 始终用 quicklist（节点为 listpack）；Hash 由 listpack 升级为哈希表，Set 由 intset 或 listpack 升级为哈希表，ZSet 由 listpack 升级为跳表加哈希表">
+  <style>
+    :root {
+    --bg: #FFFFFF;
+    --bg-grid: #FFFFFF;
+    --mask: #FFFFFF;
+    --text: #181D26;
+    --text-muted: #5A6473;
+    --arrow: #5A6473;
+    --color-primary-fill: #E8F1FF;
+    --color-primary-stroke: #1B61C9;
+    --color-secondary-fill: #E4F7EF;
+    --color-secondary-stroke: #0F7A5A;
+    --color-tertiary-fill: #F0EBFF;
+    --color-tertiary-stroke: #6B3FD4;
+    --color-accent-fill: #FFF4DE;
+    --color-accent-stroke: #8A5A00;
+    --color-alert-fill: #FDE8EF;
+    --color-alert-stroke: #B02A55;
+    --color-connector-fill: #E3F6FD;
+    --color-connector-stroke: #0A6E93;
+    --color-neutral-fill: #F8FAFC;
+    --color-neutral-stroke: #677287;
+    --color-highlight-fill: #E6F0FF;
+    --color-highlight-stroke: #1B61C9;
+}
+    text { font-family: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+    .title { font-size: 26px; font-weight: 700; fill: var(--text); }
+    .sub { font-size: 13px; fill: var(--text-muted); }
+    .col { font-size: 13px; font-weight: 600; fill: var(--text-muted); }
+    .tname { font-size: 23px; font-weight: 700; fill: var(--text); }
+    .tsub { font-size: 11.5px; fill: var(--text-muted); }
+    .cell-title { font-size: 14px; font-weight: 600; fill: var(--text); }
+    .cell-line { font-size: 11.5px; fill: var(--text-muted); }
+    .tag { font-size: 10.5px; fill: var(--text-muted); }
+    .th-label { font-size: 12px; font-weight: 600; fill: var(--color-highlight-stroke); }
+    .th-sub { font-size: 9.5px; fill: var(--text-muted); }
+    .fixed { font-size: 11.5px; fill: var(--text-muted); }
+    .quote { font-size: 14px; fill: var(--text-muted); }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow-up" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-highlight-stroke)"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="50" class="title">Redis 五种类型：紧凑编码与升级阈值</text>
+  <text x="60" y="78" class="sub">Redis 7.x 口径：Hash / List / ZSet 自 7.0 起用 listpack 替代 ziplist，Set 到 7.2 才支持 listpack</text>
+
+  <text x="60" y="112" class="col">类型</text>
+  <text x="330" y="112" class="col">小数据：紧凑编码（省内存）</text>
+  <text x="915" y="112" class="col" text-anchor="middle">升级条件</text>
+  <text x="1030" y="112" class="col">大数据：通用结构（换性能）</text>
+  <line x1="60" y1="126" x2="1540" y2="126" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+
+  <!-- ================= row 1: String ================= -->
+  <rect x="60" y="136" width="250" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="136" width="250" height="130" rx="10" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="185" y="192" class="tname" text-anchor="middle">String</text>
+  <text x="185" y="218" class="tsub" text-anchor="middle">字符串</text>
+
+  <rect x="330" y="136" width="1210" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="330" y="136" width="1210" height="130" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="354" y="170" class="cell-title">SDS（简单动态字符串）</text>
+  <text x="1516" y="170" class="fixed" text-anchor="end">单一结构 · 无升级阈值</text>
+  <text x="354" y="196" class="cell-line">显式记录长度：O(1) 拿到长度，不用 strlen 从头数到 \0</text>
+  <text x="354" y="218" class="cell-line">预分配：扩容时翻倍，减少频繁 realloc；二进制安全：能存 \0 在内的任意字节</text>
+  <rect x="354" y="230" width="72" height="24" rx="12" fill="var(--mask)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="366" y="246" class="tag">始终 SDS</text>
+
+  <!-- ================= row 2: List ================= -->
+  <rect x="60" y="277" width="250" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="277" width="250" height="130" rx="10" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="185" y="333" class="tname" text-anchor="middle">List</text>
+  <text x="185" y="359" class="tsub" text-anchor="middle">列表</text>
+
+  <rect x="330" y="277" width="1210" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="330" y="277" width="1210" height="130" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="354" y="311" class="cell-title">quicklist（每个节点为 listpack）</text>
+  <text x="1516" y="311" class="fixed" text-anchor="end">单一结构 · 无升级阈值</text>
+  <text x="354" y="337" class="cell-line">quicklist 的每个节点都是 listpack，按实际长度变长编码</text>
+  <text x="354" y="359" class="cell-line">省掉指针和对象头开销，一整块数据能装进一个 cache line，扫描都快</text>
+  <rect x="354" y="371" width="104" height="24" rx="12" fill="var(--mask)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="366" y="387" class="tag">始终 quicklist</text>
+
+  <!-- ================= row 3: Hash ================= -->
+  <rect x="60" y="418" width="250" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="418" width="250" height="130" rx="10" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+  <text x="185" y="474" class="tname" text-anchor="middle">Hash</text>
+  <text x="185" y="500" class="tsub" text-anchor="middle">哈希</text>
+
+  <rect x="330" y="418" width="470" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="330" y="418" width="470" height="130" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="354" y="452" class="cell-title">listpack</text>
+  <text x="354" y="478" class="cell-line">字段少、值小时，紧凑地连续排布</text>
+  <text x="354" y="500" class="cell-line">查找是线性扫描 O(N)，数据少时开销可接受</text>
+  <rect x="354" y="512" width="104" height="24" rx="12" fill="var(--mask)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="366" y="528" class="tag">O(N) 线性扫描</text>
+
+  <line x1="812" y1="483" x2="1016" y2="483" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-up)"/>
+  <text x="915" y="464" class="th-label" text-anchor="middle">超过阈值</text>
+  <text x="915" y="508" class="th-sub" text-anchor="middle">如 hash-max-listpack-entries</text>
+
+  <rect x="1030" y="418" width="510" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="1030" y="418" width="510" height="130" rx="10" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="1054" y="452" class="cell-title">哈希表</text>
+  <text x="1054" y="478" class="cell-line">链地址法解决哈希冲突（每个桶一个链表）</text>
+  <text x="1054" y="500" class="cell-line">那只是哈希表的实现细节，Hash 底层不是链表</text>
+  <rect x="1054" y="512" width="74" height="24" rx="12" fill="var(--mask)" stroke="var(--color-highlight-stroke)" stroke-width="1"/>
+  <text x="1066" y="528" class="tag">O(1) 查找</text>
+
+  <!-- ================= row 4: Set ================= -->
+  <rect x="60" y="559" width="250" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="559" width="250" height="130" rx="10" fill="var(--color-connector-fill)" stroke="var(--color-connector-stroke)" stroke-width="1.5"/>
+  <text x="185" y="615" class="tname" text-anchor="middle">Set</text>
+  <text x="185" y="641" class="tsub" text-anchor="middle">集合</text>
+
+  <rect x="330" y="559" width="470" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="330" y="559" width="470" height="130" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="354" y="593" class="cell-title">intset / listpack</text>
+  <text x="354" y="619" class="cell-line">intset：全整数，二分 O(logN)，插入要移元素</text>
+  <text x="354" y="641" class="cell-line">listpack：7.2 起支持，按实际长度变长编码</text>
+  <rect x="354" y="653" width="118" height="24" rx="12" fill="var(--mask)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="366" y="669" class="tag">数据小，开销可接受</text>
+
+  <line x1="812" y1="624" x2="1016" y2="624" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-up)"/>
+  <text x="915" y="605" class="th-label" text-anchor="middle">超过阈值</text>
+  <text x="915" y="649" class="th-sub" text-anchor="middle">数据大到阈值</text>
+
+  <rect x="1030" y="559" width="510" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="1030" y="559" width="510" height="130" rx="10" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="1054" y="593" class="cell-title">哈希表</text>
+  <text x="1054" y="619" class="cell-line">O(1) 查找，不再需要线性扫描或二分移动</text>
+  <text x="1054" y="641" class="cell-line">大数据时内存次要，性能优先</text>
+  <rect x="1054" y="653" width="74" height="24" rx="12" fill="var(--mask)" stroke="var(--color-highlight-stroke)" stroke-width="1"/>
+  <text x="1066" y="669" class="tag">O(1) 查找</text>
+
+  <!-- ================= row 5: ZSet ================= -->
+  <rect x="60" y="700" width="250" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="700" width="250" height="130" rx="10" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="185" y="756" class="tname" text-anchor="middle">ZSet</text>
+  <text x="185" y="782" class="tsub" text-anchor="middle">有序集合</text>
+
+  <rect x="330" y="700" width="470" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="330" y="700" width="470" height="130" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="354" y="734" class="cell-title">listpack</text>
+  <text x="354" y="760" class="cell-line">小数据时紧凑排布</text>
+  <text x="354" y="782" class="cell-line">查找是线性扫描 O(N)</text>
+  <rect x="354" y="794" width="104" height="24" rx="12" fill="var(--mask)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="366" y="810" class="tag">O(N) 线性扫描</text>
+
+  <line x1="812" y1="765" x2="1016" y2="765" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-up)"/>
+  <text x="915" y="746" class="th-label" text-anchor="middle">超过阈值</text>
+  <text x="915" y="790" class="th-sub" text-anchor="middle">数据大到阈值</text>
+
+  <rect x="1030" y="700" width="510" height="130" rx="10" fill="var(--mask)"/>
+  <rect x="1030" y="700" width="510" height="130" rx="10" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="1054" y="734" class="cell-title">跳表 + 哈希表</text>
+  <text x="1054" y="760" class="cell-line">哈希表 O(1) 查成员（ZSCORE key member）</text>
+  <text x="1054" y="782" class="cell-line">跳表 O(logN) 按分数排范围（zrangeByScore）</text>
+  <rect x="1054" y="794" width="104" height="24" rx="12" fill="var(--mask)" stroke="var(--color-highlight-stroke)" stroke-width="1"/>
+  <text x="1066" y="810" class="tag">O(logN) 范围查</text>
+
+  <text x="800" y="872" class="quote" text-anchor="middle">主线：数据小 → 紧凑编码省内存（O(N) 可接受）；数据大 → 升级哈希表/跳表换性能（O(1)/O(logN) 才 hold 住）</text>
+</svg>

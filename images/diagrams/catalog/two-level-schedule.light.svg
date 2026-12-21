@@ -1,0 +1,207 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="双层权重调度：状态分层与调度频率两层组合。高频 Job 每 5 秒只拉 INIT 40 条，中频 Job 每 30 秒只拉 WAIT 10 条，低频 Job 每 5 分钟只拉 FAIL 10 条">
+  <style>
+    :root {
+    --bg: #FFFFFF;
+    --bg-grid: #FFFFFF;
+    --mask: #FFFFFF;
+    --text: #181D26;
+    --text-muted: #5A6473;
+    --arrow: #5A6473;
+    --color-primary-fill: #E8F1FF;
+    --color-primary-stroke: #1B61C9;
+    --color-secondary-fill: #E4F7EF;
+    --color-secondary-stroke: #0F7A5A;
+    --color-tertiary-fill: #F0EBFF;
+    --color-tertiary-stroke: #6B3FD4;
+    --color-accent-fill: #FFF4DE;
+    --color-accent-stroke: #8A5A00;
+    --color-alert-fill: #FDE8EF;
+    --color-alert-stroke: #B02A55;
+    --color-connector-fill: #E3F6FD;
+    --color-connector-stroke: #0A6E93;
+    --color-neutral-fill: #F8FAFC;
+    --color-neutral-stroke: #677287;
+    --color-highlight-fill: #E6F0FF;
+    --color-highlight-stroke: #1B61C9;
+}
+    text { font-family: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+    .mono { font-family: 'SF Mono', 'JetBrains Mono', 'Cascadia Code', 'Noto Sans Mono', monospace; }
+    .title { font-size: 26px; font-weight: 700; fill: var(--text); }
+    .sub { font-size: 13px; fill: var(--text-muted); }
+    .col { font-size: 13px; font-weight: 600; fill: var(--text-muted); }
+    .tname { font-size: 19px; font-weight: 700; fill: var(--text); }
+    .tsub { font-size: 11.5px; fill: var(--text-muted); }
+    .label { font-size: 10px; fill: var(--text-muted); }
+    .value { font-size: 17px; font-weight: 700; fill: var(--text); }
+    .line { font-size: 12px; fill: var(--text-muted); }
+    .sql { font-size: 10.5px; fill: var(--text-muted); }
+    .chip { font-size: 11px; font-weight: 600; fill: var(--text); }
+    .effect-big { font-size: 21px; font-weight: 700; fill: var(--text); }
+    .effect-mid { font-size: 19px; font-weight: 700; fill: var(--text); }
+    .note { font-size: 13.5px; font-weight: 600; fill: var(--text); }
+    .note-sub { font-size: 12px; fill: var(--text-muted); }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-highlight-stroke)"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="48" class="title">双层权重调度：状态分层 × 调度频率</text>
+  <text x="60" y="76" class="sub">SyncTaskJob 引擎管理 93 个 Handler，每个 Handler 背后数以万计的同步任务；每个 XXL-JOB 实例只负责一种状态</text>
+
+  <text x="60" y="112" class="col">任务来源 / 特征</text>
+  <text x="410" y="112" class="col">第一层 · 状态分层</text>
+  <text x="760" y="112" class="col">第二层 · 多 Job 实例分级调度（XXL-JOB）</text>
+  <text x="1290" y="112" class="col">效果</text>
+  <line x1="410" y1="120" x2="710" y2="120" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <line x1="760" y1="120" x2="1240" y2="120" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+
+  <!-- ================= row 1: INIT / 高频 ================= -->
+  <rect x="60" y="140" width="300" height="160" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="140" width="300" height="160" rx="10" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="84" y="178" class="tname">新任务</text>
+  <text x="84" y="206" class="line">刚产生的订单</text>
+  <text x="84" y="230" class="line">期望 5 秒内开始同步</text>
+  <text x="84" y="272" class="tsub">用户等着，越快越好</text>
+
+  <line x1="360" y1="220" x2="404" y2="220" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <rect x="410" y="140" width="300" height="160" rx="10" fill="var(--mask)"/>
+  <rect x="410" y="140" width="300" height="160" rx="10" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="434" y="178" class="tname mono">INIT</text>
+  <text x="686" y="177" class="tsub" text-anchor="end">只拉单一状态</text>
+  <text x="434" y="206" class="sql mono">WHERE status = 'INIT'</text>
+  <text x="434" y="226" class="sql mono">AND next_retry_time &lt;= NOW()</text>
+  <text x="434" y="252" class="sql mono">ORDER BY priority DESC,</text>
+  <text x="434" y="270" class="sql mono">created_at ASC</text>
+  <rect x="434" y="272" width="88" height="22" rx="11" fill="var(--mask)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="450" y="287" class="chip mono">LIMIT 40</text>
+
+  <line x1="710" y1="220" x2="754" y2="220" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <rect x="760" y="140" width="480" height="160" rx="10" fill="var(--mask)"/>
+  <rect x="760" y="140" width="480" height="160" rx="10" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="784" y="178" class="tname">高频 Job</text>
+  <text x="1216" y="176" class="tsub mono" text-anchor="end">@XxlJob("syncTaskHighFreq")</text>
+  <text x="784" y="206" class="label">调度间隔</text>
+  <text x="784" y="232" class="value">每 5 秒</text>
+  <text x="944" y="206" class="label">目标状态</text>
+  <text x="944" y="232" class="value mono">INIT</text>
+  <text x="1088" y="206" class="label">单次拉取量</text>
+  <text x="1088" y="232" class="value">40 条</text>
+  <line x1="784" y1="250" x2="1216" y2="250" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+  <text x="784" y="276" class="tsub">只查 INIT，不混拉其他状态</text>
+
+  <line x1="1240" y1="220" x2="1284" y2="220" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <rect x="1290" y="140" width="250" height="160" rx="10" fill="var(--mask)"/>
+  <rect x="1290" y="140" width="250" height="160" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="1314" y="172" class="label">效果</text>
+  <text x="1314" y="200" class="tsub">新任务响应时间从 30 秒降到</text>
+  <text x="1314" y="238" class="effect-big">5 秒以内</text>
+  <text x="1314" y="272" class="tsub">高频轮询 40 条 / 次</text>
+
+  <!-- ================= row 2: WAIT / 中频 ================= -->
+  <rect x="60" y="340" width="300" height="160" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="340" width="300" height="160" rx="10" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="84" y="378" class="tname">重试任务</text>
+  <text x="84" y="406" class="line">失败一次的任务</text>
+  <text x="84" y="430" class="line">可以等 30 秒</text>
+  <text x="84" y="472" class="tsub">失败一次而已，不急</text>
+
+  <line x1="360" y1="420" x2="404" y2="420" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <rect x="410" y="340" width="300" height="160" rx="10" fill="var(--mask)"/>
+  <rect x="410" y="340" width="300" height="160" rx="10" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="434" y="378" class="tname mono">WAIT</text>
+  <text x="686" y="377" class="tsub" text-anchor="end">只拉单一状态</text>
+  <text x="434" y="406" class="sql mono">WHERE status = 'WAIT'</text>
+  <text x="434" y="426" class="sql mono">AND next_retry_time &lt;= NOW()</text>
+  <text x="434" y="452" class="sql mono">ORDER BY retry_count ASC,</text>
+  <text x="434" y="470" class="sql mono">created_at ASC</text>
+  <rect x="434" y="472" width="88" height="22" rx="11" fill="var(--mask)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="450" y="487" class="chip mono">LIMIT 10</text>
+
+  <line x1="710" y1="420" x2="754" y2="420" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <rect x="760" y="340" width="480" height="160" rx="10" fill="var(--mask)"/>
+  <rect x="760" y="340" width="480" height="160" rx="10" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="784" y="378" class="tname">中频 Job</text>
+  <text x="1216" y="376" class="tsub mono" text-anchor="end">@XxlJob("syncTaskMidFreq")</text>
+  <text x="784" y="406" class="label">调度间隔</text>
+  <text x="784" y="432" class="value">每 30 秒</text>
+  <text x="944" y="406" class="label">目标状态</text>
+  <text x="944" y="432" class="value mono">WAIT</text>
+  <text x="1088" y="406" class="label">单次拉取量</text>
+  <text x="1088" y="432" class="value">10 条</text>
+  <line x1="784" y1="450" x2="1216" y2="450" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+  <text x="784" y="476" class="tsub">只查 WAIT，不混拉其他状态</text>
+
+  <line x1="1240" y1="420" x2="1284" y2="420" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <rect x="1290" y="340" width="250" height="160" rx="10" fill="var(--mask)"/>
+  <rect x="1290" y="340" width="250" height="160" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="1314" y="372" class="label">效果</text>
+  <text x="1314" y="400" class="tsub">重试任务保持在</text>
+  <text x="1314" y="438" class="effect-mid">30 秒级别</text>
+  <text x="1314" y="472" class="tsub">中频轮询 10 条 / 次</text>
+
+  <!-- ================= row 3: FAIL / 低频 ================= -->
+  <rect x="60" y="540" width="300" height="160" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="540" width="300" height="160" rx="10" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1.5"/>
+  <text x="84" y="578" class="tname">扫尾任务</text>
+  <text x="84" y="606" class="line">失败 3 次以上的任务</text>
+  <text x="84" y="630" class="line">5 分钟扫一次就够了</text>
+  <text x="84" y="672" class="tsub">已经失败很多次了</text>
+
+  <line x1="360" y1="620" x2="404" y2="620" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <rect x="410" y="540" width="300" height="160" rx="10" fill="var(--mask)"/>
+  <rect x="410" y="540" width="300" height="160" rx="10" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1.5"/>
+  <text x="434" y="578" class="tname mono">FAIL</text>
+  <text x="686" y="577" class="tsub" text-anchor="end">只拉单一状态</text>
+  <text x="434" y="606" class="sql mono">WHERE status = 'FAIL'</text>
+  <text x="434" y="626" class="sql mono">AND next_retry_time &lt;= NOW()</text>
+  <text x="434" y="652" class="sql">结构与中频 Job 相同</text>
+  <rect x="434" y="672" width="88" height="22" rx="11" fill="var(--mask)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="450" y="687" class="chip mono">LIMIT 10</text>
+
+  <line x1="710" y1="620" x2="754" y2="620" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <rect x="760" y="540" width="480" height="160" rx="10" fill="var(--mask)"/>
+  <rect x="760" y="540" width="480" height="160" rx="10" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="784" y="578" class="tname">低频 Job</text>
+  <text x="1216" y="576" class="tsub mono" text-anchor="end">@XxlJob("syncTaskLowFreq")</text>
+  <text x="784" y="606" class="label">调度间隔</text>
+  <text x="784" y="632" class="value">每 5 分钟</text>
+  <text x="944" y="606" class="label">目标状态</text>
+  <text x="944" y="632" class="value mono">FAIL</text>
+  <text x="1088" y="606" class="label">单次拉取量</text>
+  <text x="1088" y="632" class="value">10 条</text>
+  <line x1="784" y1="650" x2="1216" y2="650" stroke="var(--color-neutral-stroke)" stroke-width="0.8"/>
+  <text x="784" y="676" class="tsub">只查 FAIL，不混拉其他状态</text>
+
+  <line x1="1240" y1="620" x2="1284" y2="620" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+
+  <rect x="1290" y="540" width="250" height="160" rx="10" fill="var(--mask)"/>
+  <rect x="1290" y="540" width="250" height="160" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="1314" y="572" class="label">效果</text>
+  <text x="1314" y="600" class="tsub">死信任务</text>
+  <text x="1314" y="638" class="effect-mid">不浪费</text>
+  <text x="1314" y="666" class="effect-mid">高频轮询</text>
+  <text x="1314" y="692" class="tsub">低频轮询 10 条 / 次</text>
+
+  <!-- ================= bottom summary ================= -->
+  <rect x="60" y="740" width="1480" height="105" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="740" width="1480" height="105" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="84" y="772" class="note">两层叠加：状态隔离（每个 Job 只拉单一状态，互不挤占拉取配额）+ 频率分级（5 秒 / 30 秒 / 5 分钟），处理量 40 : 10 : 10</text>
+  <text x="84" y="800" class="note-sub">为什么不用优先级队列：避免队头阻塞（饥饿）与单点轮询——把「优先级」变现成独立的调度通道</text>
+  <text x="84" y="826" class="note-sub">调度层始终是 XXL-JOB 固定 cron 轮询；指数退避是任务级 next_retry_time，不改变 cron 频率</text>
+</svg>

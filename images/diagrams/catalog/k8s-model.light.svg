@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="K8s 声明式控制循环：kubectl apply 下发期望状态到 apiserver 与 etcd，controller 持续 watch 并比对现状与期望，不一致就调谐创建删除更新 Pod，再回到 watch；右侧是 Deployment 管理 Pod 副本、Service 通过 Endpoints 把流量转到正常 Pod 的组件关系">
+  <style>
+    :root {
+    --bg: #FFFFFF;
+    --bg-grid: #FFFFFF;
+    --mask: #FFFFFF;
+    --text: #181D26;
+    --text-muted: #5A6473;
+    --arrow: #5A6473;
+    --color-primary-fill: #E8F1FF;
+    --color-primary-stroke: #1B61C9;
+    --color-secondary-fill: #E4F7EF;
+    --color-secondary-stroke: #0F7A5A;
+    --color-tertiary-fill: #F0EBFF;
+    --color-tertiary-stroke: #6B3FD4;
+    --color-accent-fill: #FFF4DE;
+    --color-accent-stroke: #8A5A00;
+    --color-alert-fill: #FDE8EF;
+    --color-alert-stroke: #B02A55;
+    --color-connector-fill: #E3F6FD;
+    --color-connector-stroke: #0A6E93;
+    --color-neutral-fill: #F8FAFC;
+    --color-neutral-stroke: #677287;
+    --color-highlight-fill: #E6F0FF;
+    --color-highlight-stroke: #1B61C9;
+}
+    text { font-family: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+    .title { font-size: 26px; font-weight: 700; fill: var(--text); }
+    .sub { font-size: 13px; fill: var(--text-muted); }
+    .ptitle { font-size: 15px; font-weight: 600; fill: var(--text-muted); }
+    .node { font-size: 16px; font-weight: 600; fill: var(--text); }
+    .node-sub { font-size: 11.5px; fill: var(--text-muted); }
+    .lbl { font-size: 11px; fill: var(--text-muted); }
+    .small { font-size: 10.5px; fill: var(--text-muted); }
+    .note { font-size: 12.5px; fill: var(--text-muted); }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow-hi" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-highlight-stroke)"/>
+    </marker>
+    <marker id="arrow-neutral" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-neutral-stroke)"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="50" class="title">K8s：声明式控制循环与 Pod / Deployment / Service 关系</text>
+  <text x="60" y="78" class="sub">总纲：下发期望状态 → controller 持续比对「现状 vs 期望」→ 调谐收敛；自愈、滚动更新、自动扩缩都是它的推论</text>
+
+  <!-- ================= Panel A: control loop ================= -->
+  <rect x="60" y="112" width="710" height="748" rx="12" fill="none" stroke="var(--color-neutral-stroke)" stroke-width="1" stroke-dasharray="8,4"/>
+  <text x="84" y="142" class="ptitle">声明式控制循环</text>
+
+  <!-- kubectl apply -->
+  <rect x="140" y="168" width="420" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="140" y="168" width="420" height="60" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="350" y="194" class="node" text-anchor="middle">kubectl apply deployment.yaml</text>
+  <text x="350" y="214" class="node-sub" text-anchor="middle">声明式：下发期望状态（Desired State）</text>
+
+  <line x1="350" y1="228" x2="350" y2="258" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-hi)"/>
+
+  <!-- apiserver -->
+  <rect x="140" y="264" width="420" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="140" y="264" width="420" height="60" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="350" y="290" class="node" text-anchor="middle">apiserver</text>
+  <text x="350" y="310" class="node-sub" text-anchor="middle">所有 API 入口，所有变更经它写入</text>
+
+  <line x1="560" y1="294" x2="584" y2="294" stroke="var(--color-neutral-stroke)" stroke-width="1.4" marker-end="url(#arrow-neutral)"/>
+
+  <!-- etcd -->
+  <rect x="590" y="264" width="150" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="590" y="264" width="150" height="60" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="665" y="290" class="node" text-anchor="middle">etcd</text>
+  <text x="665" y="310" class="node-sub" text-anchor="middle">存集群状态</text>
+
+  <line x1="350" y1="324" x2="350" y2="350" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-hi)"/>
+
+  <!-- controller -->
+  <rect x="140" y="356" width="420" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="140" y="356" width="420" height="60" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="350" y="382" class="node" text-anchor="middle">controller（持续 watch）</text>
+  <text x="350" y="402" class="node-sub" text-anchor="middle">从 etcd 读期望，持续比对现状</text>
+
+  <line x1="350" y1="416" x2="350" y2="448" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-hi)"/>
+
+  <!-- decision diamond -->
+  <polygon points="350,454 480,506 350,558 220,506" fill="var(--mask)"/>
+  <polygon points="350,454 480,506 350,558 220,506" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+  <text x="350" y="511" class="node" font-size="14" text-anchor="middle">现状 ≠ 期望？</text>
+
+  <!-- yes branch -->
+  <line x1="480" y1="506" x2="554" y2="506" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-hi)"/>
+  <text x="512" y="497" class="lbl" text-anchor="middle">是</text>
+
+  <rect x="560" y="474" width="190" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="560" y="474" width="190" height="64" rx="8" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="655" y="500" class="node" font-size="15" text-anchor="middle">调谐（reconcile）</text>
+  <text x="655" y="520" class="node-sub" text-anchor="middle">创建 / 删除 / 更新 Pod</text>
+
+  <path d="M 655 474 V 386 H 566" fill="none" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-hi)"/>
+
+  <!-- no branch -->
+  <path d="M 220 506 H 105 V 386 H 134" fill="none" stroke="var(--color-neutral-stroke)" stroke-width="1.4" marker-end="url(#arrow-neutral)"/>
+  <text x="190" y="497" class="lbl" text-anchor="middle">否</text>
+  <text x="430" y="590" class="small">现状 = 期望：保持不变，继续 watch</text>
+
+  <!-- current state -->
+  <rect x="140" y="650" width="420" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="140" y="650" width="420" height="60" rx="8" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="350" y="676" class="node" text-anchor="middle">集群现状（实际状态）</text>
+  <text x="350" y="696" class="node-sub" text-anchor="middle">工作节点上的 Pod，kubelet 管本节点 Pod 生命周期</text>
+
+  <line x1="350" y1="650" x2="350" y2="564" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-hi)"/>
+  <text x="360" y="616" class="lbl">现状</text>
+
+  <text x="415" y="790" class="note" text-anchor="middle">自愈、滚动更新、自动扩缩 = “持续收敛到期望状态”的推论，不是单独功能</text>
+
+  <!-- ================= Panel B: components ================= -->
+  <rect x="800" y="112" width="740" height="748" rx="12" fill="none" stroke="var(--color-neutral-stroke)" stroke-width="1" stroke-dasharray="8,4"/>
+  <text x="824" y="142" class="ptitle">组件关系：Deployment / Service / Pod</text>
+
+  <!-- Deployment -->
+  <rect x="850" y="190" width="280" height="84" rx="8" fill="var(--mask)"/>
+  <rect x="850" y="190" width="280" height="84" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="990" y="222" class="node" text-anchor="middle">Deployment</text>
+  <text x="990" y="246" class="node-sub" text-anchor="middle">管理 Pod 副本 · 滚动更新 / 回滚</text>
+
+  <!-- Service -->
+  <rect x="1210" y="190" width="280" height="84" rx="8" fill="var(--mask)"/>
+  <rect x="1210" y="190" width="280" height="84" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="1350" y="222" class="node" text-anchor="middle">Service</text>
+  <text x="1350" y="246" class="node-sub" text-anchor="middle">稳定虚拟 IP（ClusterIP）+ DNS 名</text>
+
+  <!-- Endpoints -->
+  <rect x="1210" y="320" width="280" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="1210" y="320" width="280" height="64" rx="8" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="1350" y="346" class="node" font-size="15" text-anchor="middle">Endpoints</text>
+  <text x="1350" y="366" class="node-sub" text-anchor="middle">记录当前“正常”的 Pod</text>
+
+  <line x1="1350" y1="274" x2="1350" y2="314" stroke="var(--color-neutral-stroke)" stroke-width="1.4" marker-end="url(#arrow-neutral)"/>
+
+  <!-- Pod group -->
+  <rect x="840" y="430" width="660" height="270" rx="12" fill="none" stroke="var(--color-neutral-stroke)" stroke-width="1" stroke-dasharray="8,4"/>
+  <text x="1170" y="458" class="ptitle" text-anchor="middle">Pod 组：最小调度单位，一个 Pod 可含多个容器</text>
+
+  <rect x="870" y="500" width="180" height="140" rx="8" fill="var(--mask)"/>
+  <rect x="870" y="500" width="180" height="140" rx="8" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="960" y="536" class="node" text-anchor="middle">Pod</text>
+  <text x="960" y="562" class="node-sub" text-anchor="middle">业务容器 + 边车容器</text>
+  <text x="960" y="584" class="node-sub" text-anchor="middle">共享网络和存储</text>
+  <text x="960" y="606" class="node-sub" text-anchor="middle">Pod IP 重建就变</text>
+
+  <rect x="1080" y="500" width="180" height="140" rx="8" fill="var(--mask)"/>
+  <rect x="1080" y="500" width="180" height="140" rx="8" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="1170" y="536" class="node" text-anchor="middle">Pod</text>
+  <text x="1170" y="562" class="node-sub" text-anchor="middle">业务容器 + 边车容器</text>
+  <text x="1170" y="584" class="node-sub" text-anchor="middle">共享网络和存储</text>
+  <text x="1170" y="606" class="node-sub" text-anchor="middle">Pod IP 重建就变</text>
+
+  <rect x="1290" y="500" width="180" height="140" rx="8" fill="var(--mask)"/>
+  <rect x="1290" y="500" width="180" height="140" rx="8" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="1380" y="536" class="node" text-anchor="middle">Pod</text>
+  <text x="1380" y="562" class="node-sub" text-anchor="middle">业务容器 + 边车容器</text>
+  <text x="1380" y="584" class="node-sub" text-anchor="middle">共享网络和存储</text>
+  <text x="1380" y="606" class="node-sub" text-anchor="middle">Pod IP 重建就变</text>
+
+  <!-- Deployment -> Pods -->
+  <line x1="880" y1="274" x2="880" y2="494" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-hi)"/>
+  <text x="890" y="340" class="lbl">管理副本</text>
+
+  <!-- Endpoints -> Pods -->
+  <line x1="1440" y1="384" x2="1440" y2="494" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-hi)"/>
+  <text x="1430" y="420" class="lbl" text-anchor="end">readiness 通过才接流量</text>
+
+  <text x="1170" y="740" class="note" text-anchor="middle">Pod 挂了重建，IP 会变；Service 名字不变，靠 Endpoints 转发到这些 Pod · 客户端无感知</text>
+  <text x="1170" y="770" class="note" text-anchor="middle">liveness 决定重启，readiness 决定要不要给流量</text>
+</svg>

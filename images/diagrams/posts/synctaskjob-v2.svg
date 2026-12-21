@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="SyncTaskJob V2：从 CountDownLatch 到 CompletableFuture">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', sans-serif; }
+    .fg { fill: var(--text); }
+    .fgm { fill: var(--text-muted); }
+    .falert { fill: var(--color-alert-stroke); }
+    .fs { fill: var(--color-secondary-stroke); }
+    .fp { fill: var(--color-primary-stroke); }
+    .fa { fill: var(--color-accent-stroke); }
+    .panel-r { fill: var(--color-alert-fill); stroke: var(--color-alert-stroke); stroke-width: 1.6; }
+    .panel-s { fill: var(--color-secondary-fill); stroke: var(--color-secondary-stroke); stroke-width: 1.6; }
+    .card-p { fill: var(--color-primary-fill); stroke: var(--color-primary-stroke); stroke-width: 1.5; }
+    .card-s { fill: var(--color-secondary-fill); stroke: var(--color-secondary-stroke); stroke-width: 1.5; }
+    .card-a { fill: var(--color-accent-fill); stroke: var(--color-accent-stroke); stroke-width: 1.5; }
+    .line { fill: none; stroke: var(--arrow); stroke-width: 2; }
+    .mk { fill: var(--arrow); }
+    .rule { stroke: var(--text-muted); stroke-width: 1.2; }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" class="mk"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="62" class="fg" font-size="32" font-weight="700">SyncTaskJob V2：从 CountDownLatch 到 CompletableFuture</text>
+  <text x="60" y="98" class="fgm" font-size="16">分批并行 + orTimeout + 批次聚合；线程数和 DB 交互都从 N 降到批次数</text>
+  <line x1="60" y1="118" x2="1540" y2="118" class="rule"/>
+
+  <rect x="60" y="148" width="680" height="340" rx="14" fill="var(--mask)"/>
+  <rect x="60" y="148" width="680" height="340" rx="14" class="panel-r"/>
+  <text x="400" y="196" class="falert" font-size="22" font-weight="700" text-anchor="middle">V1: CountDownLatch</text>
+  <text x="100" y="250" class="fg" font-size="16" font-weight="600">① latch.await() 没有超时</text>
+  <text x="128" y="278" class="fgm" font-size="14">一个 Handler 卡住，整批永远等</text>
+  <text x="100" y="326" class="fg" font-size="16" font-weight="600">② 每条 task 独立开线程</text>
+  <text x="128" y="354" class="fgm" font-size="14">100 条 → 100 线程，池瞬间打满</text>
+  <text x="100" y="402" class="fg" font-size="16" font-weight="600">③ 每条 task 单独 update DB</text>
+  <text x="128" y="430" class="fgm" font-size="14">100 条 → 100 次 DB 交互</text>
+
+  <line x1="740" y1="318" x2="848" y2="318" class="line" marker-end="url(#arrow)"/>
+
+  <rect x="860" y="148" width="680" height="340" rx="14" fill="var(--mask)"/>
+  <rect x="860" y="148" width="680" height="340" rx="14" class="panel-s"/>
+  <text x="1200" y="196" class="fs" font-size="22" font-weight="700" text-anchor="middle">V2: CompletableFuture</text>
+  <text x="900" y="250" class="fg" font-size="16" font-weight="600">① 分批：每批 50 条</text>
+  <text x="928" y="278" class="fgm" font-size="14">100 条 → 2 批 → 2 个线程</text>
+  <text x="900" y="326" class="fg" font-size="16" font-weight="600">② orTimeout：批次 30s / 整体 5min</text>
+  <text x="928" y="354" class="fgm" font-size="14">超时兜底，不再永久阻塞</text>
+  <text x="900" y="402" class="fg" font-size="16" font-weight="600">③ 批次聚合更新</text>
+  <text x="928" y="430" class="fgm" font-size="14">100 条 → 2 次 DB 交互</text>
+
+  <text x="60" y="540" class="fg" font-size="20" font-weight="700">V1 vs V2</text>
+
+  <rect x="60" y="564" width="470" height="110" rx="12" fill="var(--mask)"/>
+  <rect x="60" y="564" width="470" height="110" rx="12" class="card-p"/>
+  <text x="295" y="610" class="fp" font-size="18" font-weight="700" text-anchor="middle">线程数：100 → 2</text>
+  <text x="295" y="642" class="fgm" font-size="14" text-anchor="middle">按批次数，不按任务数</text>
+
+  <rect x="565" y="564" width="470" height="110" rx="12" fill="var(--mask)"/>
+  <rect x="565" y="564" width="470" height="110" rx="12" class="card-s"/>
+  <text x="800" y="610" class="fs" font-size="18" font-weight="700" text-anchor="middle">DB 交互：100 → 2</text>
+  <text x="800" y="642" class="fgm" font-size="14" text-anchor="middle">批次级状态更新</text>
+
+  <rect x="1070" y="564" width="470" height="110" rx="12" fill="var(--mask)"/>
+  <rect x="1070" y="564" width="470" height="110" rx="12" class="card-a"/>
+  <text x="1305" y="610" class="fa" font-size="18" font-weight="700" text-anchor="middle">超时：无 → 有</text>
+  <text x="1305" y="642" class="fgm" font-size="14" text-anchor="middle">orTimeout 兜底</text>
+
+  <text x="60" y="740" class="fa" font-size="16" font-weight="600">坑：线程池调优、异常不能让 allOf 静默吞掉、超时后的状态收敛、批次大小要压测。</text>
+</svg>

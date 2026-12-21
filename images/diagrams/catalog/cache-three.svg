@@ -1,0 +1,208 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="缓存穿透、击穿、雪崩三种问题的请求路径对比：穿透是数据在缓存和数据库都不存在，缓存永远 miss，每次都打到数据库；击穿是单个热点 key 过期瞬间，大量并发请求同时打到数据库；雪崩是一批 key 同时过期或 Redis 挂，大量请求同时打到数据库">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+    .title { font-size: 26px; font-weight: 700; fill: var(--text); }
+    .sub { font-size: 13px; fill: var(--text-muted); }
+    .ptitle { font-size: 24px; font-weight: 700; fill: var(--text); }
+    .psub { font-size: 13px; fill: var(--text-muted); }
+    .scenario { font-size: 12.5px; fill: var(--text-muted); }
+    .cname { font-size: 15px; font-weight: 700; fill: var(--text); }
+    .csub { font-size: 11.5px; fill: var(--text-muted); }
+    .alabel { font-size: 12.5px; fill: var(--text-muted); }
+    .lead { font-size: 13px; fill: var(--text); }
+    .note { font-size: 12px; fill: var(--text-muted); }
+    .bullet { font-size: 13px; fill: var(--text); }
+    .chip { font-size: 11px; fill: var(--text); }
+    .quote { font-size: 14px; fill: var(--text-muted); }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--text-muted)"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="50" class="title">缓存三兄弟：穿透 / 击穿 / 雪崩的请求路径对比</text>
+  <text x="60" y="78" class="sub">三个问题都表现为「缓存没命中、请求打到数据库」，差别在于为什么没有命中</text>
+
+  <!-- ================= panel 1: 穿透 ================= -->
+  <rect x="40" y="106" width="480" height="730" rx="14" fill="none" stroke="var(--color-neutral-stroke)" stroke-width="1.2" stroke-dasharray="8,5"/>
+  <rect x="40" y="106" width="480" height="4" rx="2" fill="var(--color-primary-stroke)"/>
+  <circle cx="92" cy="150" r="21" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="92" y="156" class="cname" text-anchor="middle">1</text>
+  <text x="126" y="160" class="ptitle">穿透</text>
+  <text x="480" y="159" class="psub" text-anchor="end">数据不存在</text>
+  <line x1="64" y1="184" x2="496" y2="184" stroke="var(--color-neutral-stroke)" stroke-width="0.8" opacity="0.5"/>
+
+  <text x="64" y="212" class="scenario">请求的订单号在缓存和 DB 都不存在</text>
+
+  <rect x="160" y="226" width="240" height="54" rx="8" fill="var(--mask)"/>
+  <rect x="160" y="226" width="240" height="54" rx="8" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="280" y="250" class="cname" text-anchor="middle">客户端请求</text>
+  <text x="280" y="268" class="csub" text-anchor="middle">并发请求同一个 key</text>
+
+  <line x1="280" y1="280" x2="280" y2="320" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="292" y="305" class="alabel">缓存永远 miss</text>
+
+  <rect x="140" y="326" width="280" height="104" rx="8" fill="var(--mask)"/>
+  <rect x="140" y="326" width="280" height="104" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="280" y="352" class="cname" text-anchor="middle">Redis 缓存</text>
+  <text x="280" y="374" class="csub" text-anchor="middle">该 key 不存在，缓存永远 miss</text>
+  <rect x="200" y="388" width="160" height="26" rx="6" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="280" y="405" class="chip" text-anchor="middle">不存在的订单号</text>
+
+  <line x1="280" y1="430" x2="280" y2="478" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="292" y="458" class="alabel">查库：也不存在</text>
+
+  <rect x="140" y="484" width="280" height="86" rx="8" fill="var(--mask)"/>
+  <rect x="140" y="484" width="280" height="86" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="280" y="510" class="cname" text-anchor="middle">数据库 MySQL</text>
+  <text x="280" y="532" class="csub" text-anchor="middle">查不到，返回空</text>
+
+  <text x="64" y="604" class="lead">本质：请求的数据在缓存和数据库里都不存在</text>
+  <text x="64" y="628" class="note">缓存永远 miss，每次都打到数据库</text>
+
+  <line x1="104" y1="663" x2="496" y2="663" stroke="var(--color-neutral-stroke)" stroke-width="0.8" opacity="0.5"/>
+  <text x="64" y="668" class="csub">解法</text>
+  <rect x="64" y="680" width="432" height="120" rx="8" fill="var(--mask)"/>
+  <rect x="64" y="680" width="432" height="120" rx="8" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <circle cx="86" cy="721" r="3" fill="var(--color-highlight-stroke)"/>
+  <text x="98" y="725" class="bullet">布隆过滤器：不存在直接返回，不查库</text>
+  <circle cx="86" cy="759" r="3" fill="var(--color-highlight-stroke)"/>
+  <text x="98" y="763" class="bullet">缓存空值：往缓存写空值 + 短过期</text>
+
+  <!-- ================= panel 2: 击穿 ================= -->
+  <rect x="560" y="106" width="480" height="730" rx="14" fill="none" stroke="var(--color-neutral-stroke)" stroke-width="1.2" stroke-dasharray="8,5"/>
+  <rect x="560" y="106" width="480" height="4" rx="2" fill="var(--color-accent-stroke)"/>
+  <circle cx="612" cy="150" r="21" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+  <text x="612" y="156" class="cname" text-anchor="middle">2</text>
+  <text x="646" y="160" class="ptitle">击穿</text>
+  <text x="1000" y="159" class="psub" text-anchor="end">一个热点</text>
+  <line x1="584" y1="184" x2="1016" y2="184" stroke="var(--color-neutral-stroke)" stroke-width="0.8" opacity="0.5"/>
+
+  <text x="584" y="212" class="scenario">爆款商品的缓存刚好过期，瞬间涌入</text>
+
+  <rect x="680" y="226" width="240" height="54" rx="8" fill="var(--mask)"/>
+  <rect x="680" y="226" width="240" height="54" rx="8" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="800" y="250" class="cname" text-anchor="middle">客户端请求</text>
+  <text x="800" y="268" class="csub" text-anchor="middle">高并发请求同一个热点 key</text>
+
+  <line x1="800" y1="280" x2="800" y2="320" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="812" y="305" class="alabel">热点 key 过期瞬间</text>
+
+  <rect x="660" y="326" width="280" height="104" rx="8" fill="var(--mask)"/>
+  <rect x="660" y="326" width="280" height="104" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="800" y="352" class="cname" text-anchor="middle">Redis 缓存</text>
+  <text x="800" y="374" class="csub" text-anchor="middle">单个热点 key 已过期</text>
+  <rect x="732" y="388" width="136" height="26" rx="6" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1"/>
+  <text x="800" y="405" class="chip" text-anchor="middle">爆款商品 key</text>
+
+  <line x1="800" y1="430" x2="800" y2="478" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="812" y="458" class="alabel">瞬时并发全打到 DB</text>
+
+  <rect x="660" y="484" width="280" height="86" rx="8" fill="var(--mask)"/>
+  <rect x="660" y="484" width="280" height="86" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="800" y="510" class="cname" text-anchor="middle">数据库 MySQL</text>
+  <text x="800" y="532" class="csub" text-anchor="middle">大量并发查询瞬时到达</text>
+
+  <text x="584" y="604" class="lead">本质：单个热点 key 过期瞬间，大量并发请求打库</text>
+  <text x="584" y="628" class="note">一个 key 扛不住了</text>
+
+  <line x1="624" y1="663" x2="1016" y2="663" stroke="var(--color-neutral-stroke)" stroke-width="0.8" opacity="0.5"/>
+  <text x="584" y="668" class="csub">解法</text>
+  <rect x="584" y="680" width="432" height="120" rx="8" fill="var(--mask)"/>
+  <rect x="584" y="680" width="432" height="120" rx="8" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <circle cx="606" cy="708" r="3" fill="var(--color-highlight-stroke)"/>
+  <text x="618" y="712" class="bullet">互斥锁：第一个请求查库重建缓存</text>
+  <circle cx="606" cy="736" r="3" fill="var(--color-highlight-stroke)"/>
+  <text x="618" y="740" class="bullet">逻辑过期：value 带逻辑过期时间，异步重建</text>
+  <circle cx="606" cy="764" r="3" fill="var(--color-highlight-stroke)"/>
+  <text x="618" y="768" class="bullet">不过期：热点数据靠主动更新</text>
+
+  <!-- ================= panel 3: 雪崩 ================= -->
+  <rect x="1080" y="106" width="480" height="730" rx="14" fill="none" stroke="var(--color-neutral-stroke)" stroke-width="1.2" stroke-dasharray="8,5"/>
+  <rect x="1080" y="106" width="480" height="4" rx="2" fill="var(--color-alert-stroke)"/>
+  <circle cx="1132" cy="150" r="21" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1.5"/>
+  <text x="1132" y="156" class="cname" text-anchor="middle">3</text>
+  <text x="1166" y="160" class="ptitle">雪崩</text>
+  <text x="1520" y="159" class="psub" text-anchor="end">一批 key</text>
+  <line x1="1104" y1="184" x2="1536" y2="184" stroke="var(--color-neutral-stroke)" stroke-width="0.8" opacity="0.5"/>
+
+  <text x="1104" y="212" class="scenario">一批 key 都设了同一时刻的过期时间</text>
+
+  <rect x="1200" y="226" width="240" height="54" rx="8" fill="var(--mask)"/>
+  <rect x="1200" y="226" width="240" height="54" rx="8" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="1320" y="250" class="cname" text-anchor="middle">客户端请求</text>
+  <text x="1320" y="268" class="csub" text-anchor="middle">大量请求读不同的 key</text>
+
+  <line x1="1320" y1="280" x2="1320" y2="320" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="1332" y="305" class="alabel">一批 key 同时过期</text>
+
+  <rect x="1180" y="326" width="280" height="104" rx="8" fill="var(--mask)"/>
+  <rect x="1180" y="326" width="280" height="104" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="1320" y="352" class="cname" text-anchor="middle">Redis 缓存</text>
+  <text x="1320" y="374" class="csub" text-anchor="middle">一批 key 同一时刻过期（或 Redis 挂）</text>
+  <rect x="1192" y="388" width="48" height="26" rx="5" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1"/>
+  <text x="1216" y="405" class="chip" text-anchor="middle">key1</text>
+  <rect x="1244" y="388" width="48" height="26" rx="5" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1"/>
+  <text x="1268" y="405" class="chip" text-anchor="middle">key2</text>
+  <rect x="1296" y="388" width="48" height="26" rx="5" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1"/>
+  <text x="1320" y="405" class="chip" text-anchor="middle">key3</text>
+  <rect x="1348" y="388" width="48" height="26" rx="5" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1"/>
+  <text x="1372" y="405" class="chip" text-anchor="middle">key4</text>
+  <rect x="1400" y="388" width="48" height="26" rx="5" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1"/>
+  <text x="1424" y="405" class="chip" text-anchor="middle">key5</text>
+
+  <line x1="1320" y1="430" x2="1320" y2="478" stroke="var(--text-muted)" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="1332" y="458" class="alabel">大量请求同时打库</text>
+
+  <rect x="1180" y="484" width="280" height="86" rx="8" fill="var(--mask)"/>
+  <rect x="1180" y="484" width="280" height="86" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="1320" y="510" class="cname" text-anchor="middle">数据库 MySQL</text>
+  <text x="1320" y="532" class="csub" text-anchor="middle">大量请求同时到达</text>
+
+  <text x="1104" y="604" class="lead">本质：一批 key 同时过期，或 Redis 直接挂了</text>
+  <text x="1104" y="628" class="note">一大批 key 全挂，大量请求同时打到数据库</text>
+
+  <line x1="1144" y1="663" x2="1536" y2="663" stroke="var(--color-neutral-stroke)" stroke-width="0.8" opacity="0.5"/>
+  <text x="1104" y="668" class="csub">解法</text>
+  <rect x="1104" y="680" width="432" height="120" rx="8" fill="var(--mask)"/>
+  <rect x="1104" y="680" width="432" height="120" rx="8" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <circle cx="1126" cy="708" r="3" fill="var(--color-highlight-stroke)"/>
+  <text x="1138" y="712" class="bullet">过期加随机值：base + random 错开过期</text>
+  <circle cx="1126" cy="736" r="3" fill="var(--color-highlight-stroke)"/>
+  <text x="1138" y="740" class="bullet">多级缓存：本地 Caffeine + Redis 双层</text>
+  <circle cx="1126" cy="764" r="3" fill="var(--color-highlight-stroke)"/>
+  <text x="1138" y="768" class="bullet">熔断限流：数据库扛不住时熔断降级</text>
+
+  <text x="800" y="872" class="quote" text-anchor="middle">一句话记忆：穿透 = 数据不存在、击穿 = 一个热点、雪崩 = 一批 key</text>
+</svg>

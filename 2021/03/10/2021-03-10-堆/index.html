@@ -31,13 +31,13 @@
 <meta property="og:description" content="JVM 堆、对象分配与分代收集笔记。用 JDK 8 Parallel GC 日志区分堆分配失败、Full GC 与其他类型的 OOM。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/jvm/heap-shared.light.svg">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/2666bde7d7f67366dcb3d3114c2225ab.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/images/screenshots/visualvm-heap.png">
 <meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/jvm/heap-gc-focus.light.svg">
 <meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/jvm/heap-jdk7.light.svg">
 <meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/jvm/heap-jdk8.light.svg">
 <meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/aa713070b02421655b922e2bb76c176a.png">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/57e6f1b44e7489c0e0200c5d0a6006de.png">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/e2921ef68c3736074c746ff0547d5e35.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/images/screenshots/printgcdetails-heap.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/images/screenshots/visualvm-oom-heap.png">
 <meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/jvm/heap-young-old.light.svg">
 <meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/jvm/heap-ratios.light.svg">
 <meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/jvm/heap-ratios.light.svg">
@@ -51,9 +51,9 @@
 <meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/jvm/heap-young-old.light.svg">
 <meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/jvm/heap-tlab.light.svg">
 <meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/jvm/heap-tlab.light.svg">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/27eb1d00db54da0124b853253b61af94.png">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/acb456d3b384b2a43e57ba5bff04f115.png">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/dd8c118335019fa574d769331892c9a9.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/images/screenshots/escape-analysis-off.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/images/screenshots/escape-analysis-on.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/images/screenshots/sync-block-bytecode.png">
 <meta property="article:published_time" content="2021-03-10T15:26:33.000Z">
 <meta property="article:modified_time" content="2026-11-30T07:21:03.000Z">
 <meta property="article:author" content="AsterXu">
@@ -704,7 +704,7 @@
 </ul>
 <p>《Java虚拟机规范》规定，堆可以处于物理上不连续的内存空间中，但在逻辑上它应该被视为连续的。</p>
 <p>所有的线程共享Java堆，在这里还可以划分线程私有的缓冲区（Thread Local Allocation Buffer，TLAB）。</p>
-<p>下图就是使用：Java VisualVM查看堆空间的内容，通过 jdk bin提供的插件<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/2666bde7d7f67366dcb3d3114c2225ab.png" alt="Java VisualVM 查看堆空间内容示意图" width="1232" height="626"><br>《Java虚拟机规范》中对Java堆的描述是：所有的对象实例以及数组都应当在运行时分配在堆上。（The heap is the run-time data area from which memory for all class instances and arrays is allocated）</p>
+<p>下图就是使用：Java VisualVM查看堆空间的内容，通过 jdk bin提供的插件<br><img loading="lazy" decoding="async" src="/images/screenshots/visualvm-heap.png" alt="Java VisualVM 查看堆空间内容示意图" width="1232" height="626"><br>《Java虚拟机规范》中对Java堆的描述是：所有的对象实例以及数组都应当在运行时分配在堆上。（The heap is the run-time data area from which memory for all class instances and arrays is allocated）</p>
 <p>我要说的是：“几乎”所有的对象实例都在这里分配内存。—从实际使用角度看的。</p>
 <ul>
 <li>经过逃逸分析和标量替换，部分未逃逸对象可能被优化为栈上分配；但 HotSpot 通常仍将对象实例分配在堆上</li>
@@ -748,11 +748,11 @@
 <figure class="highlight mipsasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs mipsasm"><span class="hljs-keyword">jps </span> -&gt;  <span class="hljs-keyword">jstat </span>-gc 进程id<br></code></pre></td></tr></table></figure>
 <p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/aa713070b02421655b922e2bb76c176a.png" alt="jstat 命令查看堆内存分配结果" width="1188" height="76"></p>
 <figure class="highlight ruby"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs ruby">-<span class="hljs-variable constant_">XX</span><span class="hljs-symbol">:+PrintGCDetails</span><br></code></pre></td></tr></table></figure>
-<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/57e6f1b44e7489c0e0200c5d0a6006de.png" alt="PrintGCDetails 参数输出的堆内存详情" width="1334" height="317"><br><strong>OutOfMemory举例</strong></p>
+<p><img loading="lazy" decoding="async" src="/images/screenshots/printgcdetails-heap.png" alt="PrintGCDetails 参数输出的堆内存详情" width="1334" height="317"><br><strong>OutOfMemory举例</strong></p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-comment">/**</span><br><span class="hljs-comment"> * OOM测试</span><br><span class="hljs-comment"> *</span><br><span class="hljs-comment"> */</span><br><span class="hljs-keyword">public</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">OOMTest</span> &#123;<br>    <span class="hljs-keyword">public</span> <span class="hljs-keyword">static</span> <span class="hljs-type">void</span> <span class="hljs-title function_">main</span><span class="hljs-params">(String[] args)</span> &#123;<br>        <span class="hljs-type">List</span>&lt;Integer&gt; <span class="hljs-variable">list</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">ArrayList</span>&lt;&gt;();<br>        <span class="hljs-keyword">while</span>(<span class="hljs-literal">true</span>) &#123;<br>            list.add(<span class="hljs-number">999999999</span>);<br>        &#125;<br>    &#125;<br>&#125;<br></code></pre></td></tr></table></figure>
 <p>然后设置启动参数</p>
 <figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs dart">-<span class="hljs-title class_">Xms10m</span> -<span class="hljs-title class_">Xmx</span>:10m<br></code></pre></td></tr></table></figure>
-<p>运行后，就出现OOM了，那么我们可以通过 VisualVM这个工具查看具体是什么参数造成的OOM<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/e2921ef68c3736074c746ff0547d5e35.png" alt="VisualVM 查看 OOM 发生时的堆内存" width="1888" height="993"></p>
+<p>运行后，就出现OOM了，那么我们可以通过 VisualVM这个工具查看具体是什么参数造成的OOM<br><img loading="lazy" decoding="async" src="/images/screenshots/visualvm-oom-heap.png" alt="VisualVM 查看 OOM 发生时的堆内存" width="1888" height="993"></p>
 <h3 id="年轻代与老年代"><a href="#年轻代与老年代" class="headerlink" title="年轻代与老年代"></a>年轻代与老年代</h3><p>存储在JVM中的Java对象可以被划分为两类：</p>
 <ul>
 <li>一类是生命周期较短的瞬时对象，这类对象的创建和消亡都非常迅速，生命周期短的，及时回收即可</li>
@@ -975,12 +975,12 @@
 <figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs dart">-<span class="hljs-title class_">Xmx1G</span> -<span class="hljs-title class_">Xms1G</span> -XX:-<span class="hljs-title class_">DoEscapeAnalysis</span> -XX:+<span class="hljs-title class_">PrintGCDetails</span><br></code></pre></td></tr></table></figure>
 <p>运行结果，同时还触发了GC操作</p>
 <figure class="highlight"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs">花费的时间为：664 ms<br></code></pre></td></tr></table></figure>
-<p>然后查看内存的情况，发现有大量的User存储在堆中<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/27eb1d00db54da0124b853253b61af94.png" alt="未开启逃逸分析时堆中大量 User 对象" width="1920" height="559"><br>我们再开启逃逸分析</p>
+<p>然后查看内存的情况，发现有大量的User存储在堆中<br><img loading="lazy" decoding="async" src="/images/screenshots/escape-analysis-off.png" alt="未开启逃逸分析时堆中大量 User 对象" width="1920" height="559"><br>我们再开启逃逸分析</p>
 <figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs dart">-<span class="hljs-title class_">Xmx1G</span> -<span class="hljs-title class_">Xms1G</span> -XX:+<span class="hljs-title class_">DoEscapeAnalysis</span> -XX:+<span class="hljs-title class_">PrintGCDetails</span><br></code></pre></td></tr></table></figure>
 <p>然后查看运行时间，我们能够发现花费的时间快速减少，同时不会发生GC操作</p>
 <figure class="highlight"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs">花费的时间为：5 ms<br></code></pre></td></tr></table></figure>
 <p>在看内存情况，我们发现只有很少的User对象，说明User未发生逃逸，因为它存储在栈中，随着栈的销毁而消失</p>
-<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/acb456d3b384b2a43e57ba5bff04f115.png" alt="开启逃逸分析后堆中少量 User 对象" width="1915" height="775"></p>
+<p><img loading="lazy" decoding="async" src="/images/screenshots/escape-analysis-on.png" alt="开启逃逸分析后堆中少量 User 对象" width="1915" height="775"></p>
 <h3 id="同步省略"><a href="#同步省略" class="headerlink" title="同步省略"></a>同步省略</h3><p>线程同步的代价是相当高的，同步的后果是降低并发性和性能。</p>
 <p>在动态编译同步块的时候，JIT编译器可以借助逃逸分析来判断同步块所使用的锁对象是否只能够被一个线程访问而没有被发布到其他线程。如果没有，那么JIT编译器在编译这个同步块的时候就会取消对这部分代码的同步。这样就能大大提高并发性和性能。这个取消同步的过程就叫同步省略，也叫锁消除。</p>
 <p>例如下面的代码</p>
@@ -988,7 +988,7 @@
 <p>代码中对hellis这个对象加锁，但是hellis对象的生命周期只在f()方法中，并不会被其他线程所访问到，所以在JIT编译阶段就会被优化掉，优化成：</p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">f</span><span class="hljs-params">()</span> &#123;<br>    <span class="hljs-type">Object</span> <span class="hljs-variable">hellis</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Object</span>();<br>	System.out.println(hellis);<br>&#125;<br></code></pre></td></tr></table></figure>
 
-<p>我们将其转换成字节码<br><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/dd8c118335019fa574d769331892c9a9.png" alt="同步代码块编译后字节码示意图" width="1172" height="652"></p>
+<p>我们将其转换成字节码<br><img loading="lazy" decoding="async" src="/images/screenshots/sync-block-bytecode.png" alt="同步代码块编译后字节码示意图" width="1172" height="652"></p>
 <h3 id="分离对象和标量替换"><a href="#分离对象和标量替换" class="headerlink" title="分离对象和标量替换"></a>分离对象和标量替换</h3><p>标量（scalar）是指一个无法再分解成更小的数据的数据。Java中的原始数据类型就是标量。</p>
 <p>相对的，那些还可以分解的数据叫做聚合量（Aggregate），Java中的对象就是聚合量，因为他可以分解成其他聚合量和标量。</p>
 <p>在JIT阶段，如果经过逃逸分析，发现一个对象不会被外界访问的话，那么经过JIT优化，就会把这个对象拆解成若干个其中包含的若干个成员变量来代替。这个过程就是标量替换。</p>

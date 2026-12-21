@@ -1,0 +1,223 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="MGR 提交时序：发起节点广播 write set，多数派节点完成冲突检测，事务在全组提交；右侧对比异步复制、半同步与 MGR 三种模式的提交路径">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', 'DejaVu Sans Mono', monospace; }
+    .fg { fill: var(--text); }
+    .fgm { fill: var(--text-muted); }
+    .p1 { fill: var(--color-primary-fill); stroke: var(--color-primary-stroke); stroke-width: 1.5; }
+    .p2 { fill: var(--color-secondary-fill); stroke: var(--color-secondary-stroke); stroke-width: 1.5; }
+    .p3 { fill: var(--color-tertiary-fill); stroke: var(--color-tertiary-stroke); stroke-width: 1.5; }
+    .p4 { fill: var(--color-accent-fill); stroke: var(--color-accent-stroke); stroke-width: 1.5; }
+    .hl { fill: var(--color-highlight-fill); stroke: var(--color-highlight-stroke); stroke-width: 1.8; }
+    .note { fill: var(--color-neutral-fill); stroke: var(--color-neutral-stroke); stroke-width: 1.2; }
+    .line-muted { fill: none; stroke: var(--text-muted); stroke-width: 2; }
+    .line-dash { fill: none; stroke: var(--text-muted); stroke-width: 1.2; stroke-dasharray: 6,4; }
+    .line-blue { fill: none; stroke: var(--color-highlight-stroke); stroke-width: 2.2; }
+    .mk-muted { fill: var(--text-muted); }
+    .mk-blue { fill: var(--color-highlight-stroke); }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow-muted" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" class="mk-muted"/>
+    </marker>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" class="mk-blue"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <!-- panels -->
+  <rect x="40" y="120" width="940" height="720" rx="12" fill="none" stroke="var(--color-neutral-stroke)" stroke-width="1.2" stroke-dasharray="8,5"/>
+  <rect x="1010" y="120" width="550" height="720" rx="12" fill="none" stroke="var(--color-neutral-stroke)" stroke-width="1.2" stroke-dasharray="8,5"/>
+
+  <!-- lifelines -->
+  <line x1="130" y1="228" x2="130" y2="790" class="line-dash"/>
+  <line x1="390" y1="228" x2="390" y2="790" class="line-dash"/>
+  <line x1="650" y1="228" x2="650" y2="790" class="line-dash"/>
+  <line x1="880" y1="228" x2="880" y2="790" class="line-dash"/>
+
+  <!-- MGR messages -->
+  <line x1="130" y1="278" x2="390" y2="278" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <line x1="390" y1="345" x2="650" y2="345" class="line-blue" marker-end="url(#arrow-blue)"/>
+  <line x1="390" y1="400" x2="880" y2="400" class="line-blue" marker-end="url(#arrow-blue)"/>
+  <line x1="650" y1="475" x2="390" y2="475" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <line x1="880" y1="535" x2="390" y2="535" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <line x1="390" y1="615" x2="650" y2="615" class="line-blue" marker-end="url(#arrow-blue)"/>
+  <line x1="390" y1="675" x2="880" y2="675" class="line-blue" marker-end="url(#arrow-blue)"/>
+  <line x1="390" y1="750" x2="130" y2="750" class="line-dash" marker-end="url(#arrow-muted)"/>
+
+  <!-- actor masks and boxes -->
+  <rect x="60" y="168" width="140" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="60" y="168" width="140" height="60" rx="8" class="p1"/>
+  <rect x="300" y="168" width="180" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="300" y="168" width="180" height="60" rx="8" class="hl"/>
+  <rect x="580" y="168" width="140" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="580" y="168" width="140" height="60" rx="8" class="p2"/>
+  <rect x="810" y="168" width="140" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="810" y="168" width="140" height="60" rx="8" class="p2"/>
+
+  <!-- MGR bottom note -->
+  <rect x="470" y="772" width="490" height="58" rx="8" fill="var(--mask)"/>
+  <rect x="470" y="772" width="490" height="58" rx="8" class="note"/>
+
+  <!-- right comparison cards -->
+  <rect x="1025" y="170" width="520" height="205" rx="10" fill="var(--mask)"/>
+  <rect x="1025" y="170" width="520" height="205" rx="10" class="p1"/>
+  <rect x="1025" y="385" width="520" height="205" rx="10" fill="var(--mask)"/>
+  <rect x="1025" y="385" width="520" height="205" rx="10" class="p2"/>
+  <rect x="1025" y="600" width="520" height="205" rx="10" fill="var(--mask)"/>
+  <rect x="1025" y="600" width="520" height="205" rx="10" class="hl"/>
+
+  <!-- async flow boxes -->
+  <rect x="1040" y="208" width="145" height="50" rx="6" fill="var(--mask)"/>
+  <rect x="1040" y="208" width="145" height="50" rx="6" class="note"/>
+  <rect x="1210" y="208" width="145" height="50" rx="6" fill="var(--mask)"/>
+  <rect x="1210" y="208" width="145" height="50" rx="6" class="note"/>
+  <rect x="1380" y="208" width="150" height="50" rx="6" fill="var(--mask)"/>
+  <rect x="1380" y="208" width="150" height="50" rx="6" class="note"/>
+  <line x1="1185" y1="233" x2="1210" y2="233" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <line x1="1355" y1="233" x2="1380" y2="233" class="line-muted" marker-end="url(#arrow-muted)"/>
+
+  <!-- semi-sync flow boxes -->
+  <rect x="1035" y="423" width="112" height="50" rx="6" fill="var(--mask)"/>
+  <rect x="1035" y="423" width="112" height="50" rx="6" class="note"/>
+  <rect x="1163" y="423" width="112" height="50" rx="6" fill="var(--mask)"/>
+  <rect x="1163" y="423" width="112" height="50" rx="6" class="note"/>
+  <rect x="1291" y="423" width="112" height="50" rx="6" fill="var(--mask)"/>
+  <rect x="1291" y="423" width="112" height="50" rx="6" class="note"/>
+  <rect x="1419" y="423" width="121" height="50" rx="6" fill="var(--mask)"/>
+  <rect x="1419" y="423" width="121" height="50" rx="6" class="note"/>
+  <line x1="1147" y1="448" x2="1163" y2="448" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <line x1="1275" y1="448" x2="1291" y2="448" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <line x1="1403" y1="448" x2="1419" y2="448" class="line-muted" marker-end="url(#arrow-muted)"/>
+
+  <!-- MGR flow boxes -->
+  <rect x="1035" y="638" width="112" height="50" rx="6" fill="var(--mask)"/>
+  <rect x="1035" y="638" width="112" height="50" rx="6" class="note"/>
+  <rect x="1163" y="638" width="112" height="50" rx="6" fill="var(--mask)"/>
+  <rect x="1163" y="638" width="112" height="50" rx="6" class="note"/>
+  <rect x="1291" y="638" width="112" height="50" rx="6" fill="var(--mask)"/>
+  <rect x="1291" y="638" width="112" height="50" rx="6" class="note"/>
+  <rect x="1419" y="638" width="121" height="50" rx="6" fill="var(--mask)"/>
+  <rect x="1419" y="638" width="121" height="50" rx="6" class="note"/>
+  <line x1="1147" y1="663" x2="1163" y2="663" class="line-blue" marker-end="url(#arrow-blue)"/>
+  <line x1="1275" y1="663" x2="1291" y2="663" class="line-blue" marker-end="url(#arrow-blue)"/>
+  <line x1="1403" y1="663" x2="1419" y2="663" class="line-blue" marker-end="url(#arrow-blue)"/>
+
+  <!-- message label masks -->
+  <rect x="214" y="254" width="92" height="20" fill="var(--mask)"/>
+  <rect x="452" y="321" width="136" height="20" fill="var(--mask)"/>
+  <rect x="570" y="376" width="136" height="20" fill="var(--mask)"/>
+  <rect x="380" y="451" width="280" height="20" fill="var(--mask)"/>
+  <rect x="545" y="511" width="180" height="20" fill="var(--mask)"/>
+  <rect x="452" y="591" width="136" height="20" fill="var(--mask)"/>
+  <rect x="528" y="651" width="214" height="20" fill="var(--mask)"/>
+  <rect x="204" y="726" width="112" height="20" fill="var(--mask)"/>
+
+  <!-- title -->
+  <text x="60" y="58" class="fg" font-size="32" font-weight="700">MGR 提交：write set 广播 → 多数派确认 → 全组提交</text>
+  <text x="60" y="94" class="fgm" font-size="15">XCom（Paxos 变体）保证多数派强一致；右侧对比异步、半同步与 MGR 的提交路径</text>
+
+  <!-- main panel title -->
+  <text x="60" y="148" class="fg" font-size="15" font-weight="700">MGR 组内提交时序（N = 3，多数派 = 2）</text>
+
+  <!-- actor labels -->
+  <text x="130" y="194" class="fg" font-size="16" font-weight="700" text-anchor="middle">客户端</text>
+  <text x="130" y="214" class="fgm" font-size="11" text-anchor="middle">写请求发起方</text>
+  <text x="390" y="194" class="fg" font-size="16" font-weight="700" text-anchor="middle">发起节点</text>
+  <text x="390" y="214" class="fgm" font-size="11" text-anchor="middle">主库 / 任意节点</text>
+  <text x="650" y="194" class="fg" font-size="16" font-weight="700" text-anchor="middle">节点 B</text>
+  <text x="650" y="214" class="fgm" font-size="11" text-anchor="middle">组内副本</text>
+  <text x="880" y="194" class="fg" font-size="16" font-weight="700" text-anchor="middle">节点 C</text>
+  <text x="880" y="214" class="fgm" font-size="11" text-anchor="middle">组内副本</text>
+
+  <!-- message labels -->
+  <text x="260" y="269" class="fg" font-size="14" font-weight="600" text-anchor="middle">① 写请求</text>
+  <text x="520" y="336" class="fg" font-size="14" font-weight="600" text-anchor="middle">② 广播 write set</text>
+  <text x="638" y="391" class="fg" font-size="14" font-weight="600" text-anchor="middle">② 广播 write set</text>
+  <text x="520" y="466" class="fg" font-size="14" font-weight="600" text-anchor="middle">③ 冲突检测通过 · 多数派 N/2+1 达成</text>
+  <text x="635" y="526" class="fg" font-size="14" font-weight="600" text-anchor="middle">③ 冲突检测通过</text>
+  <text x="520" y="606" class="fg" font-size="14" font-weight="600" text-anchor="middle">④ 全组 commit</text>
+  <text x="635" y="666" class="fg" font-size="14" font-weight="600" text-anchor="middle">④ 全组 commit（含发起节点）</text>
+  <text x="260" y="741" class="fg" font-size="14" font-weight="600" text-anchor="middle">⑤ 提交成功</text>
+
+  <!-- bottom note text -->
+  <text x="486" y="798" class="fg" font-size="12">少数派节点通过网络分区自动退出组，保证脑裂不会发生</text>
+  <text x="486" y="818" class="fgm" font-size="11">多主模式：write set certification，冲突事务回滚</text>
+
+  <!-- right panel title -->
+  <text x="1030" y="150" class="fg" font-size="16" font-weight="700">三种模式的提交路径</text>
+
+  <!-- async text -->
+  <text x="1045" y="198" class="fg" font-size="16" font-weight="700">异步复制</text>
+  <text x="1140" y="198" class="fgm" font-size="12">最终一致</text>
+  <text x="1112" y="234" class="fg" font-size="12" font-weight="600" text-anchor="middle">主库 commit</text>
+  <text x="1112" y="250" class="fgm" font-size="10" text-anchor="middle">不等从库</text>
+  <text x="1282" y="234" class="fg" font-size="12" font-weight="600" text-anchor="middle">返回客户端</text>
+  <text x="1282" y="250" class="fgm" font-size="10" text-anchor="middle">立即成功</text>
+  <text x="1455" y="234" class="fg" font-size="12" font-weight="600" text-anchor="middle">binlog 异步</text>
+  <text x="1455" y="250" class="fgm" font-size="10" text-anchor="middle">推送 → 从库</text>
+  <text x="1045" y="290" class="fgm" font-size="12">一致性：最终一致 · 写入延迟：基线</text>
+  <text x="1045" y="313" class="fgm" font-size="12">主库宕机：未同步到从库的已提交事务可能丢失</text>
+  <text x="1045" y="338" class="fgm" font-size="11">故障切换：分钟级 · 可用性：99.9%</text>
+
+  <!-- semi-sync text -->
+  <text x="1045" y="413" class="fg" font-size="16" font-weight="700">半同步</text>
+  <text x="1120" y="413" class="fgm" font-size="12">至少一从确认</text>
+  <text x="1091" y="449" class="fg" font-size="12" font-weight="600" text-anchor="middle">主库</text>
+  <text x="1091" y="465" class="fgm" font-size="9" text-anchor="middle">binlog</text>
+  <text x="1219" y="449" class="fg" font-size="12" font-weight="600" text-anchor="middle">从库 ACK</text>
+  <text x="1219" y="465" class="fgm" font-size="9" text-anchor="middle">relay log 落盘</text>
+  <text x="1347" y="449" class="fg" font-size="12" font-weight="600" text-anchor="middle">主库 commit</text>
+  <text x="1347" y="465" class="fgm" font-size="9" text-anchor="middle">AFTER_SYNC</text>
+  <text x="1479" y="449" class="fg" font-size="12" font-weight="600" text-anchor="middle">客户端成功</text>
+  <text x="1479" y="465" class="fgm" font-size="9" text-anchor="middle">至少一从已确认</text>
+  <text x="1045" y="500" class="fgm" font-size="12">AFTER_SYNC：先等 ACK 再 commit，消除不一致窗口</text>
+  <text x="1045" y="521" class="fgm" font-size="12">AFTER_COMMIT：先 commit 再等 ACK，存在不一致窗口</text>
+  <text x="1045" y="543" class="fgm" font-size="12">ACK 只代表 relay log 落盘，从库 apply 延迟仍在</text>
+  <text x="1045" y="568" class="fgm" font-size="11">延迟 +0.3–0.5ms · 切换 10–30 秒 · 可用性 99.95%</text>
+
+  <!-- MGR text -->
+  <text x="1045" y="626" class="fg" font-size="16" font-weight="700">MGR</text>
+  <text x="1095" y="626" class="fgm" font-size="12">多数派强一致</text>
+  <text x="1091" y="662" class="fg" font-size="12" font-weight="600" text-anchor="middle">广播</text>
+  <text x="1091" y="678" class="fgm" font-size="9" text-anchor="middle">write set</text>
+  <text x="1219" y="662" class="fg" font-size="12" font-weight="600" text-anchor="middle">多数派确认</text>
+  <text x="1219" y="678" class="fgm" font-size="9" text-anchor="middle">N/2+1 冲突检测</text>
+  <text x="1347" y="662" class="fg" font-size="12" font-weight="600" text-anchor="middle">全组 commit</text>
+  <text x="1347" y="678" class="fgm" font-size="9" text-anchor="middle">所有节点</text>
+  <text x="1479" y="662" class="fg" font-size="12" font-weight="600" text-anchor="middle">客户端成功</text>
+  <text x="1479" y="678" class="fgm" font-size="9" text-anchor="middle">多数派已确认</text>
+  <text x="1045" y="712" class="fgm" font-size="12">XCom（Paxos 变体）；少数派网络分区自动退出组，防脑裂</text>
+  <text x="1045" y="734" class="fgm" font-size="12">多主模式：write set certification，冲突事务回滚</text>
+  <text x="1045" y="759" class="fgm" font-size="11">延迟 +1–2ms（Paxos 开销）· 切换：秒级自动</text>
+  <text x="1045" y="781" class="fgm" font-size="11">多主写入：支持 · 可用性：99.99%</text>
+</svg>

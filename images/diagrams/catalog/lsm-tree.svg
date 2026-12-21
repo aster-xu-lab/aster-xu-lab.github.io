@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="LSM-Tree 架构图：写入请求先追加 WriteAheadLog，再进入 Active MemTable，达到阈值后转为 Immutable MemTable，后台刷盘为 Level 0 SSTable，再经 Leveled Compaction 下沉到 Level 1 与 Level 2+；读取从 MemTable 逐层向下，每层 SSTable 都有 Bloom Filter">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', 'DejaVu Sans Mono', monospace; }
+    .fg { fill: var(--text); }
+    .fgm { fill: var(--text-muted); }
+    .fblue { fill: var(--color-highlight-stroke); }
+    .p1 { fill: var(--color-primary-fill); stroke: var(--color-primary-stroke); stroke-width: 1.5; }
+    .p2 { fill: var(--color-secondary-fill); stroke: var(--color-secondary-stroke); stroke-width: 1.5; }
+    .p3 { fill: var(--color-tertiary-fill); stroke: var(--color-tertiary-stroke); stroke-width: 1.5; }
+    .p4 { fill: var(--color-accent-fill); stroke: var(--color-accent-stroke); stroke-width: 1.5; }
+    .hl { fill: var(--color-highlight-fill); stroke: var(--color-highlight-stroke); stroke-width: 1.8; }
+    .note { fill: var(--color-neutral-fill); stroke: var(--color-neutral-stroke); stroke-width: 1.2; }
+    .chip { fill: var(--color-neutral-fill); stroke: var(--color-neutral-stroke); stroke-width: 1; }
+    .line-muted { fill: none; stroke: var(--text-muted); stroke-width: 2; }
+    .line-thin { fill: none; stroke: var(--text-muted); stroke-width: 1.3; }
+    .line-blue { fill: none; stroke: var(--color-highlight-stroke); stroke-width: 2.2; }
+    .line-blue-dash { fill: none; stroke: var(--color-highlight-stroke); stroke-width: 1.6; stroke-dasharray: 6,4; }
+    .mk-muted { fill: var(--text-muted); }
+    .mk-blue { fill: var(--color-highlight-stroke); }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow-muted" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" class="mk-muted"/>
+    </marker>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" class="mk-blue"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <!-- panels -->
+  <rect x="50" y="120" width="390" height="710" rx="12" fill="none" stroke="var(--color-neutral-stroke)" stroke-width="1.2" stroke-dasharray="8,5"/>
+  <rect x="1120" y="120" width="430" height="710" rx="12" fill="none" stroke="var(--color-neutral-stroke)" stroke-width="1.2" stroke-dasharray="8,5"/>
+
+  <!-- write path arrows -->
+  <line x1="780" y1="177" x2="780" y2="217" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <line x1="780" y1="277" x2="780" y2="317" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <line x1="780" y1="381" x2="780" y2="421" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <line x1="780" y1="485" x2="780" y2="525" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <line x1="780" y1="589" x2="780" y2="629" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <line x1="780" y1="693" x2="780" y2="733" class="line-muted" marker-end="url(#arrow-muted)"/>
+
+  <!-- read path -->
+  <circle cx="1075" cy="331" r="4" fill="var(--color-highlight-stroke)"/>
+  <line x1="1075" y1="335" x2="1075" y2="763" class="line-blue"/>
+  <line x1="1075" y1="349" x2="960" y2="349" class="line-blue" marker-end="url(#arrow-blue)"/>
+  <line x1="1075" y1="557" x2="1040" y2="557" class="line-blue" marker-end="url(#arrow-blue)"/>
+  <line x1="1075" y1="661" x2="1040" y2="661" class="line-blue" marker-end="url(#arrow-blue)"/>
+  <line x1="1075" y1="763" x2="1040" y2="763" class="line-blue" marker-end="url(#arrow-blue)"/>
+  <line x1="1075" y1="763" x2="1075" y2="792" class="line-blue" marker-end="url(#arrow-blue)"/>
+
+  <!-- left note cards -->
+  <rect x="70" y="170" width="350" height="120" rx="8" fill="var(--mask)"/>
+  <rect x="70" y="170" width="350" height="120" rx="8" class="note"/>
+  <rect x="70" y="305" width="350" height="120" rx="8" fill="var(--mask)"/>
+  <rect x="70" y="305" width="350" height="120" rx="8" class="note"/>
+  <rect x="70" y="440" width="350" height="120" rx="8" fill="var(--mask)"/>
+  <rect x="70" y="440" width="350" height="120" rx="8" class="note"/>
+  <rect x="70" y="575" width="350" height="120" rx="8" fill="var(--mask)"/>
+  <rect x="70" y="575" width="350" height="120" rx="8" class="note"/>
+  <rect x="70" y="710" width="350" height="100" rx="8" fill="var(--mask)"/>
+  <rect x="70" y="710" width="350" height="100" rx="8" class="note"/>
+
+  <!-- central components -->
+  <rect x="620" y="125" width="320" height="52" rx="8" fill="var(--mask)"/>
+  <rect x="620" y="125" width="320" height="52" rx="8" class="p4"/>
+
+  <rect x="600" y="217" width="360" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="600" y="217" width="360" height="60" rx="8" class="p1"/>
+
+  <rect x="600" y="317" width="360" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="600" y="317" width="360" height="64" rx="8" class="hl"/>
+
+  <rect x="600" y="421" width="360" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="600" y="421" width="360" height="64" rx="8" class="p2"/>
+
+  <rect x="520" y="525" width="520" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="520" y="525" width="520" height="64" rx="8" class="p3"/>
+
+  <rect x="520" y="629" width="520" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="520" y="629" width="520" height="64" rx="8" class="p3"/>
+
+  <rect x="520" y="733" width="520" height="60" rx="8" fill="var(--mask)"/>
+  <rect x="520" y="733" width="520" height="60" rx="8" class="p3"/>
+
+  <!-- SST chips -->
+  <rect x="820" y="544" width="48" height="26" rx="4" fill="var(--mask)"/>
+  <rect x="820" y="544" width="48" height="26" rx="4" class="chip"/>
+  <rect x="875" y="544" width="48" height="26" rx="4" fill="var(--mask)"/>
+  <rect x="875" y="544" width="48" height="26" rx="4" class="chip"/>
+  <rect x="930" y="544" width="48" height="26" rx="4" fill="var(--mask)"/>
+  <rect x="930" y="544" width="48" height="26" rx="4" class="chip"/>
+  <rect x="985" y="544" width="48" height="26" rx="4" fill="var(--mask)"/>
+  <rect x="985" y="544" width="48" height="26" rx="4" class="chip"/>
+
+  <rect x="875" y="648" width="48" height="26" rx="4" fill="var(--mask)"/>
+  <rect x="875" y="648" width="48" height="26" rx="4" class="chip"/>
+  <rect x="930" y="648" width="48" height="26" rx="4" fill="var(--mask)"/>
+  <rect x="930" y="648" width="48" height="26" rx="4" class="chip"/>
+  <rect x="985" y="648" width="48" height="26" rx="4" fill="var(--mask)"/>
+  <rect x="985" y="648" width="48" height="26" rx="4" class="chip"/>
+
+  <!-- compaction label masks -->
+  <rect x="730" y="390" width="100" height="20" fill="var(--mask)"/>
+  <rect x="730" y="495" width="100" height="20" fill="var(--mask)"/>
+  <rect x="688" y="599" width="184" height="20" fill="var(--mask)"/>
+  <rect x="688" y="703" width="184" height="20" fill="var(--mask)"/>
+
+  <!-- right cards -->
+  <rect x="1140" y="170" width="390" height="215" rx="8" fill="var(--mask)"/>
+  <rect x="1140" y="170" width="390" height="215" rx="8" class="note"/>
+  <rect x="1140" y="400" width="390" height="165" rx="8" fill="var(--mask)"/>
+  <rect x="1140" y="400" width="390" height="165" rx="8" class="note"/>
+  <rect x="1140" y="580" width="390" height="110" rx="8" fill="var(--mask)"/>
+  <rect x="1140" y="580" width="390" height="110" rx="8" class="note"/>
+  <rect x="1140" y="705" width="390" height="110" rx="8" fill="var(--mask)"/>
+  <rect x="1140" y="705" width="390" height="110" rx="8" class="note"/>
+
+  <!-- SSTable structure bars -->
+  <rect x="1156" y="232" width="358" height="34" rx="4" fill="var(--mask)"/>
+  <rect x="1156" y="232" width="358" height="34" rx="4" class="p1"/>
+  <rect x="1156" y="272" width="358" height="30" rx="4" fill="var(--mask)"/>
+  <rect x="1156" y="272" width="358" height="30" rx="4" class="p2"/>
+  <rect x="1156" y="308" width="358" height="28" rx="4" fill="var(--mask)"/>
+  <rect x="1156" y="308" width="358" height="28" rx="4" class="p3"/>
+  <rect x="1156" y="342" width="358" height="30" rx="4" fill="var(--mask)"/>
+  <rect x="1156" y="342" width="358" height="30" rx="4" class="hl"/>
+
+  <!-- title -->
+  <text x="60" y="58" class="fg" font-size="32" font-weight="700">LSM-Tree 架构：WAL、MemTable 与分层 SSTable</text>
+  <text x="60" y="94" class="fgm" font-size="15">写入先记 WAL 再进 MemTable，刷盘成 SSTable，后台 Leveled Compaction；读取从 MemTable 逐层向下</text>
+
+  <!-- left panel -->
+  <text x="70" y="150" class="fg" font-size="15" font-weight="700">写入路径：先日志，再内存，后合并</text>
+  <text x="86" y="198" class="fg" font-size="14" font-weight="700">① WAL 先写</text>
+  <text x="86" y="224" class="fgm" font-size="11.5">每条写入先记 WAL，再进 MemTable；</text>
+  <text x="86" y="246" class="fgm" font-size="11.5">刷盘后清除对应 WAL 记录。</text>
+
+  <text x="86" y="333" class="fg" font-size="14" font-weight="700">② MemTable 切换原子</text>
+  <text x="86" y="359" class="fgm" font-size="11.5">满了先建新 MemTable 承接写入，</text>
+  <text x="86" y="381" class="fgm" font-size="11.5">旧表在一瞬间指针替换后刷盘。</text>
+
+  <text x="86" y="468" class="fg" font-size="14" font-weight="700">③ 删除 = 墓碑</text>
+  <text x="86" y="494" class="fgm" font-size="11.5">删除写入墓碑标记；</text>
+  <text x="86" y="516" class="fgm" font-size="11.5">Compaction 遇到墓碑才真正删除。</text>
+
+  <text x="86" y="603" class="fg" font-size="14" font-weight="700">④ Compaction 后台合并</text>
+  <text x="86" y="629" class="fgm" font-size="11.5">合并多层 SSTable 成更少、更大的文件，</text>
+  <text x="86" y="651" class="fgm" font-size="11.5">消除重复 key 和删除标记。</text>
+
+  <text x="86" y="738" class="fg" font-size="14" font-weight="700">⑤ 写快读慢</text>
+  <text x="86" y="764" class="fgm" font-size="11.5">顺序写换吞吐；</text>
+  <text x="86" y="786" class="fgm" font-size="11.5">Compaction 让读也“够快”。</text>
+
+  <!-- central labels -->
+  <text x="780" y="157" class="fg" font-size="16" font-weight="700" text-anchor="middle">写入请求</text>
+  <text x="780" y="242" class="fg" font-size="14" font-weight="700" text-anchor="middle">WriteAheadLog（WAL）</text>
+  <text x="780" y="262" class="fgm" font-size="11" text-anchor="middle">顺序追加 · 保证持久性</text>
+  <text x="780" y="343" class="fg" font-size="14" font-weight="700" text-anchor="middle">MemTable（Active）</text>
+  <text x="780" y="363" class="fgm" font-size="11" text-anchor="middle">跳表 · 内存排序</text>
+  <text x="780" y="447" class="fg" font-size="14" font-weight="700" text-anchor="middle">MemTable（Immutable）</text>
+  <text x="780" y="467" class="fgm" font-size="11" text-anchor="middle">变成 Immutable，等待刷盘</text>
+
+  <text x="540" y="550" class="fg" font-size="14" font-weight="700">Level 0</text>
+  <text x="540" y="570" class="fgm" font-size="11">key 范围可能重叠</text>
+  <text x="540" y="654" class="fg" font-size="14" font-weight="700">Level 1</text>
+  <text x="540" y="674" class="fgm" font-size="11">key 范围不重叠</text>
+  <text x="540" y="758" class="fg" font-size="14" font-weight="700">Level 2+</text>
+  <text x="540" y="778" class="fgm" font-size="11">容量 x10 递增</text>
+
+  <text x="844" y="562" class="fgm" font-size="10" text-anchor="middle">SST</text>
+  <text x="899" y="562" class="fgm" font-size="10" text-anchor="middle">SST</text>
+  <text x="954" y="562" class="fgm" font-size="10" text-anchor="middle">SST</text>
+  <text x="1009" y="562" class="fgm" font-size="10" text-anchor="middle">SST</text>
+  <text x="899" y="666" class="fgm" font-size="10" text-anchor="middle">SST</text>
+  <text x="954" y="666" class="fgm" font-size="10" text-anchor="middle">SST</text>
+  <text x="1009" y="666" class="fgm" font-size="10" text-anchor="middle">SST</text>
+
+  <!-- compaction labels -->
+  <text x="780" y="404" class="fg" font-size="12" font-weight="600" text-anchor="middle">达到阈值</text>
+  <text x="780" y="509" class="fg" font-size="12" font-weight="600" text-anchor="middle">后台刷盘</text>
+  <text x="780" y="613" class="fg" font-size="12" font-weight="600" text-anchor="middle">Leveled Compaction</text>
+  <text x="780" y="717" class="fg" font-size="12" font-weight="600" text-anchor="middle">Leveled Compaction</text>
+
+  <!-- read path label -->
+  <text x="1075" y="304" class="fblue" font-size="11" font-weight="600" text-anchor="middle">读取路径</text>
+
+  <!-- right panel text -->
+  <text x="1140" y="150" class="fg" font-size="15" font-weight="700">SSTable 与读取路径</text>
+  <text x="1156" y="196" class="fg" font-size="14" font-weight="700">SSTable 文件结构</text>
+  <text x="1300" y="196" class="fgm" font-size="11">不可变 · 有序 · 带稀疏索引</text>
+  <text x="1170" y="254" class="fg" font-size="11">Data Block 1 / 2 / 3（key-value）</text>
+  <text x="1170" y="292" class="fg" font-size="11">Index Block（稀疏索引）</text>
+  <text x="1170" y="327" class="fg" font-size="11">Footer（固定 48B）</text>
+  <text x="1170" y="362" class="fg" font-size="11">Bloom Filter（快速否定）</text>
+
+  <text x="1156" y="426" class="fg" font-size="14" font-weight="700">读取顺序（从新到旧）</text>
+  <text x="1156" y="452" class="fgm" font-size="11.5">① Bloom Filter：不存在则跳过整个 SSTable</text>
+  <text x="1156" y="474" class="fgm" font-size="11.5">② 稀疏索引：定位 Data Block 偏移</text>
+  <text x="1156" y="496" class="fgm" font-size="11.5">③ Data Block 内二分 / 线性查找 key</text>
+  <text x="1156" y="522" class="fblue" font-size="11">MemTable → Level 0 → Level 1 → Level 2+ ...</text>
+
+  <text x="1156" y="606" class="fg" font-size="14" font-weight="700">Bloom Filter</text>
+  <text x="1156" y="630" class="fgm" font-size="11.5">查询“不存在”：100% 准确</text>
+  <text x="1156" y="652" class="fgm" font-size="11.5">查询“可能存在”：可配置误报率（通常 1%）</text>
+  <text x="1156" y="674" class="fgm" font-size="11.5">RocksDB 默认给每个 SSTable 附加</text>
+
+  <text x="1156" y="731" class="fg" font-size="14" font-weight="700">为什么需要 Bloom Filter</text>
+  <text x="1156" y="755" class="fgm" font-size="11.5">最慢的查询是确认一个 key 不存在：</text>
+  <text x="1156" y="777" class="fgm" font-size="11.5">要逐层翻遍所有 SSTable 才能排除。</text>
+
+  <!-- footer legend -->
+  <line x1="60" y1="856" x2="92" y2="856" class="line-muted"/>
+  <text x="100" y="860" class="fgm" font-size="12">写入 / 刷盘</text>
+  <line x1="220" y1="856" x2="252" y2="856" class="line-blue"/>
+  <text x="260" y="860" class="fgm" font-size="12">读取路径</text>
+  <text x="370" y="860" class="fgm" font-size="12">向下箭头 = Leveled Compaction</text>
+  <text x="640" y="860" class="fgm" font-size="12">每层 SSTable 均有 Bloom Filter，可快速否定不存在的 key</text>
+</svg>

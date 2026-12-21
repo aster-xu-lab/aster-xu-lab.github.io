@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="Spring AI RAG 架构图：离线建库链（FAQ 文档→切块→Embedding→写入 faq_chunks）与在线问答链（用户问题→Embedding→语义检索 TopN→拼进 Prompt→LLM 回答）共用同一个 pgvector 存储，TopN 候选在拼进 Prompt 处拼成资料交给 LLM">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', 'Noto Sans Mono', 'PingFang SC', monospace; }
+    .title { font-size: 26px; font-weight: 700; fill: var(--text); }
+    .sub { font-size: 13px; fill: var(--text-muted); }
+    .region { font-size: 12px; font-weight: 700; }
+    .region-note { font-size: 11px; fill: var(--text-muted); }
+    .box-title { font-size: 12.5px; font-weight: 700; fill: var(--text); }
+    .box-sub { font-size: 10px; fill: var(--text-muted); }
+    .box-sub2 { font-size: 9.5px; fill: var(--text-muted); }
+    .lane-label { font-size: 9.5px; fill: var(--text-muted); }
+    .store-title { font-size: 13px; font-weight: 700; fill: var(--text); }
+    .store-line { font-size: 10px; fill: var(--text-muted); }
+    .card-title { font-size: 12.5px; font-weight: 700; }
+    .card-line { font-size: 10.5px; fill: var(--text-muted); }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--arrow)"/>
+    </marker>
+    <marker id="arrow-hl" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-highlight-stroke)"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="52" class="title">Spring AI RAG 实战：离线建库链与在线问答链，共用 pgvector</text>
+  <text x="60" y="82" class="sub">RAG = 离线建库（切块 → 向量化 → 存库）+ 在线问答（检索 → 拼 prompt → 回答），两条链共用 pgvector</text>
+
+  <!-- region boundaries -->
+  <rect x="50" y="108" width="1500" height="152" rx="12" fill="none" stroke="var(--color-secondary-stroke)" stroke-width="1" stroke-dasharray="8,4"/>
+  <text x="68" y="131" class="region" fill="var(--text)">离线（建库）</text>
+  <text x="1532" y="131" class="region-note" text-anchor="end">前提：建库和检索必须用同一个 Embedding 模型</text>
+
+  <rect x="50" y="470" width="1500" height="200" rx="12" fill="none" stroke="var(--color-primary-stroke)" stroke-width="1" stroke-dasharray="8,4"/>
+  <text x="68" y="493" class="region" fill="var(--text)">在线（问答）</text>
+  <text x="1532" y="493" class="region-note" text-anchor="end">成本的两个旋钮：TopN 与 chunk 大小</text>
+
+  <!-- offline lane arrows -->
+  <line x1="270" y1="198" x2="316" y2="198" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="530" y1="198" x2="576" y2="198" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="800" y1="198" x2="846" y2="198" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- online lane arrows -->
+  <line x1="270" y1="582" x2="316" y2="582" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="530" y1="582" x2="576" y2="582" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="800" y1="582" x2="846" y2="582" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="1090" y1="582" x2="1136" y2="582" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- store connections -->
+  <line x1="970" y1="238" x2="970" y2="328" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="984" y="288" class="mono box-sub2">INSERT INTO faq_chunks</text>
+
+  <line x1="650" y1="436" x2="650" y2="536" stroke="var(--arrow)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="636" y="480" class="mono box-sub2" text-anchor="end">ORDER BY embedding &lt;=&gt; ?</text>
+  <text x="636" y="496" class="mono box-sub2" text-anchor="end">LIMIT 5</text>
+
+  <line x1="740" y1="536" x2="740" y2="436" stroke="var(--arrow)" stroke-width="1.5" stroke-dasharray="6,4" marker-end="url(#arrow)"/>
+  <text x="754" y="480" class="lane-label">TopN 候选（返回）</text>
+  <text x="754" y="496" class="mono lane-label">id / content / similarity</text>
+
+  <line x1="970" y1="738" x2="970" y2="626" stroke="var(--color-highlight-stroke)" stroke-width="1.5" marker-end="url(#arrow-hl)"/>
+
+  <!-- masks -->
+  <rect x="70" y="158" width="200" height="80" rx="8" fill="var(--mask)"/>
+  <rect x="320" y="158" width="210" height="80" rx="8" fill="var(--mask)"/>
+  <rect x="580" y="158" width="220" height="80" rx="8" fill="var(--mask)"/>
+  <rect x="850" y="158" width="240" height="80" rx="8" fill="var(--mask)"/>
+
+  <rect x="70" y="540" width="200" height="84" rx="8" fill="var(--mask)"/>
+  <rect x="320" y="540" width="210" height="84" rx="8" fill="var(--mask)"/>
+  <rect x="580" y="540" width="220" height="84" rx="8" fill="var(--mask)"/>
+  <rect x="850" y="540" width="240" height="84" rx="8" fill="var(--mask)"/>
+  <rect x="1140" y="540" width="200" height="84" rx="8" fill="var(--mask)"/>
+
+  <rect x="50" y="740" width="760" height="118" rx="10" fill="var(--mask)"/>
+  <rect x="850" y="740" width="700" height="118" rx="10" fill="var(--mask)"/>
+
+  <!-- offline boxes -->
+  <rect x="70" y="158" width="200" height="80" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="170" y="186" class="box-title" text-anchor="middle">FAQ 文档</text>
+  <text x="170" y="207" class="box-sub" text-anchor="middle">运维问题、业务规则、操作手册</text>
+  <text x="170" y="223" class="box-sub2" text-anchor="middle">几百条塞不下上下文窗口</text>
+
+  <rect x="320" y="158" width="210" height="80" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="425" y="186" class="box-title" text-anchor="middle">切块</text>
+  <text x="425" y="207" class="box-sub" text-anchor="middle">问题 + 答案 = 一个天然块</text>
+  <text x="425" y="223" class="box-sub2" text-anchor="middle">长文档按标题/段落切</text>
+
+  <rect x="580" y="158" width="220" height="80" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="690" y="186" class="box-title" text-anchor="middle">Embedding 模型</text>
+  <text x="690" y="205" class="mono box-sub2" text-anchor="middle">embeddingModel.embed(text)</text>
+  <text x="690" y="223" class="box-sub2" text-anchor="middle">维度必须和模型一致</text>
+
+  <rect x="850" y="158" width="240" height="80" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="970" y="186" class="box-title" text-anchor="middle">写入 faq_chunks</text>
+  <text x="970" y="205" class="mono box-sub2" text-anchor="middle">new PGvector(vector)</text>
+  <text x="970" y="223" class="box-sub2" text-anchor="middle">JdbcTemplate 示意写法</text>
+
+  <!-- shared store -->
+  <text x="340" y="318" class="region" fill="var(--text)">共用存储：离线写入 · 在线检索</text>
+  <rect x="340" y="330" width="1010" height="104" rx="10" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="364" y="364" class="store-title">pgvector（PostgreSQL 插件）</text>
+  <text x="1326" y="364" class="mono store-line" text-anchor="end">余弦距离 &lt;=&gt;</text>
+  <text x="364" y="390" class="mono store-line">faq_chunks：id BIGSERIAL · content TEXT · category TEXT · embedding vector(1536)</text>
+  <text x="364" y="412" class="mono store-line">CREATE INDEX ON faq_chunks USING hnsw (embedding vector_cosine_ops)</text>
+
+  <!-- online boxes -->
+  <rect x="70" y="540" width="200" height="84" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="170" y="568" class="box-title" text-anchor="middle">用户问题</text>
+  <text x="170" y="589" class="box-sub" text-anchor="middle">员工用自然语言提问</text>
+  <text x="170" y="606" class="box-sub2" text-anchor="middle">answer(question)</text>
+
+  <rect x="320" y="540" width="210" height="84" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="425" y="568" class="box-title" text-anchor="middle">Embedding 模型</text>
+  <text x="425" y="587" class="mono box-sub2" text-anchor="middle">embeddingModel.embed(question)</text>
+  <text x="425" y="606" class="box-sub2" text-anchor="middle">必须与建库同一模型</text>
+
+  <rect x="580" y="540" width="220" height="84" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="690" y="568" class="box-title" text-anchor="middle">语义检索 TopN</text>
+  <text x="690" y="587" class="mono box-sub2" text-anchor="middle">1 - (embedding &lt;=&gt; ?)</text>
+  <text x="690" y="606" class="box-sub2" text-anchor="middle">LIMIT 5（TopN 写在配置里）</text>
+
+  <rect x="850" y="540" width="240" height="84" rx="8" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="2"/>
+  <text x="970" y="568" class="box-title" text-anchor="middle">拼进 Prompt</text>
+  <text x="970" y="589" class="box-sub" text-anchor="middle">TopN 拼成资料 + 问题</text>
+  <text x="970" y="608" class="box-sub2" text-anchor="middle">TopN 注入点：[FAQ-id] content</text>
+
+  <rect x="1140" y="540" width="200" height="84" rx="8" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="1240" y="568" class="box-title" text-anchor="middle">LLM 回答</text>
+  <text x="1240" y="587" class="mono box-sub2" text-anchor="middle">chatModel.call(prompt)</text>
+  <text x="1240" y="606" class="box-sub2" text-anchor="middle">只根据资料回答</text>
+
+  <!-- bottom notes -->
+  <rect x="50" y="740" width="760" height="118" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="70" y="764" class="card-title" fill="var(--text)">幻觉控制与降级</text>
+  <text x="70" y="788" class="card-line">① 相似度低于阈值：返回「没有找到相关信息，建议搜索关键词或联系运维」</text>
+  <text x="70" y="808" class="card-line">② LLM 异常或超时：降级返回 TopN 原文，标注「未经过模型总结」</text>
+  <text x="70" y="828" class="card-line">③ 换 Embedding 模型 = 全部重算向量，否则检索结果全乱</text>
+  <text x="70" y="848" class="card-line">④ 权限过滤写进检索 SQL，不能先召回再在应用层删</text>
+
+  <rect x="850" y="740" width="700" height="118" rx="10" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="870" y="764" class="card-title" fill="var(--color-highlight-stroke)">TopN 拼进 Prompt 的位置</text>
+  <text x="870" y="788" class="mono card-line">你是内部知识助手。请只根据下面提供的资料回答问题。</text>
+  <text x="870" y="808" class="mono card-line">资料：%s　← TopN 的 [FAQ-id] content 依次拼接</text>
+  <text x="870" y="828" class="mono card-line">问题：%s</text>
+  <text x="870" y="848" class="mono card-line">资料里没有 → 明确说「没有找到相关信息」</text>
+</svg>

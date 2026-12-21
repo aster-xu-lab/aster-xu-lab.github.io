@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="反向索引的取舍：不是每个维度都建表">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', sans-serif; }
+    .fg { fill: var(--text); }
+    .fgm { fill: var(--text-muted); }
+    .fp { fill: var(--color-primary-stroke); }
+    .fs { fill: var(--color-secondary-stroke); }
+    .fa { fill: var(--color-accent-stroke); }
+    .fh { fill: var(--color-highlight-stroke); }
+    .box-p { fill: var(--color-primary-fill); stroke: var(--color-primary-stroke); stroke-width: 1.6; }
+    .box-s { fill: var(--color-secondary-fill); stroke: var(--color-secondary-stroke); stroke-width: 1.6; }
+    .box-a { fill: var(--color-accent-fill); stroke: var(--color-accent-stroke); stroke-width: 1.6; }
+    .box-n { fill: var(--color-neutral-fill); stroke: var(--color-neutral-stroke); stroke-width: 1.4; }
+    .div { stroke: var(--text-muted); stroke-width: 1.5; }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+  </defs>
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="58" class="fg" font-size="32" font-weight="700">反向索引的取舍：不是每个维度都建表</text>
+  <text x="60" y="94" class="fgm" font-size="16">能用 ES/Doris 解决的维度，就不在 MySQL 侧建反向索引表</text>
+  <line x1="60" y1="112" x2="1540" y2="112" class="div"/>
+
+  <rect x="50" y="140" width="480" height="230" rx="10" fill="var(--mask)"/>
+  <rect x="50" y="140" width="480" height="230" rx="10" class="box-a"/>
+  <text x="290" y="188" class="fa" font-size="20" font-weight="700" text-anchor="middle">招 1：只建最高频维度</text>
+  <text x="290" y="236" class="fg" font-size="15" text-anchor="middle">order_no 详情，毫秒级</text>
+  <text x="290" y="272" class="fgm" font-size="14" text-anchor="middle">值得一张反向索引表</text>
+  <text x="290" y="308" class="fgm" font-size="14" text-anchor="middle">其余维度交给 Doris</text>
+
+  <rect x="560" y="140" width="480" height="230" rx="10" fill="var(--mask)"/>
+  <rect x="560" y="140" width="480" height="230" rx="10" class="box-p"/>
+  <text x="800" y="188" class="fp" font-size="20" font-weight="700" text-anchor="middle">招 2：冗余列 + 联合索引</text>
+  <text x="800" y="236" class="fg" font-size="15" text-anchor="middle">主表加 user_id 列</text>
+  <text x="800" y="272" class="fgm" font-size="14" text-anchor="middle">月表建（user_id, time）</text>
+  <text x="800" y="308" class="fgm" font-size="14" text-anchor="middle">省一张表 + 一条写逻辑</text>
+
+  <rect x="1070" y="140" width="480" height="230" rx="10" fill="var(--mask)"/>
+  <rect x="1070" y="140" width="480" height="230" rx="10" class="box-s"/>
+  <text x="1310" y="188" class="fs" font-size="20" font-weight="700" text-anchor="middle">招 3：极端情况上 ES/Doris</text>
+  <text x="1310" y="236" class="fg" font-size="15" text-anchor="middle">我的订单走宽表</text>
+  <text x="1310" y="272" class="fgm" font-size="14" text-anchor="middle">订单详情回 MySQL</text>
+  <text x="1310" y="308" class="fgm" font-size="14" text-anchor="middle">免去 user_id 反向索引</text>
+
+  <text x="60" y="420" class="fg" font-size="20" font-weight="700">到底建几张表？</text>
+
+  <rect x="50" y="448" width="480" height="120" rx="10" fill="var(--mask)"/>
+  <rect x="50" y="448" width="480" height="120" rx="10" class="box-s"/>
+  <text x="290" y="496" class="fs" font-size="18" font-weight="700" text-anchor="middle">order_no（详情）</text>
+  <text x="290" y="530" class="fgm" font-size="14" text-anchor="middle">建：最高频，精准路由</text>
+
+  <rect x="560" y="448" width="480" height="120" rx="10" fill="var(--mask)"/>
+  <rect x="560" y="448" width="480" height="120" rx="10" class="box-n"/>
+  <text x="800" y="496" class="fg" font-size="18" font-weight="700" text-anchor="middle">user_id（我的订单）</text>
+  <text x="800" y="530" class="fgm" font-size="14" text-anchor="middle">不建：冗余列 / 宽表</text>
+
+  <rect x="1070" y="448" width="480" height="120" rx="10" fill="var(--mask)"/>
+  <rect x="1070" y="448" width="480" height="120" rx="10" class="box-n"/>
+  <text x="1310" y="496" class="fg" font-size="18" font-weight="700" text-anchor="middle">平台 / 状态 / 时间</text>
+  <text x="1310" y="530" class="fgm" font-size="14" text-anchor="middle">不建：Doris 兜底</text>
+
+  <line x1="60" y1="604" x2="1540" y2="604" class="div"/>
+  <text x="60" y="656" class="fh" font-size="16" font-weight="600">C 端：高并发、低延迟 → MySQL 分片 / 宽表，浅分页或游标。</text>
+  <text x="60" y="700" class="fs" font-size="16" font-weight="600">B 端：复杂筛选、深分页 → Doris / ES 宽表，不裸查 MySQL。</text>
+  <text x="60" y="744" class="fa" font-size="16" font-weight="600">核心：表不多、写不冗余、查询不广播。</text>
+</svg>

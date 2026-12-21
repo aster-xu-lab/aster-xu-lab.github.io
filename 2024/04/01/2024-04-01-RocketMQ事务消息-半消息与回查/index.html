@@ -30,13 +30,13 @@
 <meta property="og:site_name" content="AsterXu Lab">
 <meta property="og:description" content="RocketMQ 如何用半消息和事务回查决定消息何时可见，以及事务结果未知、回查超限和下游重复消费怎么处理。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/20617022d7ce51e216d1dc1b3ef70471.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/catalog/rocketmq-tx.light.svg">
 <meta property="article:published_time" content="2024-04-01T15:51:33.000Z">
 <meta property="article:modified_time" content="2026-11-30T07:21:03.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="消息队列">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/20617022d7ce51e216d1dc1b3ef70471.png">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/images/diagrams/catalog/rocketmq-tx.light.svg">
   
   
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"RocketMQ 事务消息：半消息、本地事务与回查","datePublished":"2024-04-01T15:51:33.000Z","dateModified":"2026-11-30T07:21:03.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/04/01/2024-04-01-RocketMQ%E4%BA%8B%E5%8A%A1%E6%B6%88%E6%81%AF-%E5%8D%8A%E6%B6%88%E6%81%AF%E4%B8%8E%E5%9B%9E%E6%9F%A5/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"RocketMQ 如何用半消息和事务回查决定消息何时可见，以及事务结果未知、回查超限和下游重复消费怎么处理。","inLanguage":"zh-CN"}</script>
@@ -685,7 +685,7 @@
 <h2 id="二、事务消息：半消息-回查"><a href="#二、事务消息：半消息-回查" class="headerlink" title="二、事务消息：半消息 + 回查"></a>二、事务消息：半消息 + 回查</h2><p>核心思路是”<strong>先把消息寄存起来，等本地事务的结果出来再决定放行还是销毁</strong>“。完整流程：</p>
 <figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs dart">①  <span class="hljs-title class_">Producer</span> 发<span class="hljs-string">&quot;半消息&quot;</span>（half message）──▶ <span class="hljs-title class_">Broker</span><br>    半消息暂存，消费者此刻看不到它<br>②  <span class="hljs-title class_">Producer</span> 收到半消息 ACK 后，执行本地事务（如扣库存、改订单状态）<br>③  本地事务成功 → 发 <span class="hljs-title class_">Commit</span>  → 半消息转正，消费者可见<br>    本地事务失败 → 发 <span class="hljs-title class_">Rollback</span> → 半消息销毁，消费者永远看不到<br>④  兜底：<span class="hljs-title class_">Producer</span> 发完半消息就宕机/超时没回 <span class="hljs-title class_">Commit</span>，<br>    <span class="hljs-title class_">Broker</span> 定时<span class="hljs-string">&quot;回查&quot;</span> <span class="hljs-title class_">Producer</span>，询问本地事务结果，再决定 <span class="hljs-title class_">Commit</span> 还是 <span class="hljs-title class_">Rollback</span><br></code></pre></td></tr></table></figure>
 
-<p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/20617022d7ce51e216d1dc1b3ef70471.png#pic_center" alt="RocketMQ 事务消息：半消息、本地事务与回查" width="1600" height="900"></p>
+<p><img loading="lazy" decoding="async" src="/images/diagrams/catalog/rocketmq-tx.light.svg" alt="RocketMQ 事务消息：半消息、本地事务与回查" width="1600" height="900"></p>
 <p>几个关键点：</p>
 <ul>
 <li><strong>半消息对消费者不可见</strong>——避免”消息到了，业务还没提交”的幽灵消息问题；</li>

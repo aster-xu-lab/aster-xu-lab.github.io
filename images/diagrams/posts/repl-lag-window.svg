@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="复制延迟：最终一致性下的不一致窗口">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', sans-serif; }
+    .fg { fill: var(--text); }
+    .fgm { fill: var(--text-muted); }
+    .fa { fill: var(--color-accent-stroke); }
+    .falert { fill: var(--color-alert-stroke); }
+    .fs { fill: var(--color-secondary-stroke); }
+    .box-a { fill: var(--color-accent-fill); stroke: var(--color-accent-stroke); stroke-width: 1.6; }
+    .box-r { fill: var(--color-alert-fill); stroke: var(--color-alert-stroke); stroke-width: 1.6; }
+    .card { fill: var(--color-neutral-fill); stroke: var(--color-neutral-stroke); stroke-width: 1.4; }
+    .dash { fill: none; stroke: var(--arrow); stroke-width: 2; stroke-dasharray: 8,5; }
+    .axis { fill: none; stroke: var(--text-muted); stroke-width: 2; }
+    .mk { fill: var(--arrow); }
+    .dot-a { fill: var(--color-accent-stroke); }
+    .dot-r { fill: var(--color-alert-stroke); }
+    .dot-s { fill: var(--color-secondary-stroke); }
+    .rule { stroke: var(--text-muted); stroke-width: 1.2; }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" class="mk"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="62" class="fg" font-size="32" font-weight="700">复制延迟：最终一致性下的不一致窗口</text>
+  <text x="60" y="98" class="fgm" font-size="16">写入主库后，从库需要时间追赶；这段窗口就是用户看到旧值的地方</text>
+  <line x1="60" y1="118" x2="1540" y2="118" class="rule"/>
+
+  <rect x="80" y="160" width="340" height="110" rx="12" fill="var(--mask)"/>
+  <rect x="80" y="160" width="340" height="110" rx="12" class="box-a"/>
+  <text x="250" y="206" class="fg" font-size="20" font-weight="700" text-anchor="middle">主库 Master</text>
+  <text x="250" y="238" class="fgm" font-size="16" text-anchor="middle">status = PAID</text>
+
+  <line x1="420" y1="215" x2="1168" y2="215" class="dash" marker-end="url(#arrow)"/>
+  <text x="800" y="198" class="fgm" font-size="15" text-anchor="middle">binlog 异步复制 · 延迟 1.2s</text>
+
+  <rect x="1180" y="160" width="340" height="110" rx="12" fill="var(--mask)"/>
+  <rect x="1180" y="160" width="340" height="110" rx="12" class="box-r"/>
+  <text x="1350" y="206" class="fg" font-size="20" font-weight="700" text-anchor="middle">从库 Slave</text>
+  <text x="1350" y="238" class="falert" font-size="16" text-anchor="middle">status = UNPAID（延迟）</text>
+
+  <!-- timeline -->
+  <line x1="120" y1="360" x2="1480" y2="360" class="axis"/>
+  <circle cx="250" cy="360" r="10" class="dot-a"/>
+  <text x="250" y="330" class="fa" font-size="15" font-weight="700" text-anchor="middle">T1 写入主库 PAID</text>
+  <circle cx="800" cy="360" r="10" class="dot-r"/>
+  <text x="800" y="400" class="falert" font-size="15" font-weight="700" text-anchor="middle">T2 读从库 → UNPAID</text>
+  <circle cx="1350" cy="360" r="10" class="dot-s"/>
+  <text x="1350" y="330" class="fs" font-size="15" font-weight="700" text-anchor="middle">T3 复制追上 → PAID</text>
+
+  <text x="60" y="470" class="fg" font-size="20" font-weight="700">三种收敛手段</text>
+
+  <rect x="60" y="496" width="470" height="180" rx="12" fill="var(--mask)"/>
+  <rect x="60" y="496" width="470" height="180" rx="12" class="card"/>
+  <text x="295" y="546" class="fg" font-size="20" font-weight="700" text-anchor="middle">读主库</text>
+  <text x="295" y="586" class="fgm" font-size="15" text-anchor="middle">写入后 N 秒内读主</text>
+  <text x="295" y="618" class="fgm" font-size="15" text-anchor="middle">最直接，但主库压力大</text>
+
+  <rect x="565" y="496" width="470" height="180" rx="12" fill="var(--mask)"/>
+  <rect x="565" y="496" width="470" height="180" rx="12" class="card"/>
+  <text x="800" y="546" class="fg" font-size="20" font-weight="700" text-anchor="middle">客户端时间戳</text>
+  <text x="800" y="586" class="fgm" font-size="15" text-anchor="middle">记最后写入时间</text>
+  <text x="800" y="618" class="fgm" font-size="15" text-anchor="middle">选跟得上的副本</text>
+
+  <rect x="1070" y="496" width="470" height="180" rx="12" fill="var(--mask)"/>
+  <rect x="1070" y="496" width="470" height="180" rx="12" class="card"/>
+  <text x="1305" y="546" class="fg" font-size="20" font-weight="700" text-anchor="middle">中心化版本号</text>
+  <text x="1305" y="586" class="fgm" font-size="15" text-anchor="middle">LSN / 版本号比较</text>
+  <text x="1305" y="618" class="fgm" font-size="15" text-anchor="middle">副本够新才读</text>
+
+  <text x="60" y="760" class="fgm" font-size="16">最终一致性不是 bug，是物理约束；能做的是缩小窗口，而不是消灭它。</text>
+</svg>

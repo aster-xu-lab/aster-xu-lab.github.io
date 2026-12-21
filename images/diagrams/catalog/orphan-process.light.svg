@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="桌面应用孤儿进程的竞态时序：应用启动后 JVM 约 2 秒拉起 Chromium，平台 session 要到 10 到 20 秒才打开；用户在 10 秒前关窗时清理逻辑的 Chromium 路径缓存仍为空，kill 被跳过，Chromium 留在后台">
+  <style>
+    :root {
+    --bg: #FFFFFF;
+    --bg-grid: #FFFFFF;
+    --mask: #FFFFFF;
+    --text: #181D26;
+    --text-muted: #5A6473;
+    --arrow: #5A6473;
+    --color-primary-fill: #E8F1FF;
+    --color-primary-stroke: #1B61C9;
+    --color-secondary-fill: #E4F7EF;
+    --color-secondary-stroke: #0F7A5A;
+    --color-tertiary-fill: #F0EBFF;
+    --color-tertiary-stroke: #6B3FD4;
+    --color-accent-fill: #FFF4DE;
+    --color-accent-stroke: #8A5A00;
+    --color-alert-fill: #FDE8EF;
+    --color-alert-stroke: #B02A55;
+    --color-connector-fill: #E3F6FD;
+    --color-connector-stroke: #0A6E93;
+    --color-neutral-fill: #F8FAFC;
+    --color-neutral-stroke: #677287;
+    --color-highlight-fill: #E6F0FF;
+    --color-highlight-stroke: #1B61C9;
+}
+    text { font-family: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', 'SF Mono', 'Cascadia Code', 'Noto Sans Mono', monospace; }
+    .title { font-size: 26px; font-weight: 700; fill: var(--text); }
+    .sub { font-size: 13px; fill: var(--text-muted); }
+    .actor { font-size: 15px; font-weight: 700; fill: var(--text); }
+    .actor-sub { font-size: 9.5px; fill: var(--text-muted); }
+    .msg { font-size: 11.5px; fill: var(--text); }
+    .note { font-size: 10.5px; fill: var(--text); }
+    .note-t { font-size: 11px; font-weight: 700; fill: var(--text); }
+    .note-l { font-size: 9.5px; fill: var(--text-muted); }
+    .ruler { font-size: 11px; font-weight: 700; fill: var(--text-muted); }
+    .card-t { font-size: 12.5px; font-weight: 700; fill: var(--text); }
+    .card-l { font-size: 10.5px; fill: var(--text-muted); }
+    .lg { font-size: 11px; fill: var(--text-muted); }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--text-muted)"/>
+    </marker>
+    <marker id="arrow-alert" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-alert-stroke)"/>
+    </marker>
+    <marker id="arrow-conn" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-connector-stroke)"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="50" class="title">孤儿进程的时序窗口：应用退出先于 session 打开</text>
+  <text x="60" y="80" class="sub">应用启动 → JVM 起来 → 默认 context 开 Chromium（约 2s）→ 用户关窗（10s 前）；而平台 session 要到 10–20 秒才真正打开</text>
+
+  <!-- ================= 角色 ================= -->
+  <rect x="130" y="118" width="200" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="130" y="118" width="200" height="64" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.6"/>
+  <text x="230" y="146" class="actor" text-anchor="middle">用户</text>
+  <text x="230" y="165" class="actor-sub" text-anchor="middle">关闭主窗口的一方</text>
+
+  <rect x="420" y="118" width="200" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="420" y="118" width="200" height="64" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.6"/>
+  <text x="520" y="146" class="actor" text-anchor="middle">应用主进程</text>
+  <text x="520" y="165" class="actor-sub" text-anchor="middle">Electron 退出清理</text>
+
+  <rect x="700" y="118" width="200" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="700" y="118" width="200" height="64" rx="8" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.6"/>
+  <text x="800" y="146" class="actor" text-anchor="middle">JVM</text>
+  <text x="800" y="165" class="actor-sub" text-anchor="middle">Browser4 运行时</text>
+
+  <rect x="980" y="118" width="200" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="980" y="118" width="200" height="64" rx="8" fill="var(--color-connector-fill)" stroke="var(--color-connector-stroke)" stroke-width="1.6"/>
+  <text x="1080" y="146" class="actor" text-anchor="middle">Chromium</text>
+  <text x="1080" y="165" class="actor-sub" text-anchor="middle">默认 context</text>
+
+  <rect x="1260" y="118" width="200" height="64" rx="8" fill="var(--mask)"/>
+  <rect x="1260" y="118" width="200" height="64" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.6"/>
+  <text x="1360" y="146" class="actor" text-anchor="middle">平台 session</text>
+  <text x="1360" y="165" class="actor-sub" text-anchor="middle">10–20s 才真正打开</text>
+
+  <!-- ================= 生命线 ================= -->
+  <line x1="230" y1="182" x2="230" y2="728" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="4,5" opacity="0.55"/>
+  <line x1="520" y1="182" x2="520" y2="728" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="4,5" opacity="0.55"/>
+  <line x1="800" y1="182" x2="800" y2="728" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="4,5" opacity="0.55"/>
+  <line x1="1080" y1="182" x2="1080" y2="728" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="4,5" opacity="0.55"/>
+  <line x1="1360" y1="182" x2="1360" y2="728" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="4,5" opacity="0.55"/>
+
+  <!-- ================= 激活条 ================= -->
+  <rect x="225" y="214" width="10" height="12" rx="2" fill="var(--color-neutral-fill)" stroke="var(--text-muted)" stroke-width="0.8"/>
+  <rect x="225" y="470" width="10" height="12" rx="2" fill="var(--color-neutral-fill)" stroke="var(--text-muted)" stroke-width="0.8"/>
+  <rect x="515" y="214" width="10" height="372" rx="2" fill="var(--color-neutral-fill)" stroke="var(--text-muted)" stroke-width="0.8"/>
+  <rect x="795" y="262" width="10" height="96" rx="2" fill="var(--color-neutral-fill)" stroke="var(--text-muted)" stroke-width="0.8"/>
+  <rect x="1075" y="352" width="10" height="276" rx="2" fill="var(--color-neutral-fill)" stroke="var(--text-muted)" stroke-width="0.8"/>
+
+  <!-- ================= 时间标尺 ================= -->
+  <line x1="96" y1="182" x2="96" y2="728" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="2,4" opacity="0.7"/>
+  <line x1="88" y1="214" x2="104" y2="214" stroke="var(--text-muted)" stroke-width="1"/>
+  <text x="82" y="211" class="ruler" text-anchor="end">0s</text>
+  <line x1="88" y1="352" x2="104" y2="352" stroke="var(--text-muted)" stroke-width="1"/>
+  <text x="82" y="349" class="ruler" text-anchor="end">~2s</text>
+  <line x1="88" y1="470" x2="104" y2="470" stroke="var(--text-muted)" stroke-width="1"/>
+  <text x="82" y="467" class="ruler" text-anchor="end">≤10s</text>
+  <line x1="88" y1="665" x2="104" y2="665" stroke="var(--text-muted)" stroke-width="1"/>
+  <text x="82" y="662" class="ruler" text-anchor="end">10–20s</text>
+
+  <!-- ================= 消息 ================= -->
+  <!-- 1 启动应用 -->
+  <line x1="230" y1="214" x2="513" y2="214" stroke="var(--text-muted)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="372" y="206" class="msg" text-anchor="middle">启动应用（t0）</text>
+
+  <!-- 2 拉起 JVM -->
+  <line x1="525" y1="262" x2="793" y2="262" stroke="var(--text-muted)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="660" y="254" class="msg" text-anchor="middle">拉起 Browser4 运行时</text>
+
+  <!-- 3 JVM 起来（自调用） -->
+  <path d="M 800 290 L 840 290 L 840 315 L 803 315" fill="none" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <text x="848" y="308" class="note">JVM 起来</text>
+
+  <!-- 4 开 Chromium -->
+  <line x1="805" y1="352" x2="1073" y2="352" stroke="var(--color-connector-stroke)" stroke-width="1.6" marker-end="url(#arrow-conn)"/>
+  <text x="940" y="344" class="msg" text-anchor="middle">默认 context 开 Chromium（约 2s）</text>
+
+  <!-- 5 缓存逻辑注解 -->
+  <line x1="515" y1="404" x2="502" y2="404" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3,3"/>
+  <rect x="292" y="380" width="210" height="48" rx="6" fill="var(--mask)"/>
+  <rect x="292" y="380" width="210" height="48" rx="6" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.2" stroke-dasharray="5,3"/>
+  <text x="308" y="401" class="note-t">Chromium 路径缓存</text>
+  <text x="308" y="419" class="note-l">等到 session 打开才记录</text>
+
+  <!-- 6 用户关窗 -->
+  <line x1="230" y1="470" x2="513" y2="470" stroke="var(--text-muted)" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="372" y="462" class="msg" text-anchor="middle">关闭主窗口（10s 前）</text>
+
+  <!-- 7 退出清理 -->
+  <path d="M 520 498 L 560 498 L 560 523 L 523 523" fill="none" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <text x="568" y="516" class="note">退出清理：按缓存的 Chromium 路径杀残留</text>
+
+  <!-- 8 缓存为空 → kill 跳过 -->
+  <line x1="515" y1="552" x2="502" y2="552" stroke="var(--color-alert-stroke)" stroke-width="1" stroke-dasharray="3,3"/>
+  <rect x="262" y="530" width="240" height="44" rx="6" fill="var(--mask)"/>
+  <rect x="262" y="530" width="240" height="44" rx="6" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1.4"/>
+  <text x="382" y="551" class="note-t" text-anchor="middle">缓存还是空的</text>
+  <text x="382" y="568" class="note-l" text-anchor="middle">kill 被跳过</text>
+
+  <!-- 应用退出 -->
+  <line x1="512" y1="582" x2="528" y2="598" stroke="var(--color-alert-stroke)" stroke-width="2"/>
+  <line x1="528" y1="582" x2="512" y2="598" stroke="var(--color-alert-stroke)" stroke-width="2"/>
+  <text x="504" y="596" class="note-l" text-anchor="end">应用退出</text>
+
+  <!-- 9 Chromium 留在后台 -->
+  <path d="M 1080 608 L 1120 608 L 1120 633 L 1083 633" fill="none" stroke="var(--color-alert-stroke)" stroke-width="1.4" marker-end="url(#arrow-alert)"/>
+  <text x="1128" y="626" class="note" style="fill:var(--text);font-weight:700">留在后台（孤儿进程）</text>
+
+  <!-- 10 session 根本没打开 -->
+  <line x1="1352" y1="657" x2="1368" y2="673" stroke="var(--color-alert-stroke)" stroke-width="2"/>
+  <line x1="1368" y1="657" x2="1352" y2="673" stroke="var(--color-alert-stroke)" stroke-width="2"/>
+  <text x="1360" y="695" class="note" text-anchor="middle" style="fill:var(--text);font-weight:700">session 根本没打开</text>
+
+  <!-- ================= 底部结论 ================= -->
+  <rect x="60" y="744" width="490" height="86" rx="10" fill="var(--mask)"/>
+  <rect x="60" y="744" width="490" height="86" rx="10" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1.4"/>
+  <text x="84" y="770" class="card-t">根因：清理逻辑依赖了一个当时还不存在的状态</text>
+  <text x="84" y="793" class="card-l">缓存只等 session 打开时才写入；用户在 10s 前关窗，缓存始终为空，</text>
+  <text x="84" y="812" class="card-l">kill 被跳过，Chromium 留在后台。</text>
+
+  <rect x="570" y="744" width="470" height="86" rx="10" fill="var(--mask)"/>
+  <rect x="570" y="744" width="470" height="86" rx="10" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.4"/>
+  <text x="594" y="770" class="card-t">修法 1 · 缓存提前</text>
+  <text x="594" y="793" class="card-l">runtime 一解析出来就记下 Chromium 路径，</text>
+  <text x="594" y="812" class="card-l">不等 session 打开。</text>
+
+  <rect x="1060" y="744" width="480" height="86" rx="10" fill="var(--mask)"/>
+  <rect x="1060" y="744" width="480" height="86" rx="10" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.4"/>
+  <text x="1084" y="770" class="card-t">修法 2 · 同步兜底</text>
+  <text x="1084" y="793" class="card-l">缓存仍为空时，退出路径同步推导出随包 Chromium 目录；</text>
+  <text x="1084" y="812" class="card-l">杀进程按路径前缀匹配，传目录即可覆盖所有 revision。</text>
+
+  <!-- ================= 图例 ================= -->
+  <line x1="66" y1="866" x2="106" y2="866" stroke="var(--text-muted)" stroke-width="1.5"/>
+  <text x="116" y="870" class="lg">同步调用</text>
+  <path d="M 200 860 L 220 860 L 220 870 L 203 870" fill="none" stroke="var(--text-muted)" stroke-width="1.2"/>
+  <text x="230" y="870" class="lg">自身处理</text>
+  <line x1="320" y1="866" x2="360" y2="866" stroke="var(--color-alert-stroke)" stroke-width="1.6"/>
+  <text x="370" y="870" class="lg">失败 / 跳过</text>
+  <rect x="470" y="859" width="16" height="14" rx="2" fill="var(--color-neutral-fill)" stroke="var(--text-muted)" stroke-width="0.8"/>
+  <text x="492" y="870" class="lg">激活区间</text>
+  <text x="1540" y="870" class="lg" text-anchor="end">孤儿不是「杀不掉」，而是清理时依赖的状态还没就绪</text>
+</svg>

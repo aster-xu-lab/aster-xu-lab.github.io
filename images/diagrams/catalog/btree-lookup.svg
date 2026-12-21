@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="回表：二级索引 B+Tree 先查到主键 id，再回聚簇索引 B+Tree 按 id 定位整行，两颗树两次 IO">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--text-muted)"/>
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--color-accent-stroke)"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="80" y="70" fill="var(--text)" font-size="30" font-weight="700">回表：两颗 B+Tree 的两次查找</text>
+  <text x="80" y="104" fill="var(--text-muted)" font-size="15">二级索引查到主键 id → 拿 id 回聚簇索引再查一次 → 取出整行</text>
+
+  <!-- query bar -->
+  <rect x="80" y="124" width="1440" height="58" rx="10" fill="var(--mask)"/>
+  <rect x="80" y="124" width="1440" height="58" rx="10" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="100" y="147" fill="var(--text)" font-size="14">SELECT order_no, amount, create_time FROM t_order</text>
+  <text x="100" y="169" fill="var(--text)" font-size="14">WHERE merchant_id = 12345 AND status = 'PAID'</text>
+  <text x="1500" y="146" fill="var(--text-muted)" font-size="11" text-anchor="end">表 t_order · 主键 id</text>
+  <text x="1500" y="166" fill="var(--text-muted)" font-size="11" text-anchor="end">二级索引 idx_merchant_status(merchant_id, status)</text>
+
+  <!-- step 1 arrow into secondary index -->
+  <line x1="410" y1="182" x2="410" y2="248" stroke="var(--text-muted)" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="424" y="206" fill="var(--color-highlight-stroke)" font-size="13">①</text>
+
+  <!-- ===== left: secondary index B+Tree ===== -->
+  <text x="96" y="214" fill="var(--text)" font-size="15" font-weight="600">二级索引 B+Tree（第一次 IO）</text>
+  <text x="96" y="232" fill="var(--text-muted)" font-size="11">定位 (12345,'PAID') · 叶子存「索引列值 + 主键 id」</text>
+
+  <rect x="330" y="252" width="160" height="40" rx="8" fill="var(--mask)"/>
+  <rect x="330" y="252" width="160" height="40" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="410" y="277" fill="var(--text)" font-size="12" text-anchor="middle">根（索引页）</text>
+
+  <rect x="180" y="322" width="170" height="44" rx="8" fill="var(--mask)"/>
+  <rect x="180" y="322" width="170" height="44" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="265" y="349" fill="var(--text)" font-size="11" text-anchor="middle">键 10000 · 20000 · …</text>
+
+  <rect x="470" y="322" width="170" height="44" rx="8" fill="var(--mask)"/>
+  <rect x="470" y="322" width="170" height="44" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="555" y="349" fill="var(--text)" font-size="11" text-anchor="middle">键 30000 · 40000 · …</text>
+
+  <line x1="410" y1="292" x2="265" y2="320" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="410" y1="292" x2="555" y2="320" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="265" y1="366" x2="205" y2="418" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="265" y1="366" x2="425" y2="418" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="555" y1="366" x2="645" y2="418" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#arrow)"/>
+
+  <rect x="110" y="420" width="190" height="105" rx="8" fill="var(--mask)"/>
+  <rect x="110" y="420" width="190" height="105" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="124" y="440" fill="var(--text-muted)" font-size="10">叶子页</text>
+  <rect x="116" y="450" width="178" height="20" rx="4" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.2"/>
+  <text x="124" y="464" fill="var(--text)" font-size="10">(12345,'PAID') → id=5521</text>
+  <text x="124" y="487" fill="var(--text-muted)" font-size="10">(12345,'NEW') → id=5530</text>
+  <text x="124" y="508" fill="var(--text-muted)" font-size="10">(12346,'PAID') → id=6012</text>
+
+  <rect x="330" y="420" width="190" height="105" rx="8" fill="var(--mask)"/>
+  <rect x="330" y="420" width="190" height="105" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="344" y="440" fill="var(--text-muted)" font-size="10">叶子页</text>
+  <text x="344" y="464" fill="var(--text-muted)" font-size="10">(12347,'PAID') → id=6205</text>
+  <text x="344" y="487" fill="var(--text-muted)" font-size="10">(12347,'NEW') → id=6210</text>
+  <text x="344" y="508" fill="var(--text-muted)" font-size="10">(12348,'PAID') → id=6330</text>
+
+  <rect x="550" y="420" width="190" height="105" rx="8" fill="var(--mask)"/>
+  <rect x="550" y="420" width="190" height="105" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="564" y="440" fill="var(--text-muted)" font-size="10">叶子页</text>
+  <text x="564" y="464" fill="var(--text-muted)" font-size="10">(14001,'PAID') → id=7001</text>
+  <text x="564" y="487" fill="var(--text-muted)" font-size="10">(14001,'NEW') → id=7010</text>
+  <text x="564" y="508" fill="var(--text-muted)" font-size="10">(14002,'PAID') → id=7022</text>
+
+  <line x1="302" y1="545" x2="328" y2="545" stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <line x1="522" y1="545" x2="548" y2="545" stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+  <text x="425" y="540" fill="var(--text-muted)" font-size="10" text-anchor="middle">叶子双向链表 next/prev</text>
+
+  <!-- ===== right: clustered index B+Tree ===== -->
+  <text x="830" y="214" fill="var(--text)" font-size="15" font-weight="600">聚簇索引 B+Tree（第二次 IO）</text>
+  <text x="830" y="232" fill="var(--text-muted)" font-size="11">按主键 id 组织 · 叶子节点就是完整数据行</text>
+
+  <rect x="1110" y="252" width="160" height="40" rx="8" fill="var(--mask)"/>
+  <rect x="1110" y="252" width="160" height="40" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="1190" y="277" fill="var(--text)" font-size="12" text-anchor="middle">根（索引页）</text>
+
+  <rect x="925" y="322" width="170" height="44" rx="8" fill="var(--mask)"/>
+  <rect x="925" y="322" width="170" height="44" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="1010" y="349" fill="var(--text)" font-size="11" text-anchor="middle">键 3000 · 5000 · …</text>
+
+  <rect x="1245" y="322" width="170" height="44" rx="8" fill="var(--mask)"/>
+  <rect x="1245" y="322" width="170" height="44" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="1330" y="349" fill="var(--text)" font-size="11" text-anchor="middle">键 8000 · 9000 · …</text>
+
+  <line x1="1190" y1="292" x2="1010" y2="320" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="1190" y1="292" x2="1330" y2="320" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="1010" y1="366" x2="926" y2="418" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="1010" y1="366" x2="1170" y2="418" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#arrow)"/>
+  <line x1="1330" y1="366" x2="1406" y2="418" stroke="var(--text-muted)" stroke-width="1.3" marker-end="url(#arrow)"/>
+
+  <rect x="812" y="420" width="228" height="115" rx="8" fill="var(--mask)"/>
+  <rect x="812" y="420" width="228" height="115" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="822" y="440" fill="var(--text-muted)" font-size="11">数据页（整行）</text>
+  <text x="822" y="464" fill="var(--text-muted)" font-size="10">id=5510 · 12344 · PAID</text>
+  <text x="822" y="479" fill="var(--text-muted)" font-size="10">order_no=A1004 · amount=88.00</text>
+  <text x="822" y="504" fill="var(--text-muted)" font-size="10">id=5515 · 12343 · PAID</text>
+  <text x="822" y="519" fill="var(--text-muted)" font-size="10">order_no=A1001 · amount=66.00</text>
+
+  <rect x="1056" y="420" width="228" height="115" rx="8" fill="var(--mask)"/>
+  <rect x="1056" y="420" width="228" height="115" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="1066" y="440" fill="var(--text-muted)" font-size="11">数据页（整行）</text>
+  <text x="1066" y="464" fill="var(--text-muted)" font-size="10">id=5520 · 12344 · PAID</text>
+  <text x="1066" y="479" fill="var(--text-muted)" font-size="10">order_no=A1004 · amount=88.00</text>
+  <rect x="1062" y="490" width="216" height="38" rx="4" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.2"/>
+  <text x="1066" y="504" fill="var(--text)" font-size="10">id=5521 · 12345 · PAID</text>
+  <text x="1066" y="519" fill="var(--text)" font-size="10">order_no=A1007 · amount=120.00</text>
+
+  <rect x="1300" y="420" width="212" height="115" rx="8" fill="var(--mask)"/>
+  <rect x="1300" y="420" width="212" height="115" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="1310" y="440" fill="var(--text-muted)" font-size="11">数据页（整行）</text>
+  <text x="1310" y="464" fill="var(--text-muted)" font-size="10">id=5527 · 12348 · PAID</text>
+  <text x="1310" y="479" fill="var(--text-muted)" font-size="10">order_no=A1014 · amount=30.00</text>
+  <text x="1310" y="504" fill="var(--text-muted)" font-size="10">…</text>
+
+  <!-- ===== back-to-table path ===== -->
+  <path d="M 205 525 L 205 588 L 1170 588 L 1170 537" fill="none" stroke="var(--color-highlight-stroke)" stroke-width="2.5" marker-end="url(#arrow)"/>
+  <text x="690" y="581" fill="var(--text)" font-size="12" text-anchor="middle">③ 回表：按主键 id=5521 在聚簇索引再查一次（第二次树查找）</text>
+
+  <!-- ===== bottom cards ===== -->
+  <rect x="80" y="610" width="690" height="128" rx="10" fill="var(--mask)"/>
+  <rect x="80" y="610" width="690" height="128" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="100" y="636" fill="var(--text)" font-size="15" font-weight="600">回表的四步</text>
+  <text x="100" y="662" fill="var(--text)" font-size="11.5">① 在 idx_merchant_status 二级索引树定位 (12345,'PAID') — 第一次 IO</text>
+  <text x="100" y="686" fill="var(--text)" font-size="11.5">② 叶子节点 = 索引列的值 + 主键 id（高亮 id=5521）</text>
+  <text x="100" y="710" fill="var(--text)" font-size="11.5">③ 拿主键 id=5521 回聚簇索引树再查 — 第二次 IO</text>
+  <text x="100" y="730" fill="var(--text)" font-size="11.5">④ 取出完整行 → 这就是「回表」</text>
+
+  <rect x="800" y="610" width="720" height="128" rx="10" fill="var(--mask)"/>
+  <rect x="800" y="610" width="720" height="128" rx="10" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1"/>
+  <text x="820" y="636" fill="var(--text)" font-size="15" font-weight="600">成本来源：两颗树 × 两次 IO</text>
+  <text x="820" y="662" fill="var(--text)" font-size="11.5">• 一次查询 = 两颗 B+Tree、两次 IO 遍历</text>
+  <text x="820" y="686" fill="var(--text)" font-size="11.5">• 查 1000 条 → 1000 次随机 IO 回表，QPS 高时直接打垮数据库</text>
+  <text x="820" y="710" fill="var(--text)" font-size="11.5">• 覆盖索引：所需列全在二级索引内，不回表，IO 减半</text>
+  <text x="820" y="730" fill="var(--text-muted)" font-size="10">InnoDB 页 16KB · 索引记录约 10–20 字节 · 每页 800–1600 Key · 1000 万条树高 2–4 层（最坏 4 次 IO）</text>
+</svg>

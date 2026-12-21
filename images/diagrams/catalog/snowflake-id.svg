@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="分库分表迁移四阶段：双写方向、灰度比例与回退路径的并行关系">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--arrow)"/>
+    </marker>
+    <marker id="arrow-highlight" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-highlight-stroke)"/>
+    </marker>
+    <marker id="arrow-secondary" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-secondary-stroke)"/>
+    </marker>
+    <marker id="arrow-alert" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-alert-stroke)"/>
+    </marker>
+    <marker id="arrow-muted" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--text-muted)"/>
+    </marker>
+  </defs>
+
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif; }
+  </style>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="80" y="58" fill="var(--text)" font-size="30" font-weight="700">分库分表迁移四阶段：双写方向、灰度比例与回退路径</text>
+  <text x="80" y="94" fill="var(--text-muted)" font-size="15">1.17 亿行订单从单库迁到 256 个分片，线上不停机；以旧库为准双写，读流量灰度放量，旧库始终可回退</text>
+
+  <!-- phase alignment guides -->
+  <line x1="400" y1="240" x2="400" y2="740" stroke="var(--bg-grid)" stroke-width="1" stroke-dasharray="4,8"/>
+  <line x1="760" y1="240" x2="760" y2="740" stroke="var(--bg-grid)" stroke-width="1" stroke-dasharray="4,8"/>
+  <line x1="1120" y1="240" x2="1120" y2="740" stroke="var(--bg-grid)" stroke-width="1" stroke-dasharray="4,8"/>
+
+  <!-- stage arrows -->
+  <line x1="400" y1="182" x2="434" y2="182" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-highlight)"/>
+  <line x1="760" y1="182" x2="794" y2="182" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-highlight)"/>
+  <line x1="1120" y1="182" x2="1154" y2="182" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-highlight)"/>
+
+  <!-- stage 1 -->
+  <rect x="80" y="132" width="320" height="100" rx="8" fill="var(--mask)"/>
+  <rect x="80" y="132" width="320" height="100" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="104" y="165" fill="var(--text)" font-size="17" font-weight="700">阶段 1 · 双写 + 全量迁移</text>
+  <text x="104" y="189" fill="var(--text-muted)" font-size="11.5">批处理任务迁移历史数据到 256 个分片</text>
+  <text x="104" y="208" fill="var(--text-muted)" font-size="11.5">订单创建时同时写入新旧两套库</text>
+
+  <!-- stage 2 -->
+  <rect x="440" y="132" width="320" height="100" rx="8" fill="var(--mask)"/>
+  <rect x="440" y="132" width="320" height="100" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="464" y="165" fill="var(--text)" font-size="17" font-weight="700">阶段 2 · 灰度切换读</text>
+  <text x="464" y="189" fill="var(--text-muted)" font-size="11.5">配置中心（Apollo / Nacos）逐步放量</text>
+  <text x="464" y="208" fill="var(--text-muted)" font-size="11.5">1% → 10% → 50% → 100%，观察响应与错误率</text>
+
+  <!-- stage 3 -->
+  <rect x="800" y="132" width="320" height="100" rx="8" fill="var(--mask)"/>
+  <rect x="800" y="132" width="320" height="100" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="824" y="165" fill="var(--text)" font-size="17" font-weight="700">阶段 3 · 切换写流量</text>
+  <text x="824" y="189" fill="var(--text-muted)" font-size="11.5">读流量 100% 验证通过后切换写</text>
+  <text x="824" y="208" fill="var(--text-muted)" font-size="11.5">旧库作为回退通道保留</text>
+
+  <!-- stage 4 -->
+  <rect x="1160" y="132" width="320" height="100" rx="8" fill="var(--mask)"/>
+  <rect x="1160" y="132" width="320" height="100" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="1184" y="165" fill="var(--text)" font-size="17" font-weight="700">阶段 4 · 清理旧库</text>
+  <text x="1184" y="189" fill="var(--text-muted)" font-size="11.5">稳定 1–2 个业务周期（约 1 个月）</text>
+  <text x="1184" y="208" fill="var(--text-muted)" font-size="11.5">关闭双写，下线旧库，保留备份</text>
+
+  <!-- lane 1: write path -->
+  <rect x="80" y="256" width="4" height="18" rx="2" fill="var(--color-highlight-stroke)"/>
+  <text x="94" y="271" fill="var(--text)" font-size="15" font-weight="700">写路径 · 双写方向（以旧库为准）</text>
+  <text x="1480" y="271" fill="var(--text-muted)" font-size="11" text-anchor="end">新分片写入失败不影响主路径</text>
+
+  <!-- fan-out arrows -->
+  <path d="M 192 384 H 214" fill="none" stroke="var(--text-muted)" stroke-width="1.4"/>
+  <path d="M 214 333 V 435" fill="none" stroke="var(--text-muted)" stroke-width="1.4"/>
+  <line x1="214" y1="333" x2="230" y2="333" stroke="var(--color-highlight-stroke)" stroke-width="1.6" marker-end="url(#arrow-highlight)"/>
+  <line x1="214" y1="435" x2="230" y2="435" stroke="var(--text-muted)" stroke-width="1.6" marker-end="url(#arrow-muted)"/>
+
+  <!-- write entry -->
+  <rect x="80" y="350" width="112" height="68" rx="6" fill="var(--mask)"/>
+  <rect x="80" y="350" width="112" height="68" rx="6" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.3"/>
+  <text x="136" y="379" fill="var(--text)" font-size="14" font-weight="600" text-anchor="middle">订单创建</text>
+  <text x="136" y="399" fill="var(--text-muted)" font-size="11" text-anchor="middle">应用层双写</text>
+
+  <!-- old db bar -->
+  <rect x="234" y="310" width="886" height="46" rx="6" fill="var(--mask)"/>
+  <rect x="234" y="310" width="886" height="46" rx="6" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.6"/>
+  <text x="677" y="339" fill="var(--text)" font-size="13" font-weight="600" text-anchor="middle">旧单库 · 主路径，同步写入，必须成功</text>
+
+  <rect x="1120" y="310" width="340" height="46" rx="6" fill="var(--mask)"/>
+  <rect x="1120" y="310" width="340" height="46" rx="6" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.3" stroke-dasharray="6,4"/>
+  <text x="1290" y="339" fill="var(--text-muted)" font-size="11.5" text-anchor="middle">关闭双写 · 下线（保留备份）</text>
+
+  <!-- new shard bar -->
+  <rect x="234" y="412" width="1226" height="46" rx="6" fill="var(--mask)"/>
+  <rect x="234" y="412" width="1226" height="46" rx="6" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.6"/>
+  <text x="847" y="441" fill="var(--text)" font-size="13" font-weight="600" text-anchor="middle">新分片集群 · 异步写入，失败进重试表，后台补写</text>
+
+  <!-- rollback arrow -->
+  <line x1="1080" y1="412" x2="1080" y2="362" stroke="var(--text-muted)" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arrow-muted)"/>
+  <text x="1092" y="392" fill="var(--text)" font-size="10.5">新分片异常 → 立即切回旧库</text>
+
+  <!-- lane 2: read gray -->
+  <rect x="80" y="500" width="4" height="18" rx="2" fill="var(--color-highlight-stroke)"/>
+  <text x="94" y="515" fill="var(--text)" font-size="15" font-weight="700">读路径 · 灰度比例（先读旧库，逐步放量新分片）</text>
+
+  <rect x="80" y="536" width="320" height="60" rx="6" fill="var(--mask)"/>
+  <rect x="80" y="536" width="320" height="60" rx="6" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.3"/>
+  <text x="240" y="571" fill="var(--text)" font-size="13" font-weight="600" text-anchor="middle">0% · 全部读旧库</text>
+
+  <line x1="440" y1="568" x2="760" y2="568" stroke="var(--text-muted)" stroke-width="1.5"/>
+  <circle cx="468" cy="568" r="5" fill="var(--color-highlight-stroke)" stroke="var(--mask)" stroke-width="1.5"/>
+  <circle cx="530" cy="568" r="5" fill="var(--color-highlight-stroke)" stroke="var(--mask)" stroke-width="1.5"/>
+  <circle cx="640" cy="568" r="5" fill="var(--color-highlight-stroke)" stroke="var(--mask)" stroke-width="1.5"/>
+  <circle cx="748" cy="568" r="5" fill="var(--color-highlight-stroke)" stroke="var(--mask)" stroke-width="1.5"/>
+  <text x="468" y="552" fill="var(--text)" font-size="11" text-anchor="middle">1%</text>
+  <text x="530" y="552" fill="var(--text)" font-size="11" text-anchor="middle">10%</text>
+  <text x="640" y="552" fill="var(--text)" font-size="11" text-anchor="middle">50%</text>
+  <text x="748" y="552" fill="var(--text)" font-size="11" text-anchor="middle">100%</text>
+  <text x="600" y="590" fill="var(--text-muted)" font-size="10.5" text-anchor="middle">逐步放量 · 观察响应时间 / 错误率</text>
+
+  <rect x="800" y="536" width="660" height="60" rx="6" fill="var(--mask)"/>
+  <rect x="800" y="536" width="660" height="60" rx="6" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.3"/>
+  <text x="1130" y="571" fill="var(--text)" font-size="13" font-weight="600" text-anchor="middle">100% · 全部读新分片（异常可切回旧库）</text>
+
+  <!-- lane 3: rollback window -->
+  <rect x="80" y="634" width="4" height="18" rx="2" fill="var(--color-highlight-stroke)"/>
+  <text x="94" y="649" fill="var(--text)" font-size="15" font-weight="700">回退路径 · 回退窗口（旧库持续双写的时间段）</text>
+
+  <rect x="80" y="670" width="320" height="66" rx="6" fill="var(--mask)"/>
+  <rect x="80" y="670" width="320" height="66" rx="6" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.4"/>
+  <text x="240" y="696" fill="var(--text)" font-size="12.5" font-weight="600" text-anchor="middle">回退窗口开启</text>
+  <text x="240" y="716" fill="var(--text-muted)" font-size="10.5" text-anchor="middle">阶段 1：双写开始，旧库持续更新</text>
+
+  <rect x="400" y="670" width="720" height="66" rx="6" fill="var(--mask)"/>
+  <rect x="400" y="670" width="720" height="66" rx="6" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.4"/>
+  <text x="760" y="696" fill="var(--text)" font-size="12.5" font-weight="600" text-anchor="middle">回退可用</text>
+  <text x="760" y="716" fill="var(--text-muted)" font-size="10.5" text-anchor="middle">阶段 2–3：读灰度、写切换期间，新分片异常可立即切回旧库</text>
+
+  <rect x="1120" y="670" width="340" height="66" rx="6" fill="var(--mask)"/>
+  <rect x="1120" y="670" width="340" height="66" rx="6" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.3" stroke-dasharray="6,4"/>
+  <text x="1290" y="696" fill="var(--text-muted)" font-size="12.5" font-weight="600" text-anchor="middle">回退窗口关闭</text>
+  <text x="1290" y="716" fill="var(--text-muted)" font-size="10.5" text-anchor="middle">阶段 4：关闭双写，旧库转备份</text>
+
+  <text x="80" y="790" fill="var(--text-muted)" font-size="11">读灰度按读请求比例放量；回退的前提是双写期间旧库一直在更新。双写不一致接受秒到分钟级，靠定时对账兜底。</text>
+</svg>

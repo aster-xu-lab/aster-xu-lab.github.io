@@ -1,0 +1,215 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="Netty 主从 Reactor 线程模型：BossGroup 只 accept 新连接并把连接注册给某个 Worker；WorkerGroup 含 N 个 EventLoop，每个 EventLoop 是一个绑定线程加一个 Selector，一个 Channel（连接）只会被绑定到一个固定的 EventLoop，单连接串行免锁">
+  <style>
+    :root {
+    --bg: #FFFFFF;
+    --bg-grid: #FFFFFF;
+    --mask: #FFFFFF;
+    --text: #181D26;
+    --text-muted: #5A6473;
+    --arrow: #5A6473;
+    --color-primary-fill: #E8F1FF;
+    --color-primary-stroke: #1B61C9;
+    --color-secondary-fill: #E4F7EF;
+    --color-secondary-stroke: #0F7A5A;
+    --color-tertiary-fill: #F0EBFF;
+    --color-tertiary-stroke: #6B3FD4;
+    --color-accent-fill: #FFF4DE;
+    --color-accent-stroke: #8A5A00;
+    --color-alert-fill: #FDE8EF;
+    --color-alert-stroke: #B02A55;
+    --color-connector-fill: #E3F6FD;
+    --color-connector-stroke: #0A6E93;
+    --color-neutral-fill: #F8FAFC;
+    --color-neutral-stroke: #677287;
+    --color-highlight-fill: #E6F0FF;
+    --color-highlight-stroke: #1B61C9;
+}
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', 'DejaVu Sans Mono', monospace; }
+    .fg { fill: var(--text); }
+    .fgm { fill: var(--text-muted); }
+    .p1 { fill: var(--color-primary-fill); stroke: var(--color-primary-stroke); stroke-width: 1.5; }
+    .p2 { fill: var(--color-secondary-fill); stroke: var(--color-secondary-stroke); stroke-width: 1.5; }
+    .note { fill: var(--color-neutral-fill); stroke: var(--color-neutral-stroke); stroke-width: 1.2; }
+    .hl { fill: var(--color-highlight-fill); stroke: var(--color-highlight-stroke); stroke-width: 1.8; }
+    .chip { fill: var(--color-neutral-fill); stroke: var(--color-neutral-stroke); stroke-width: 1; }
+    .region { fill: none; stroke: var(--color-tertiary-stroke); stroke-width: 1; stroke-dasharray: 8,5; opacity: 0.8; }
+    .region2 { fill: none; stroke: var(--color-accent-stroke); stroke-width: 1; stroke-dasharray: 4,4; opacity: 0.8; }
+    .line-muted { fill: none; stroke: var(--text-muted); stroke-width: 1.6; }
+    .line-dash { fill: none; stroke: var(--text-muted); stroke-width: 1.3; stroke-dasharray: 6,4; }
+    .divider { stroke: var(--text-muted); stroke-width: 1; opacity: 0.25; }
+    .mk-muted { fill: var(--text-muted); }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow-muted" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" class="mk-muted"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <!-- title -->
+  <text x="60" y="58" class="fg" font-size="32" font-weight="700">主从 Reactor：Boss 管连接，Worker 管读写</text>
+  <text x="60" y="94" class="fgm" font-size="15">BossGroup 只 accept 新连接并注册给某个 Worker；WorkerGroup 的 N 个 EventLoop 负责已建立连接的读写事件</text>
+
+  <!-- left region: connections -->
+  <rect x="50" y="125" width="230" height="625" rx="12" class="region2"/>
+  <text x="66" y="150" class="fgm" font-size="11" font-weight="600">客户端连接</text>
+  <text x="66" y="168" class="fgm" font-size="10">新连接进来，Boss 负责 accept</text>
+
+  <rect x="68" y="190" width="194" height="62" rx="8" fill="var(--mask)"/>
+  <rect x="68" y="190" width="194" height="62" rx="8" class="note"/>
+  <text x="165" y="215" class="fg" font-size="13" font-weight="600" text-anchor="middle">连接 1</text>
+  <text x="165" y="234" class="fgm" font-size="10" text-anchor="middle">已建立连接，产生读写事件</text>
+
+  <text x="165" y="311" class="fgm" font-size="20" text-anchor="middle">…</text>
+
+  <rect x="68" y="370" width="194" height="62" rx="8" fill="var(--mask)"/>
+  <rect x="68" y="370" width="194" height="62" rx="8" class="note"/>
+  <text x="165" y="395" class="fg" font-size="13" font-weight="600" text-anchor="middle">连接 2</text>
+  <text x="165" y="414" class="fgm" font-size="10" text-anchor="middle">已建立连接，产生读写事件</text>
+
+  <text x="165" y="491" class="fgm" font-size="20" text-anchor="middle">…</text>
+
+  <rect x="68" y="550" width="194" height="62" rx="8" fill="var(--mask)"/>
+  <rect x="68" y="550" width="194" height="62" rx="8" class="hl"/>
+  <text x="165" y="575" class="fg" font-size="13" font-weight="600" text-anchor="middle">连接 3</text>
+  <text x="165" y="594" class="fgm" font-size="10" text-anchor="middle">已建立连接，产生读写事件</text>
+
+  <text x="165" y="655" class="fg" font-size="13" font-weight="700" text-anchor="middle">一个连接固定绑定</text>
+  <text x="165" y="676" class="fg" font-size="13" font-weight="700" text-anchor="middle">到一个 EventLoop</text>
+  <text x="165" y="704" class="fgm" font-size="10" text-anchor="middle">同一线程串行处理</text>
+  <text x="165" y="722" class="fgm" font-size="10" text-anchor="middle">不需要加锁</text>
+
+  <!-- connections -> boss -->
+  <path d="M262,221 L296,221 L296,335 L326,335" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <path d="M262,421 L296,421 L296,385 L326,385" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <path d="M262,611 L296,611 L296,435 L326,435" class="line-muted" marker-end="url(#arrow-muted)"/>
+
+  <!-- boss -->
+  <rect x="330" y="300" width="260" height="170" rx="8" fill="var(--mask)"/>
+  <rect x="330" y="300" width="260" height="170" rx="8" class="p2"/>
+  <text x="460" y="336" class="fg" font-size="16" font-weight="700" text-anchor="middle">BossGroup（主）</text>
+  <text x="460" y="360" class="fgm" font-size="11" text-anchor="middle">一组线程（通常 1 个）</text>
+  <text x="460" y="392" class="fg" font-size="12" text-anchor="middle">只做 accept 新连接</text>
+  <text x="460" y="416" class="fg" font-size="12" text-anchor="middle">注册给某个 Worker</text>
+  <text x="460" y="440" class="fgm" font-size="11" text-anchor="middle">自己不处理业务</text>
+
+  <!-- boss -> workers bus -->
+  <line x1="590" y1="385" x2="640" y2="385" class="line-muted"/>
+  <line x1="640" y1="259" x2="640" y2="643" class="line-muted"/>
+  <line x1="640" y1="259" x2="681" y2="259" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <line x1="640" y1="451" x2="681" y2="451" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <line x1="640" y1="643" x2="681" y2="643" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <text x="628" y="500" class="fgm" font-size="10" text-anchor="middle" transform="rotate(-90 628 500)">新连接注册给某个 Worker</text>
+
+  <!-- worker region -->
+  <rect x="660" y="125" width="890" height="625" rx="12" class="region"/>
+  <text x="676" y="150" class="fgm" font-size="11" font-weight="600">WorkerGroup（从）· N 个 EventLoop，负责已建立连接的读写事件</text>
+  <text x="676" y="168" class="fgm" font-size="10">一个 Channel（连接）只会被绑定到一个固定的 EventLoop</text>
+
+  <!-- eventloop 0 -->
+  <rect x="685" y="186" width="840" height="146" rx="8" fill="var(--mask)"/>
+  <rect x="685" y="186" width="840" height="146" rx="8" class="p1"/>
+  <text x="705" y="215" class="fg" font-size="15" font-weight="700">EventLoop[0]</text>
+  <text x="1505" y="215" class="fgm" font-size="11" text-anchor="end">一个 EventLoop = 一个绑定线程 + 一个 Selector</text>
+  <line x1="705" y1="226" x2="1505" y2="226" class="divider"/>
+
+  <rect x="705" y="236" width="120" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="705" y="236" width="120" height="34" rx="6" class="chip"/>
+  <text x="765" y="258" class="fg" font-size="11" text-anchor="middle">绑定线程</text>
+  <rect x="843" y="236" width="110" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="843" y="236" width="110" height="34" rx="6" class="chip"/>
+  <text x="898" y="258" class="fg" font-size="11" text-anchor="middle">Selector</text>
+  <rect x="971" y="236" width="120" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="971" y="236" width="120" height="34" rx="6" class="chip"/>
+  <text x="1031" y="258" class="fg" font-size="11" text-anchor="middle">任务队列</text>
+  <text x="1115" y="258" class="fgm" font-size="10">线程长期跑在自己的 EventLoop 里，不断循环</text>
+
+  <rect x="705" y="278" width="170" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="705" y="278" width="170" height="34" rx="6" class="chip"/>
+  <text x="790" y="300" class="fg" font-size="11" text-anchor="middle">Channel（连接 1）</text>
+  <line x1="885" y1="295" x2="905" y2="295" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <rect x="915" y="278" width="190" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="915" y="278" width="190" height="34" rx="6" class="chip"/>
+  <text x="1010" y="300" class="fg" font-size="11" text-anchor="middle">Pipeline（双向链表）</text>
+  <line x1="1115" y1="295" x2="1135" y2="295" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <rect x="1145" y="278" width="100" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="1145" y="278" width="100" height="34" rx="6" class="chip"/>
+  <text x="1195" y="300" class="fg" font-size="11" text-anchor="middle">Handler</text>
+  <text x="1258" y="300" class="fgm" font-size="13">…</text>
+  <text x="1282" y="300" class="fgm" font-size="10">inbound / outbound 两个方向</text>
+
+  <!-- eventloop 1 -->
+  <rect x="685" y="378" width="840" height="146" rx="8" fill="var(--mask)"/>
+  <rect x="685" y="378" width="840" height="146" rx="8" class="p1"/>
+  <text x="705" y="407" class="fg" font-size="15" font-weight="700">EventLoop[1]</text>
+  <text x="1505" y="407" class="fgm" font-size="11" text-anchor="end">一个 EventLoop = 一个绑定线程 + 一个 Selector</text>
+  <line x1="705" y1="418" x2="1505" y2="418" class="divider"/>
+
+  <rect x="705" y="428" width="120" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="705" y="428" width="120" height="34" rx="6" class="chip"/>
+  <text x="765" y="450" class="fg" font-size="11" text-anchor="middle">绑定线程</text>
+  <rect x="843" y="428" width="110" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="843" y="428" width="110" height="34" rx="6" class="chip"/>
+  <text x="898" y="450" class="fg" font-size="11" text-anchor="middle">Selector</text>
+  <rect x="971" y="428" width="120" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="971" y="428" width="120" height="34" rx="6" class="chip"/>
+  <text x="1031" y="450" class="fg" font-size="11" text-anchor="middle">任务队列</text>
+  <text x="1115" y="450" class="fgm" font-size="10">线程长期跑在自己的 EventLoop 里，不断循环</text>
+
+  <rect x="705" y="470" width="170" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="705" y="470" width="170" height="34" rx="6" class="chip"/>
+  <text x="790" y="492" class="fg" font-size="11" text-anchor="middle">Channel（连接 2）</text>
+  <line x1="885" y1="487" x2="905" y2="487" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <rect x="915" y="470" width="190" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="915" y="470" width="190" height="34" rx="6" class="chip"/>
+  <text x="1010" y="492" class="fg" font-size="11" text-anchor="middle">Pipeline（双向链表）</text>
+  <line x1="1115" y1="487" x2="1135" y2="487" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <rect x="1145" y="470" width="100" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="1145" y="470" width="100" height="34" rx="6" class="chip"/>
+  <text x="1195" y="492" class="fg" font-size="11" text-anchor="middle">Handler</text>
+  <text x="1258" y="492" class="fgm" font-size="13">…</text>
+  <text x="1282" y="492" class="fgm" font-size="10">inbound / outbound 两个方向</text>
+
+  <!-- eventloop 2 (highlight) -->
+  <rect x="685" y="570" width="840" height="146" rx="8" fill="var(--mask)"/>
+  <rect x="685" y="570" width="840" height="146" rx="8" class="hl"/>
+  <text x="705" y="599" class="fg" font-size="15" font-weight="700">EventLoop[2]</text>
+  <text x="1505" y="599" class="fgm" font-size="11" text-anchor="end">一个 EventLoop = 一个绑定线程 + 一个 Selector</text>
+  <line x1="705" y1="610" x2="1505" y2="610" class="divider"/>
+
+  <rect x="705" y="620" width="120" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="705" y="620" width="120" height="34" rx="6" class="chip"/>
+  <text x="765" y="642" class="fg" font-size="11" text-anchor="middle">绑定线程</text>
+  <rect x="843" y="620" width="110" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="843" y="620" width="110" height="34" rx="6" class="chip"/>
+  <text x="898" y="642" class="fg" font-size="11" text-anchor="middle">Selector</text>
+  <rect x="971" y="620" width="120" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="971" y="620" width="120" height="34" rx="6" class="chip"/>
+  <text x="1031" y="642" class="fg" font-size="11" text-anchor="middle">任务队列</text>
+  <text x="1115" y="642" class="fgm" font-size="10">单连接的所有事件都在同一线程里串行处理</text>
+
+  <rect x="705" y="662" width="170" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="705" y="662" width="170" height="34" rx="6" class="chip"/>
+  <text x="790" y="684" class="fg" font-size="11" text-anchor="middle">Channel（连接 3）</text>
+  <line x1="885" y1="679" x2="905" y2="679" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <rect x="915" y="662" width="190" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="915" y="662" width="190" height="34" rx="6" class="chip"/>
+  <text x="1010" y="684" class="fg" font-size="11" text-anchor="middle">Pipeline（双向链表）</text>
+  <line x1="1115" y1="679" x2="1135" y2="679" class="line-muted" marker-end="url(#arrow-muted)"/>
+  <rect x="1145" y="662" width="100" height="34" rx="6" fill="var(--mask)"/>
+  <rect x="1145" y="662" width="100" height="34" rx="6" class="chip"/>
+  <text x="1195" y="684" class="fg" font-size="11" text-anchor="middle">Handler</text>
+  <text x="1258" y="684" class="fgm" font-size="13">…</text>
+  <text x="1282" y="684" class="fgm" font-size="10">天然无并发竞态，不需要加锁</text>
+
+  <!-- banner -->
+  <rect x="60" y="770" width="1480" height="76" rx="8" fill="var(--mask)"/>
+  <rect x="60" y="770" width="1480" height="76" rx="8" class="hl"/>
+  <text x="800" y="802" class="fg" font-size="17" font-weight="700" text-anchor="middle">单连接串行免锁，多连接靠多 EventLoop 并行</text>
+  <text x="800" y="828" class="fgm" font-size="11" text-anchor="middle">EventLoop 循环：select 拿就绪事件 → 处理 IO → 执行任务队列 → 回到 select</text>
+</svg>

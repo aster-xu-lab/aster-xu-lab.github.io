@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="长事务的杀伤链：长事务持有锁时间过长，占满数据库连接，新请求排队等待连接，等待超时后上游重试与用户刷新让请求量翻倍，最终整个订单服务雪崩">
+  <style>
+    :root {
+    --bg: #FFFFFF;
+    --bg-grid: #FFFFFF;
+    --mask: #FFFFFF;
+    --text: #181D26;
+    --text-muted: #5A6473;
+    --arrow: #5A6473;
+    --color-primary-fill: #E8F1FF;
+    --color-primary-stroke: #1B61C9;
+    --color-secondary-fill: #E4F7EF;
+    --color-secondary-stroke: #0F7A5A;
+    --color-tertiary-fill: #F0EBFF;
+    --color-tertiary-stroke: #6B3FD4;
+    --color-accent-fill: #FFF4DE;
+    --color-accent-stroke: #8A5A00;
+    --color-alert-fill: #FDE8EF;
+    --color-alert-stroke: #B02A55;
+    --color-connector-fill: #E3F6FD;
+    --color-connector-stroke: #0A6E93;
+    --color-neutral-fill: #F8FAFC;
+    --color-neutral-stroke: #677287;
+    --color-highlight-fill: #E6F0FF;
+    --color-highlight-stroke: #1B61C9;
+}
+    text { font-family: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+    .title { font-size: 26px; font-weight: 700; fill: var(--text); }
+    .sub { font-size: 13px; fill: var(--text-muted); }
+    .step { font-size: 16px; font-weight: 700; fill: var(--text); }
+    .step-sub { font-size: 11px; fill: var(--text-muted); }
+    .num { font-size: 14px; font-weight: 700; fill: var(--text); }
+    .ann { font-size: 13px; font-weight: 600; fill: var(--text); }
+    .ann2 { font-size: 11.5px; fill: var(--text-muted); }
+    .quote { font-size: 14px; fill: var(--text-muted); }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--text-muted)"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <text x="60" y="52" class="title">长事务的杀伤链：从持锁到雪崩</text>
+  <text x="60" y="82" class="sub">事务从第一条写 SQL 开始持锁，到 COMMIT 才释放；每一个环节都把上一个环节的代价放大，最终压垮整个订单服务</text>
+
+  <!-- row 1 -->
+  <circle cx="200" cy="154" r="17" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="200" y="159" class="num" text-anchor="middle">1</text>
+  <rect x="240" y="120" width="740" height="68" rx="8" fill="var(--mask)"/>
+  <rect x="240" y="120" width="740" height="68" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="268" y="149" class="step">长事务持有锁时间过长</text>
+  <text x="268" y="171" class="step-sub">锁从第一条写 SQL 持续到 COMMIT</text>
+  <line x1="980" y1="154" x2="1020" y2="154" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="1036" y="149" class="ann">间隔 5 秒，锁就持有了 5 秒</text>
+  <text x="1036" y="171" class="ann2">事务持有的锁从第一条写 SQL 开始，到 COMMIT 才释放</text>
+  <line x1="610" y1="190" x2="610" y2="212" stroke="var(--text-muted)" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+  <!-- row 2 -->
+  <circle cx="200" cy="250" r="17" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="200" y="255" class="num" text-anchor="middle">2</text>
+  <rect x="240" y="216" width="740" height="68" rx="8" fill="var(--mask)"/>
+  <rect x="240" y="216" width="740" height="68" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="268" y="245" class="step">数据库连接数被占满</text>
+  <text x="268" y="267" class="step-sub">连接被长事务长期占用</text>
+  <line x1="980" y1="250" x2="1020" y2="250" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="1036" y="245" class="ann">线程池只有 50 个连接</text>
+  <text x="1036" y="267" class="ann2">5 个并发这样的操作就能把所有连接占满</text>
+  <line x1="610" y1="286" x2="610" y2="308" stroke="var(--text-muted)" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+  <!-- row 3 -->
+  <circle cx="200" cy="346" r="17" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+  <text x="200" y="351" class="num" text-anchor="middle">3</text>
+  <rect x="240" y="312" width="740" height="68" rx="8" fill="var(--mask)"/>
+  <rect x="240" y="312" width="740" height="68" rx="8" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+  <text x="268" y="341" class="step">新请求等待获取连接</text>
+  <text x="268" y="363" class="step-sub">连接池没有空闲连接可用</text>
+  <line x1="980" y1="346" x2="1020" y2="346" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="1036" y="341" class="ann">新来的请求排队等连接</text>
+  <text x="1036" y="363" class="ann2">长事务不提交，连接就不会归还</text>
+  <line x1="610" y1="382" x2="610" y2="404" stroke="var(--text-muted)" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+  <!-- row 4 -->
+  <circle cx="200" cy="442" r="17" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+  <text x="200" y="447" class="num" text-anchor="middle">4</text>
+  <rect x="240" y="408" width="740" height="68" rx="8" fill="var(--mask)"/>
+  <rect x="240" y="408" width="740" height="68" rx="8" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+  <text x="268" y="437" class="step">等待超时（connection timeout）</text>
+  <text x="268" y="459" class="step-sub">30 秒后请求失败</text>
+  <line x1="980" y1="442" x2="1020" y2="442" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="1036" y="437" class="ann">等了 30 秒超时</text>
+  <text x="1036" y="459" class="ann2">用户看到报错</text>
+  <line x1="610" y1="478" x2="610" y2="500" stroke="var(--text-muted)" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+  <!-- row 5 -->
+  <circle cx="200" cy="538" r="17" fill="var(--color-connector-fill)" stroke="var(--color-connector-stroke)" stroke-width="1.5"/>
+  <text x="200" y="543" class="num" text-anchor="middle">5</text>
+  <rect x="240" y="504" width="740" height="68" rx="8" fill="var(--mask)"/>
+  <rect x="240" y="504" width="740" height="68" rx="8" fill="var(--color-connector-fill)" stroke="var(--color-connector-stroke)" stroke-width="1.5"/>
+  <text x="268" y="533" class="step">上游重试 + 用户刷新</text>
+  <text x="268" y="555" class="step-sub">失败请求再次进入系统</text>
+  <line x1="980" y1="538" x2="1020" y2="538" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="1036" y="533" class="ann">用户看到报错 → 重试</text>
+  <text x="1036" y="555" class="ann2">上游重试与用户刷新叠加</text>
+  <line x1="610" y1="574" x2="610" y2="596" stroke="var(--text-muted)" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+  <!-- row 6 -->
+  <circle cx="200" cy="634" r="17" fill="var(--color-connector-fill)" stroke="var(--color-connector-stroke)" stroke-width="1.5"/>
+  <text x="200" y="639" class="num" text-anchor="middle">6</text>
+  <rect x="240" y="600" width="740" height="68" rx="8" fill="var(--mask)"/>
+  <rect x="240" y="600" width="740" height="68" rx="8" fill="var(--color-connector-fill)" stroke="var(--color-connector-stroke)" stroke-width="1.5"/>
+  <text x="268" y="629" class="step">请求量翻倍</text>
+  <text x="268" y="651" class="step-sub">同一批流量被重复放大</text>
+  <line x1="980" y1="634" x2="1020" y2="634" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="1036" y="629" class="ann">重试带着新请求再排队</text>
+  <text x="1036" y="651" class="ann2">排队更久，超时更多，重试更多</text>
+  <line x1="610" y1="670" x2="610" y2="692" stroke="var(--text-muted)" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+  <!-- row 7 -->
+  <circle cx="200" cy="730" r="17" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1.5"/>
+  <text x="200" y="735" class="num" text-anchor="middle">7</text>
+  <rect x="240" y="696" width="740" height="68" rx="8" fill="var(--mask)"/>
+  <rect x="240" y="696" width="740" height="68" rx="8" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1.5"/>
+  <text x="268" y="725" class="step">雪崩</text>
+  <text x="268" y="747" class="step-sub">订单服务开始拒绝服务</text>
+  <line x1="980" y1="730" x2="1020" y2="730" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="1036" y="725" class="ann">更慢 → 雪崩</text>
+  <text x="1036" y="747" class="ann2">不是哪个组件坏了，就是「事务写得太长」这一个问题</text>
+
+  <rect x="60" y="790" width="3" height="34" fill="var(--color-alert-stroke)"/>
+  <text x="76" y="812" class="quote">事务不是万能膏药。用得不对，事务本身会成为系统雪崩的起点。</text>
+</svg>
