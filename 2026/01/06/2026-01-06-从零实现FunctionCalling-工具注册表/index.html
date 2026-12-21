@@ -30,14 +30,14 @@
 <meta property="og:site_name" content="AsterXu Lab">
 <meta property="og:description" content="用 39 行 Java 代码实现最小版 Function Calling 工具接口与注册表（原理演示 Demo，非生产框架），理清工具描述、参数校验与路由调用的关系。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/cc1d50c7eac1dde3d1cfea332e97a735.png">
+<meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/fixes/function-calling-registry.light.svg">
 <meta property="article:published_time" content="2026-01-06T14:10:20.000Z">
 <meta property="article:modified_time" content="2026-12-09T08:41:53.000Z">
 <meta property="article:author" content="AsterXu">
 <meta property="article:tag" content="Agent">
 <meta property="article:tag" content="Java">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/cc1d50c7eac1dde3d1cfea332e97a735.png">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/images/diagrams/fixes/function-calling-registry.light.svg">
   
   
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"从零实现 Function Calling：一个 39 行的工具注册表","datePublished":"2026-01-06T14:10:20.000Z","dateModified":"2026-12-09T08:41:53.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2026/01/06/2026-01-06-%E4%BB%8E%E9%9B%B6%E5%AE%9E%E7%8E%B0FunctionCalling-%E5%B7%A5%E5%85%B7%E6%B3%A8%E5%86%8C%E8%A1%A8/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"用 39 行 Java 代码实现最小版 Function Calling 工具接口与注册表（原理演示 Demo，非生产框架），理清工具描述、参数校验与路由调用的关系。","inLanguage":"zh-CN"}</script>
@@ -680,7 +680,7 @@
 <p>但纸上得来终觉浅。我把三个类写出来之后，才真正理解了它的骨架：</p>
 <figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs dart"><span class="hljs-title class_">Tool</span>           —— 工具接口：<span class="hljs-title class_">Agent</span> 能干什么的最小单元<br><span class="hljs-title class_">ToolRegistry</span>   —— 工具注册表：<span class="hljs-title class_">Agent</span> 的工具箱<br><span class="hljs-title class_">LlmClient</span>      —— LLM 客户端：把工具清单随请求发给模型，解析返回<br></code></pre></td></tr></table></figure>
 
-<h2 id="二、Tool-接口：一个工具就是-4-个方法"><a href="#二、Tool-接口：一个工具就是-4-个方法" class="headerlink" title="二、Tool 接口：一个工具就是 4 个方法"></a>二、Tool 接口：一个工具就是 4 个方法</h2><p><img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/aster-xu-lab/asterxu-images/master/cc1d50c7eac1dde3d1cfea332e97a735.png#pic_center" alt="从零实现 Function Calling：三个类撑起工具调用" width="1520" height="860"></p>
+<h2 id="二、Tool-接口：一个工具就是-4-个方法"><a href="#二、Tool-接口：一个工具就是-4-个方法" class="headerlink" title="二、Tool 接口：一个工具就是 4 个方法"></a>二、Tool 接口：一个工具就是 4 个方法</h2><p><img loading="lazy" decoding="async" src="/images/diagrams/fixes/function-calling-registry.light.svg" alt="从零实现 Function Calling：三个类撑起工具调用" width="1100" height="520"></p>
 <figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">Tool</span> &#123;<br>    <span class="hljs-type">String</span> <span class="hljs-title function_">name</span><span class="hljs-params">()</span>;                    <span class="hljs-comment">// 工具名，LLM 通过名称决定调哪个</span><br>    <span class="hljs-type">String</span> <span class="hljs-title function_">description</span><span class="hljs-params">()</span>;             <span class="hljs-comment">// 描述，告诉 LLM 这工具是干什么的</span><br>    <span class="hljs-type">Map</span>&lt;String, Object&gt; <span class="hljs-title function_">parameters</span><span class="hljs-params">()</span>; <span class="hljs-comment">// 参数 schema，JSON Schema 格式</span><br>    <span class="hljs-type">String</span> <span class="hljs-title function_">execute</span><span class="hljs-params">(Map&lt;String, Object&gt; args)</span>;  <span class="hljs-comment">// 执行，返回结果字符串</span><br>&#125;<br></code></pre></td></tr></table></figure>
 
 <p>4 个方法各有各的受众：</p>
