@@ -32,7 +32,7 @@
 
     // The README states the repository-wide license and any exceptions.
     const policy = readme.split(/^## 许可证\s*$/m)[1]?.split(/^## /m)[0] || '';
-    const mit = policy.match(/^(?:除 (.+?) 外，)?本仓库的 Skill 均以 \[MIT 许可\]\(LICENSE-MIT\) 发布。/m);
+    const mit = policy.match(/^(?:除 (.+?) 外，)?本仓库(?:[^\n]*?Skill\s*均)?以\s*\[MIT(?:\s*许可)?\]\(LICENSE(?:-MIT)?\)\s*发布。?/m);
     if (mit) {
       const exceptions = new Set(Array.from((mit[1] || '').matchAll(/`([a-z0-9-]+)`/g), match => match[1]));
       for (const [name, metadata] of rows) {
@@ -77,6 +77,34 @@
     return card;
   }
 
+  function renderLicenseSummary(container, mitCount, unspecifiedCount, unknownCount) {
+    const totalCount = mitCount + unspecifiedCount + unknownCount;
+    if (totalCount === 0) {
+      container.hidden = true;
+      return;
+    }
+    if (mitCount === totalCount) {
+      container.textContent = '全部 MIT 许可';
+      container.hidden = false;
+      return;
+    }
+    const parts = [
+      [mitCount, ' 个 MIT'],
+      [unspecifiedCount, ' 个未指定许可'],
+      [unknownCount, ' 个许可见仓库']
+    ].filter(([count]) => count > 0);
+    const fragment = document.createDocumentFragment();
+    parts.forEach(([count, label], index) => {
+      if (index > 0) fragment.append(' · ');
+      const num = document.createElement('span');
+      num.className = 'ax-mono';
+      num.textContent = count;
+      fragment.append(num, label);
+    });
+    container.replaceChildren(fragment);
+    container.hidden = false;
+  }
+
   status.textContent = '正在读取 GitHub 上的 Skills 清单…';
   grid.setAttribute('aria-busy', 'true');
   try {
@@ -109,12 +137,7 @@
     total.hidden = false;
     const licenses = document.querySelector('[data-skill-licenses]');
     const unknownCount = order.length - mitCount - unspecifiedCount;
-    licenses.querySelector('[data-skill-mit]').textContent = mitCount;
-    licenses.querySelector('[data-skill-unspecified]').textContent = unspecifiedCount;
-    const unknown = licenses.querySelector('[data-skill-unknown]');
-    unknown.querySelector('.ax-mono').textContent = unknownCount;
-    unknown.hidden = unknownCount === 0;
-    licenses.hidden = order.length === 0;
+    renderLicenseSummary(licenses, mitCount, unspecifiedCount, unknownCount);
     if (order.length === 0) status.textContent = '仓库当前没有已发布的 Skill。';
     else if (order.some(name => !metadata.has(name))) status.textContent = '部分 Skill 的用途和使用条件可在 GitHub 查看。';
     else {
