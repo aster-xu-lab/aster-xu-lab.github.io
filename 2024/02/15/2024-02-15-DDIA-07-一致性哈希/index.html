@@ -1,0 +1,1664 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+  
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
+  <link rel="icon" href="/img/favicon.png">
+  
+    <link rel="canonical" href="https://aster-xu-lab.github.io/2024/02/15/2024-02-15-DDIA-07-%E4%B8%80%E8%87%B4%E6%80%A7%E5%93%88%E5%B8%8C/"/>
+  
+  
+    
+    <link rel="alternate" type="application/atom+xml" title="AsterXu Lab" href="/atom.xml">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
+  <meta name="author" content="AsterXu">
+  <meta name="keywords" content="电商供应链中台, 分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
+  
+    <meta name="description" content="凌晨两点，告警群炸了。 Redis 缓存命中率从 98% 直线掉到 12%，MySQL 连接池瞬间打满，订单查询超时，用户端白屏。值班同学紧急回滚扩容操作，15 分钟后恢复。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="DDIA-07-一致性哈希：当分片不再是2的幂次">
+<meta property="og:url" content="https://aster-xu-lab.github.io/2024/02/15/2024-02-15-DDIA-07-%E4%B8%80%E8%87%B4%E6%80%A7%E5%93%88%E5%B8%8C/">
+<meta property="og:site_name" content="AsterXu Lab">
+<meta property="og:description" content="凌晨两点，告警群炸了。 Redis 缓存命中率从 98% 直线掉到 12%，MySQL 连接池瞬间打满，订单查询超时，用户端白屏。值班同学紧急回滚扩容操作，15 分钟后恢复。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/fixes/consistent-hash-add-node.light.svg">
+<meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/fixes/consistent-hash-vnodes.light.svg">
+<meta property="article:published_time" content="2024-02-15T12:39:08.000Z">
+<meta property="article:modified_time" content="2026-12-09T08:41:53.000Z">
+<meta property="article:author" content="AsterXu">
+<meta property="article:tag" content="DDIA">
+<meta property="article:tag" content="Redis">
+<meta property="article:tag" content="ShardingSphere">
+<meta property="article:tag" content="分布式">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/images/diagrams/fixes/consistent-hash-add-node.light.svg">
+  
+  
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-07-一致性哈希：当分片不再是2的幂次","datePublished":"2024-02-15T12:39:08.000Z","dateModified":"2026-12-09T08:41:53.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2024/02/15/2024-02-15-DDIA-07-%E4%B8%80%E8%87%B4%E6%80%A7%E5%93%88%E5%B8%8C/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"凌晨两点，告警群炸了。 Redis 缓存命中率从 98% 直线掉到 12%，MySQL 连接池瞬间打满，订单查询超时，用户端白屏。值班同学紧急回滚扩容操作，15 分钟后恢复。","inLanguage":"zh-CN"}</script>
+  
+  
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"DDIA-07-一致性哈希：当分片不再是2的幂次","item":"https://aster-xu-lab.github.io/2024/02/15/2024-02-15-DDIA-07-%E4%B8%80%E8%87%B4%E6%80%A7%E5%93%88%E5%B8%8C/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+<meta name="google-site-verification" content="7113qJt3KPxgY_8aAb7HQ8givMBQyCNH_2kpDKmmcPE" />
+
+  
+  <title>DDIA-07-一致性哈希：当分片不再是2的幂次 - AsterXu Lab</title>
+
+  <link  rel="stylesheet" href="/lib/bootstrap/4.6.1/css/bootstrap.min.css" integrity="sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx" />
+
+
+
+  <link  rel="stylesheet" href="/lib/github-markdown-css/4.0.0/github-markdown.min.css" integrity="sha384-41TLk51mEPibuqZ3qC5guTOeo30Zt7UUaWLUn0/VdpGRO6b3SXA6AaKxj1mYzgAT" />
+
+  <link  rel="stylesheet" href="/lib/hint.css/2.7.0/hint.min.css" integrity="sha384-U3QS2A+2VCArKSTPvCSvSwqMUhHjJkB3UTS6cWqcnmgeF0A5lwg9FylCL7XcIrKY" />
+
+  <link  rel="stylesheet" href="/lib/fancybox/3.5.7/jquery.fancybox.min.css" integrity="sha384-Q8BgkilbsFGYNNiDqJm69hvDS7NCJWOodvfK/cwTyQD4VQA0qKzuPpvqNER1UC0F" />
+
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
+
+
+
+  <script id="theme-configs">
+    var AsterXuTheme = window.AsterXuTheme || {};
+    AsterXuTheme.ctx = Object.assign({}, AsterXuTheme.ctx)
+    var CONFIG = {"hostname":"aster-xu-lab.github.io","root":"/","version":"1.9.9","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"right","visible":"hover","icon":"#"},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"expand_all":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"openkounter":{"server_url":"https://open-kounter.mintimate.cn","path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      AsterXuTheme.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 8.1.2"><script>window.__SRI__ = {"/lib/anchor-js/5.0.0/anchor.min.js":"sha384-jSRyD8wNnUz5C4NoTBYsKI6tN7xI3kanaqGb3XNbQyioKv0Syqx5uPDEasUzZYGy","/lib/bootstrap/4.6.1/css/bootstrap.min.css":"sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx","/lib/bootstrap/4.6.1/js/bootstrap.min.js":"sha384-VHvPCCyXqtD5DqJeNxl2dtTyhF78xXNXdkwX1CZeRusQfRKp+tA7hAShOK/B/fQ2","/lib/clipboard.js/2.0.11/clipboard.min.js":"sha384-J08i8An/QeARD9ExYpvphB8BsyOj3Gh2TSh1aLINKO3L0cMSH2dN3E22zFoXEi0Q","/lib/fancybox/3.5.7/jquery.fancybox.min.css":"sha384-Q8BgkilbsFGYNNiDqJm69hvDS7NCJWOodvfK/cwTyQD4VQA0qKzuPpvqNER1UC0F","/lib/fancybox/3.5.7/jquery.fancybox.min.js":"sha384-Zm+UU4tdcfAm29vg+MTbfu//q5B/lInMbMCr4T8c9rQFyOv6PlfQYpB5wItcXWe7","/lib/github-markdown-css/4.0.0/github-markdown.min.css":"sha384-41TLk51mEPibuqZ3qC5guTOeo30Zt7UUaWLUn0/VdpGRO6b3SXA6AaKxj1mYzgAT","/lib/hint.css/2.7.0/hint.min.css":"sha384-U3QS2A+2VCArKSTPvCSvSwqMUhHjJkB3UTS6cWqcnmgeF0A5lwg9FylCL7XcIrKY","/lib/jquery/3.6.4/jquery.min.js":"sha384-UG8ao2jwOWB7/oDdObZc6ItJmwUkR/PfMyt9Qs5AwX7PsnYn1CRKCTWyncPTWvaS","/lib/mermaid/8.14.0/mermaid.min.js":"sha384-atOyb0FxAgN9LyAc6PEf9BjgwLISyansgdH8/VXQH8p2o5vfrRgmGIJ2Sg22L0A0","/lib/nprogress/0.2.0/nprogress.min.css":"sha384-QUGa0w7S89w/V+840rnBtrQYyUEd1VHb88E0/8vc9FvgRy7b7wHlk8S+o0bNJcv0","/lib/nprogress/0.2.0/nprogress.min.js":"sha384-WVrcwN/kiINFnwTi170GvMPVLHVBao1WfcXL/BZAK3VaUaaWX0OOsxMgCiFmrIb1","/lib/tocbot/4.20.1/tocbot.min.js":"sha384-eYitcT+zAqBx9Kj6zpAfFjdLfuc4XJxK6abBQrcsSlF3sBSdhtD0pp1ELBnnM9TV","/lib/typed.js/2.0.12/typed.min.js":"sha384-NMn9+T8zIKnDUstqb5le7vdLNSyAgSU9DtEPT/b7ks9NJQpPk4Dc9b1tI8oyzimc"};</script></head>
+
+
+<body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 0vh;">
+  <svg class="ax-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="ax-nav-home" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3.5 10.5 12 3.5l8.5 7"></path>
+      <path d="M5.5 9.5V20h13V9.5"></path>
+      <path d="M9.5 20v-6h5v6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-archive" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 8.5h15v11h-15z"></path>
+      <path d="M6.5 5.5h11"></path>
+      <path d="M8.5 12h7M8.5 15.5h7"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-category" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-tag" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 4.5h6l9 9-6 6-9-9z"></path>
+      <circle cx="8.5" cy="8.5" r="1.2"></circle>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-series" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 4.5h4v15H5zM10.5 4.5h4v15h-4z"></path>
+      <path d="M16 6l3.5-.8 2 12.2-3.5.8z"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-skill" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3 20 7.5v9L12 21 4 16.5v-9z"></path>
+      <path d="M4 7.5 12 12 20 7.5"></path>
+      <path d="M12 12v9"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-user" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="8" r="3.2"></circle>
+      <path d="M5.5 20c.5-3.4 3.1-5.5 6.5-5.5s6 2.1 6.5 5.5"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-search" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="10.5" cy="10.5" r="5.5"></circle>
+      <path d="m15 15 4.5 4.5"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-sun" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="12" cy="12" r="3.6"></circle>
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-moon" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"></path>
+  </symbol>
+  <symbol id="ax-nav-github" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M15 21v-3.5a4.8 4.8 0 0 0-1-3.4c3 0 5.5-1.9 5.5-5.4 0-1.1-.4-2.2-1-3 .2-1 .2-2.1 0-3.1 0 0-1 0-3 1.4a10.4 10.4 0 0 0-5 0C8.5 2.6 7.5 2.6 7.5 2.6c-.2 1-.2 2.1 0 3.1-.6.8-1 1.9-1 3 0 3.5 2.5 5.4 5.5 5.4-.4.5-.7 1-.9 1.6-.2.6-.2 1.2-.1 1.8V21"></path>
+      <path d="M9 18.5c-3.8 1.5-4.2-1.9-5.8-1.9"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-arrow-left" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"></path>
+  </symbol>
+  <symbol id="ax-icon-arrow-right" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M9.5 5.5 16 12l-6.5 6.5"></path>
+  </symbol>
+  <symbol id="ax-icon-arrow-up" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 19V5"></path>
+      <path d="m6 11 6-6 6 6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-arrow-down" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 5v14"></path>
+      <path d="m6 13 6 6 6-6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-articles" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 3.5h8l4 4V20H6z"></path>
+      <path d="M14 3.5V8h4"></path>
+      <path d="M9 12h6M9 15.5h6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-date" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="5.5" width="16" height="14.5" rx="2"></rect>
+      <path d="M8 3.5v4M16 3.5v4M4 10h16"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-chart" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 19.5V4.5"></path>
+      <path d="M4.5 19.5H20"></path>
+      <path d="M8 16v-5M12 16V8M16 16v-3"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-clock" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="8.5"></circle>
+      <path d="M12 7v5.5l3.5 2"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-eye" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"></path>
+      <circle cx="12" cy="12" r="2.8"></circle>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-copy" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="8.5" y="8.5" width="11" height="11" rx="1.5"></rect>
+      <path d="M15.5 8.5v-3h-11v11h3"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-success" viewBox="0 0 24 24">
+    <path d="m5 12 4 4 10-10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+  </symbol>
+  <symbol id="ax-icon-link" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10 13.5a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11 6.8"></path>
+      <path d="M14 10.5a4 4 0 0 0-5.7 0L5.5 13.3a4 4 0 0 0 5.7 5.7l1.8-1.8"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-cc-by" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">BY</text>
+  </symbol>
+  <symbol id="ax-icon-cc-sa" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">SA</text>
+  </symbol>
+  <symbol id="ax-icon-cc-nc" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">NC</text>
+  </symbol>
+  <symbol id="ax-icon-cc-nd" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">ND</text>
+  </symbol>
+  <symbol id="ax-icon-cc-zero" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.6" text-anchor="middle" font-size="8" font-family="sans-serif" fill="currentColor">0</text>
+  </symbol>
+</svg>
+
+
+<nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>AsterXu Lab</strong>
+    </a>
+
+    <div class="ax-nav-mobile-right d-lg-none">
+      
+        <button class="ax-iconbtn" type="button" id="mobile-search-btn" data-toggle="modal" data-target="#modalSearch" aria-label="搜索">
+          <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-search"></use></svg>
+        </button>
+      
+      <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+              data-target="#navbarSupportedContent"
+              aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+        <div class="animated-icon"><span></span><span></span><span></span></div>
+      </button>
+    </div>
+
+    <!-- Collapsible content (desktop) -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-home"></use></svg>
+                
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/posts/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-archive"></use></svg>
+                
+                <span>文章</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-tag"></use></svg>
+                
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/series/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-series"></use></svg>
+                
+                <span>系列</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/skills/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
+                
+                <span>技能</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-user"></use></svg>
+                
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+      </ul>
+      <div class="ax-actions">
+        
+          <a class="ax-iconbtn" href="https://github.com/aster-xu-lab" target="_blank" rel="noopener" aria-label="GitHub（在新窗口打开）">
+            <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-github"></use></svg>
+          </a>
+        
+        
+          <button class="ax-iconbtn" type="button" id="search-btn" data-toggle="modal" data-target="#modalSearch" aria-label="搜索" aria-keyshortcuts="Control+K Meta+K" title="搜索（Ctrl/⌘ K）">
+            <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-search"></use></svg>
+          </button>
+          
+        
+        
+          <button class="ax-iconbtn" type="button" id="color-toggle-btn" aria-label="切换深色模式" aria-pressed="false">
+            <svg class="ax-nav-ico ax-theme__sun" aria-hidden="true" focusable="false"><use href="#ax-nav-sun"></use></svg>
+            <svg class="ax-nav-ico ax-theme__moon" aria-hidden="true" focusable="false"><use href="#ax-nav-moon"></use></svg>
+          </button>
+        
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile grid menu overlay -->
+
+<div id="mobile-grid-menu" class="d-lg-none" aria-hidden="true" inert>
+  <div class="mobile-grid-menu-inner">
+    <div class="container">
+      <div class="row">
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-home"></use></svg>
+                  <span>首页</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/posts/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-archive"></use></svg>
+                  <span>文章</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/tags/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-tag"></use></svg>
+                  <span>标签</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/series/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-series"></use></svg>
+                  <span>系列</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/skills/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
+                  <span>技能</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/about/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-user"></use></svg>
+                  <span>关于</span>
+                </div>
+              </a>
+            </div>
+          
+        
+        
+          <div class="col-6 mobile-grid-cell mobile-grid-cell--tool">
+            <a href="https://github.com/aster-xu-lab" target="_blank" rel="noopener" aria-label="GitHub（在新窗口打开）">
+              <div class="mobile-grid-item">
+                <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-github"></use></svg>
+                <span>GitHub</span>
+              </div>
+            </a>
+          </div>
+        
+        
+          <div class="col-6 mobile-grid-cell mobile-grid-cell--tool" id="mobile-color-toggle-btn"
+               data-label-light="开灯"
+               data-label-dark="关灯">
+            <a href="javascript:;" aria-label="切换深色模式">
+              <div class="mobile-grid-item">
+                <svg class="ax-nav-ico ax-theme__sun" aria-hidden="true" focusable="false"><use href="#ax-nav-sun"></use></svg>
+                <svg class="ax-nav-ico ax-theme__moon" aria-hidden="true" focusable="false"><use href="#ax-nav-moon"></use></svg>
+                <span id="mobile-color-toggle-label">关灯</span>
+              </div>
+            </a>
+          </div>
+        
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+</div>
+
+  </header>
+
+  <main id="main-content">
+    
+      
+
+<svg class="ax-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="ax-ico-category" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+    </g>
+  </symbol>
+  <symbol id="ax-ico-tag" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 4.5h6l9 9-6 6-9-9z"></path>
+      <circle cx="8.5" cy="8.5" r="1.2"></circle>
+    </g>
+  </symbol>
+</svg>
+
+<div class="container-full-width nopadding-x ax-page ax-post">
+  <div class="ax-read-progress" id="ax-read-progress" aria-hidden="true"><span></span></div>
+  <div class="row nomargin-x ax-post-row">
+    <div class="side-col ax-post-aside d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md ax-post-main">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <header class="ax-post-head">
+            
+            <p class="ax-eyebrow">基础与底层</p>
+            <h1 class="ax-post-head__title">DDIA-07-一致性哈希：当分片不再是2的幂次</h1>
+            <div class="ax-post-head__meta">
+              
+  <div>
+    
+    
+      <span class="post-meta">
+        <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-date"></use></svg>
+        <time datetime="2024-02-15 20:39" pubdate>
+          2024年2月15日
+        </time>
+      </span>
+    
+  </div>
+
+  <div>
+    
+      <span class="post-meta mr-2">
+        <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
+        
+          5k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-clock"></use></svg>
+        
+        
+        
+          15 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+            </div>
+            
+              <div class="ax-post-series">
+                <p>所属系列：<a href="/series/ddia/">DDIA 读书笔记</a><span class="ax-post-series__pos">（第 25 / 58 篇）</span></p>
+                
+                  <details class="ax-series-drawer">
+                    <summary>展开本系列目录</summary>
+                    <ol class="ax-series-drawer__list">
+                      
+                        <li>
+                          
+                            <a href="/2023/05/30/2023-05-30-DDIA-01-%E4%BA%91%E5%8E%9F%E7%94%9F%E6%96%B0%E6%8C%91%E6%88%98/">DDIA-01-云原生时代的架构新挑战：DDIA第二版新增内容解读</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/06/16/2023-06-16-DDIA-01-%E5%8F%AF%E9%9D%A0%E6%80%A7%E5%8F%AF%E6%89%A9%E5%B1%95%E6%80%A7%E5%8F%AF%E7%BB%B4%E6%8A%A4%E6%80%A7/">DDIA-01：数据系统的可靠性、可扩展性与可维护性</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/06/28/2023-06-28-DDIA-01-%E6%9E%B6%E6%9E%84%E6%9D%83%E8%A1%A1%E6%B2%A1%E6%9C%89%E9%93%B6%E5%BC%B9/">DDIA-01-从130万日订单看架构权衡：没有银弹只有取舍</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/07/08/2023-07-08-DDIA-02-SLA%E4%B8%8ESLO%E5%AE%9E%E6%88%98/">DDIA-02：SLI、SLO 与 SLA，如何定义可用性目标和错误预算</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/07/16/2023-07-16-DDIA-02-p99%E6%AF%94%E5%B9%B3%E5%9D%87%E5%80%BC%E9%87%8D%E8%A6%81/">DDIA-02：用 p99、均值和超时比例观察订单查询</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/07/31/2023-07-31-DDIA-02-%E9%9D%9E%E5%8A%9F%E8%83%BD%E6%80%A7%E9%9C%80%E6%B1%82/">DDIA-02-非功能性需求：那些PM不会写进PRD的东西</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/08/03/2023-08-03-DDIA-03-%E5%85%B3%E7%B3%BB%E6%A8%A1%E5%9E%8Bvs%E6%96%87%E6%A1%A3%E6%A8%A1%E5%9E%8B/">DDIA-03-关系模型vs文档模型：电商订单该存MySQL还是MongoDB</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/08/17/2023-08-17-DDIA-03-%E5%9B%BE%E6%95%B0%E6%8D%AE%E6%A8%A1%E5%9E%8B/">DDIA-03-图数据模型：当你的订单关联比二叉树还复杂</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/08/26/2023-08-26-DDIA-03-%E5%A3%B0%E6%98%8E%E5%BC%8F%E6%9F%A5%E8%AF%A2vs-ORM/">DDIA-03-声明式查询的力量：为什么ORM有时候是你的敌人</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/09/10/2023-09-10-DDIA-03-%E5%A4%9A%E5%AF%B9%E5%A4%9A%E5%85%B3%E7%B3%BB%E5%BB%BA%E6%A8%A1/">DDIA-03-多对多关系的数据库建模：从中间表到图遍历</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/09/13/2023-09-13-DDIA-03-%E5%A4%9A%E6%A8%A1%E5%9E%8B%E5%AD%98%E5%82%A8%E7%AD%96%E7%95%A5/">DDIA-03-实战：订单中心的多模型存储策略——MySQL主库+ES搜索+HBase归档</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/09/27/2023-09-27-DDIA-04-B-Tree%E7%B4%A2%E5%BC%95%E5%9F%BA%E7%A1%80%E8%AE%BE%E6%96%BD/">DDIA-04-B-Tree：数据库索引的基础设施，为什么它60岁了还在用</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/10/08/2023-10-08-DDIA-04-LSM-Tree%E5%AD%98%E5%82%A8%E5%BC%95%E6%93%8E/">DDIA-04-从零实现LSM-Tree：日志结构存储引擎的核心思想</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/10/16/2023-10-16-DDIA-04-%E5%88%97%E5%BC%8F%E5%AD%98%E5%82%A8/">DDIA-04-列式存储：为什么SELECT *在数仓里是性能杀手</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/10/29/2023-10-29-DDIA-04-%E5%AD%98%E5%82%A8%E5%BC%95%E6%93%8E%E9%80%89%E5%9E%8B/">DDIA-04-从RocksDB到MySQL InnoDB：不同场景的存储引擎选型</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/11/06/2023-11-06-DDIA-04-%E6%85%A2SQL%E4%BC%98%E5%8C%96%E5%8E%9F%E7%90%86/">DDIA-04-实战：1124→6，慢SQL优化背后的存储引擎原理</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/11/15/2023-11-15-DDIA-05-Schema%E6%BC%94%E5%8C%96/">DDIA-05-前后兼容与Schema演化：API版本管理的技术债务</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/11/24/2023-11-24-DDIA-05-SyncTask%E6%B6%88%E6%81%AF%E6%A0%BC%E5%BC%8F%E6%BC%94%E5%8C%96/">DDIA-05-实战：93个Handler的SyncTask引擎如何应对消息格式演化</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/12/13/2023-12-13-DDIA-05-%E7%BC%96%E7%A0%81%E4%B8%8E%E6%BC%94%E5%8C%96/">DDIA-05-编码与演化的艺术：JSON/Protobuf/Avro在电商系统中的真实选择</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/12/15/2023-12-15-DDIA-06-%E4%B8%BB%E4%BB%8E%E5%A4%8D%E5%88%B6Binlog/">DDIA-06-主从复制：MySQL Binlog复制到底做了什么</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/01/07/2024-01-07-DDIA-06-%E5%90%8C%E6%AD%A5vs%E5%BC%82%E6%AD%A5%E5%A4%8D%E5%88%B6/">DDIA-06同步vs异步复制：99.99%可用性要求下的复制策略选择</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/01/16/2024-01-16-DDIA-06-%E5%A4%8D%E5%88%B6%E5%BB%B6%E8%BF%9F%E4%B8%8E%E6%9C%80%E7%BB%88%E4%B8%80%E8%87%B4%E6%80%A7/">DDIA-06-复制延迟与最终一致性：你看到的库存可能不是真实库存</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/01/25/2024-01-25-DDIA-06-%E5%A4%9A%E4%B8%BB%E5%A4%8D%E5%88%B6%E4%B8%8ECAP/">DDIA-06：多主复制、无主复制与分区下的取舍</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/02/06/2024-02-06-DDIA-06-%E8%AF%BB%E5%86%99%E5%88%86%E7%A6%BB%E5%AE%9E%E6%88%98/">DDIA-06-实战：订单中心读写分离——主库扛写从库扛读的正确姿势</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <span class="is-current" aria-current="page">DDIA-07-一致性哈希：当分片不再是2的幂次</span>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/02/18/2024-02-18-DDIA-07-%E5%88%86%E5%BA%93%E5%88%86%E8%A1%A8%E6%8E%A8%E6%BC%94/">DDIA-07-实战：130万日订单的分库分表推演——基于ShardingSphere-JDBC</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/03/09/2024-03-09-DDIA-07-%E5%88%86%E7%89%87%E5%85%A5%E9%97%A8/">DDIA-07-分片入门：当一张表大到MySQL装不下</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/03/18/2024-03-18-DDIA-07-%E5%88%86%E7%89%87%E9%94%AE%E9%80%89%E6%8B%A9%E8%89%BA%E6%9C%AF/">DDIA-07-分片键的选择艺术：为什么user_id比order_id更适合</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/03/30/2024-03-30-DDIA-07-%E8%B7%A8%E5%88%86%E7%89%87%E6%9F%A5%E8%AF%A2%E4%B8%83%E5%A4%A7%E8%A7%A3%E6%B3%95/">DDIA-07-跨分片查询的七大解法：从分页到聚合</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/04/05/2024-04-05-DDIA-08-2PC%E5%88%B0TCC/">DDIA-08：Seata AT 与 TCC 的事务边界和单次压测对照</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/04/17/2024-04-17-DDIA-08-ACID%E7%9C%9F%E6%AD%A3%E5%90%AB%E4%B9%89/">DDIA-08-ACID到底是什么意思：比面试官问的深一点</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/04/27/2024-04-27-DDIA-08-MVCC%E5%A4%9A%E7%89%88%E6%9C%AC%E5%B9%B6%E5%8F%91%E6%8E%A7%E5%88%B6/">DDIA-08-MVCC多版本并发控制：PostgreSQL和MySQL都在用的魔法</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/05/12/2024-05-12-DDIA-08-%E9%95%BF%E4%BA%8B%E5%8A%A1%E4%B8%8E%E6%AD%BB%E9%94%81/">DDIA-08-事务不是万能的：长事务、死锁与乐观锁实战经验</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/05/16/2024-05-16-DDIA-08-%E9%9A%94%E7%A6%BB%E7%BA%A7%E5%88%AB%E4%BA%8B%E5%8A%A1%E4%B8%96%E7%95%8C/">DDIA-08-隔离级别的事务世界：从读未提交到可序列化</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/05/31/2024-05-31-DDIA-09-SyncTask%E8%B6%85%E6%97%B6%E5%B9%82%E7%AD%89/">DDIA-09-实战：SyncTask引擎的超时控制与幂等设计——V2版本的工程修复</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/06/10/2024-06-10-DDIA-09-%E5%88%86%E5%B8%83%E5%BC%8F%E7%B3%BB%E7%BB%9F%E4%B8%89%E5%A4%A7%E9%97%AE%E9%A2%98/">DDIA-09-分布式系统的三大问题：不可靠网络、不可靠时钟、部分失效</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/06/20/2024-06-20-DDIA-09-%E6%95%85%E9%9A%9C%E6%8E%92%E6%9F%A5/">DDIA-09-分布式系统故障排查：你没见过不代表没发生过</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/07/04/2024-07-04-DDIA-09-%E8%84%91%E8%A3%82%E4%B8%8E%E7%BD%91%E7%BB%9C%E5%88%86%E5%8C%BA/">DDIA-09-脑裂与网络分区：CAP定理中P的残酷真相</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/07/06/2024-07-06-DDIA-09-%E8%B6%85%E6%97%B6%E4%B8%8E%E9%87%8D%E8%AF%95/">DDIA-09-超时与重试：如何设计一个不会雪崩的重试策略</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/07/22/2024-07-22-DDIA-10-2PC%E4%B8%8E%E5%85%B1%E8%AF%86/">DDIA-10-两阶段提交与共识的边界：电商库存扣减为什么不能偷懒</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/07/30/2024-07-30-DDIA-10-Choreography%E4%B8%80%E8%87%B4%E6%80%A7/">DDIA-10-实战：afterExecute编排下的一致性问题——Choreography模式的取舍</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/08/15/2024-08-15-DDIA-10-Raft%E5%85%B1%E8%AF%86%E7%AE%97%E6%B3%95/">DDIA-10-Raft共识算法图解：选主+日志复制+安全性</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/08/26/2024-08-26-DDIA-10-%E4%B8%80%E8%87%B4%E6%80%A7%E6%A8%A1%E5%9E%8B%E9%98%B6%E6%A2%AF/">DDIA-10-从线性一致性到因果一致性：一致性模型的阶梯</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/09/08/2024-09-08-DDIA-10-%E5%88%86%E5%B8%83%E5%BC%8F%E9%94%81/">DDIA-10-ZooKeeper与etcd：为什么分布式锁不应该自己实现</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/09/09/2024-09-09-DDIA-11-MapReduce%E7%81%B5%E9%AD%82/">DDIA-11-MapReduce的灵魂：分区、排序、归并为什么是批处理的基石</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/09/19/2024-09-19-DDIA-11-%E6%89%B9%E5%A4%84%E7%90%86%E8%BF%9B%E5%8C%96%E5%8F%B2/">DDIA-11-从MapReduce到Spark：批处理引擎的进化史</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/10/10/2024-10-10-DDIA-11-%E6%97%A5%E6%8A%A5%E8%A1%A8%E6%89%B9%E5%A4%84%E7%90%86%E5%AE%9E%E6%88%98/">DDIA-11-实战：电商日报表的批处理设计——从MySQL全量扫描到增量快照</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/10/19/2024-10-19-DDIA-12-CDC%E4%BA%8B%E4%BB%B6%E9%A9%B1%E5%8A%A8%E5%AE%9E%E6%88%98/">DDIA-12-实战：订单状态变更的实时流——从定时扫表到CDC事件驱动</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/10/26/2024-10-26-DDIA-12-Kafka%E5%AD%98%E5%82%A8%E8%AE%BE%E8%AE%A1/">DDIA-12-Kafka的存储设计：日志结构存储引擎在消息队列的华丽复现</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/11/03/2024-11-03-DDIA-12-%E6%9C%89%E7%8A%B6%E6%80%81%E6%B5%81%E5%A4%84%E7%90%86/">DDIA-12-有状态流处理：窗口、水印与精确一次语义</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/11/15/2024-11-15-DDIA-12-%E6%B5%81%E5%A4%84%E7%90%86%E5%93%B2%E5%AD%A6-%E4%BA%8B%E4%BB%B6%E6%97%B6%E9%97%B4/">DDIA-12-流处理的哲学：事件时间vs处理时间，为什么这件事很重要</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/11/30/2024-11-30-DDIA-12-%E6%B5%81%E6%89%B9%E4%B8%80%E4%BD%93/">DDIA-12-流批一体：为什么Flink在同时讨好两拨人</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/12/10/2024-12-10-DDIA-13-%E4%BA%8B%E4%BB%B6%E6%BA%AF%E6%BA%90%E4%B8%8ECQRS/">DDIA-13-事件溯源与CQRS：把数据库当成事件日志来设计</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/12/14/2024-12-14-DDIA-13-%E6%B5%81%E5%BC%8F%E6%9E%B6%E6%9E%84%E5%B7%A5%E7%A8%8B%E6%8C%91%E6%88%98/">DDIA-13-流式架构的工程挑战：乱序、重复、延迟——你能怎么办</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/12/27/2024-12-27-DDIA-13-%E6%B5%81%E5%BC%8F%E7%B3%BB%E7%BB%9F%E4%B8%96%E7%95%8C%E8%A7%82/">DDIA-13流式系统的世界观：一切数据都是流</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2025/01/07/2025-01-07-DDIA-14-GDPR%E4%B8%8E%E9%9A%90%E7%A7%81%E8%AE%BE%E8%AE%A1/">DDIA-14-GDPR与隐私设计：技术之外的法律红线</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2025/01/14/2025-01-14-DDIA-14-%E5%B7%A5%E7%A8%8B%E5%B8%88%E7%A4%BE%E4%BC%9A%E8%B4%A3%E4%BB%BB/">DDIA-14：工程师的社会责任——代码即权力，架构即政治</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2025/02/05/2025-02-05-DDIA-14-%E6%95%B0%E6%8D%AE%E4%BC%A6%E7%90%86/">DDIA-14数据系统的伦理维度：你的推荐算法在做正确的事吗</a>
+                          
+                        </li>
+                      
+                    </ol>
+                  </details>
+                
+              </div>
+            
+          </header>
+          
+            <details class="ax-mobile-toc d-lg-none" id="mobile-toc" hidden>
+              <summary>目录</summary>
+            </details>
+          
+          <article class="post-content ax-prose">
+            <p id="seo-header">DDIA-07-一致性哈希：当分片不再是2的幂次</p>
+            
+            
+              <div class="markdown-body">
+                
+                <h2 id="引言：一次扩容引发的血案"><a href="#引言：一次扩容引发的血案" class="headerlink" title="引言：一次扩容引发的血案"></a>引言：一次扩容引发的血案</h2><p>凌晨两点，告警群炸了。</p>
+<p>Redis 缓存命中率从 98% 直线掉到 12%，MySQL 连接池瞬间打满，订单查询超时，用户端白屏。值班同学紧急回滚扩容操作，15 分钟后恢复。事后复盘，根因只有一句话：<strong>缓存 key 用 <code>hash(key) % N</code> 计算分片，加了一台 Redis 后 N 从 10 变成 11，90% 的缓存 key 指向了错误节点，缓存集体失效，DB 被穿透。</strong></p>
+<p>这不是虚构故事。六年前，我刚接触分片系统时，这就是我亲手踩过的坑。当时直觉是”多加几台机器分散压力”，完全没意识到取模分片的数学本质：<strong>N 变化 &#x3D; 全量重新映射</strong>。</p>
+<p>DDIA 第 7 章把这个问题抽象到了极致：一致性哈希 vs 固定分区，本质是在”动态性”和”确定性”之间做取舍。本文从一个真实的扩容翻车案例开始，把一致性哈希的原理、虚拟节点机制、与 Redis Cluster 的关系，以及它为什么不适用于关系数据库分片，逐一说清楚。</p>
+<hr>
+<h2 id="一、哈希取模：直觉方案，致命缺陷"><a href="#一、哈希取模：直觉方案，致命缺陷" class="headerlink" title="一、哈希取模：直觉方案，致命缺陷"></a>一、哈希取模：直觉方案，致命缺陷</h2><h3 id="1-1-取模的数学本质"><a href="#1-1-取模的数学本质" class="headerlink" title="1.1 取模的数学本质"></a>1.1 取模的数学本质</h3><figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">node = hash(key) % N<br></code></pre></td></tr></table></figure>
+
+<p>这个公式简单到任何工程师都能秒懂。当 N&#x3D;4 时，四个节点均匀分担流量，一切完美。</p>
+<h3 id="1-2-扩容时发生了什么"><a href="#1-2-扩容时发生了什么" class="headerlink" title="1.2 扩容时发生了什么"></a>1.2 扩容时发生了什么</h3><p>假设 N 从 4 变成 5，我们需要回答一个问题：<strong>有多少 key 会被迁移到新节点？</strong></p>
+<p>具体来说：原本落在节点 0 的 key，在新映射下是否还落在节点 0？不一定了。</p>
+<p>设 <code>key-A</code> 的哈希值对 4 取模余 0，当 N&#x3D;5 时，同一个哈希值对 5 取模可能余 3。原本存在节点 0 上的数据，现在要去找节点 3 读——缓存必然 miss。</p>
+<p>迁移比例可以精确计算：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text">对于任意 key，N → N+1 时：<br>- 如果 hash(key) % (N+1) == hash(key) % N → 不需要迁移<br>- 否则 → 需要迁移<br><br>只有 hash(key) % (N+1) == hash(key) % N 的 key 不需要迁移，<br>在 N=4、N+1=5 的情况下，比例约为 1/5 = 20%。<br>所以 80% 的 key 需要迁移。<br></code></pre></td></tr></table></figure>
+
+<p>推广到一般情况：</p>
+<table>
+<thead>
+<tr>
+<th>N 的变化</th>
+<th>不需要迁移的比例</th>
+<th>需要迁移的比例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>4 → 5</td>
+<td>20%</td>
+<td><strong>80%</strong></td>
+</tr>
+<tr>
+<td>9 → 10</td>
+<td>10%</td>
+<td><strong>90%</strong></td>
+</tr>
+<tr>
+<td>99 → 100</td>
+<td>1%</td>
+<td><strong>99%</strong></td>
+</tr>
+</tbody></table>
+<p><strong>N 越大，每次扩缩容迁移的数据比例越接近 100%。</strong> 这不是 bug，是数学。</p>
+<h3 id="1-3-缓存雪崩机制"><a href="#1-3-缓存雪崩机制" class="headerlink" title="1.3 缓存雪崩机制"></a>1.3 缓存雪崩机制</h3><p>对于缓存系统，迁移 &#x3D; 缓存失效。失效 key 的请求直接打到 DB：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><code class="hljs text">1. 扩容 N → N+1<br>2. 旧缓存映射失效，命中率骤降<br>3. 大量请求穿透到数据库<br>4. DB 连接池耗尽 → 进一步拖慢所有请求<br>5. 上游超时重试 → 请求量翻倍 → 恶性循环<br></code></pre></td></tr></table></figure>
+
+<p>取模哈希这种方案，<strong>容量高</strong>和<strong>弹性好</strong>是两个相互矛盾的目标。你选了一个，就得牺牲另一个。</p>
+<hr>
+<h2 id="二、一致性哈希：环形空间上的分片艺术"><a href="#二、一致性哈希：环形空间上的分片艺术" class="headerlink" title="二、一致性哈希：环形空间上的分片艺术"></a>二、一致性哈希：环形空间上的分片艺术</h2><h3 id="2-1-把哈希空间卷成一个环"><a href="#2-1-把哈希空间卷成一个环" class="headerlink" title="2.1 把哈希空间卷成一个环"></a>2.1 把哈希空间卷成一个环</h3><p>一致性哈希的核心思想是：<strong>把哈希值空间首尾相连，形成一个环。</strong></p>
+<ul>
+<li>哈希函数输出范围：0 ~ 2^32 - 1（以 MD5&#x2F;SHA1 为例）</li>
+<li>节点不再对应到下标 0,1,2,3…，而是对应到环上的一个位置</li>
+<li>数据的存储规则：沿环顺时针走到第一个（或下一个）节点</li>
+</ul>
+<p>这就是它和取模的本质区别：<strong>取模是”点到点的静态映射”；一致性哈希是”点到节点的动态寻址”。</strong></p>
+<h3 id="2-2-加节点：只影响相邻节点"><a href="#2-2-加节点：只影响相邻节点" class="headerlink" title="2.2 加节点：只影响相邻节点"></a>2.2 加节点：只影响相邻节点</h3><p>假设环上有三个节点 A、B、C：</p>
+<p><img loading="lazy" decoding="async" src="/images/diagrams/fixes/consistent-hash-add-node.light.svg" alt="一致性哈希环：加节点 D 前后对比" data-light-src="/images/diagrams/fixes/consistent-hash-add-node.light.svg" data-dark-src="/images/diagrams/fixes/consistent-hash-add-node.svg" width="1100" height="560"></p>
+<p>数据分布：</p>
+<ul>
+<li>hash 落在 A→B 弧段的 → 存到 B</li>
+<li>hash 落在 B→C 弧段的 → 存到 C</li>
+<li>hash 落在 C→A 弧段的 → 存到 A</li>
+</ul>
+<p>现在在 A 和 B 之间加一个新节点 D：</p>
+<p>变化：</p>
+<ul>
+<li>A→D 弧段的 key 现在落在 D（原来在 B）</li>
+<li>D→B 弧段的 key 仍然落在 B</li>
+<li>B→C 弧段不受影响</li>
+<li>C→A 弧段不受影响</li>
+</ul>
+<p>如果把环上的数据量近似为均匀分布，加一个节点只需要迁移 <strong>1&#x2F;N</strong> 的数据。</p>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>取模哈希迁移量</th>
+<th>一致性哈希迁移量</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>10 节点加 1 个</td>
+<td>90%</td>
+<td>~9%</td>
+</tr>
+<tr>
+<td>100 节点加 1 个</td>
+<td>99%</td>
+<td>~1%</td>
+</tr>
+</tbody></table>
+<p>这不是渐进优化，这是<strong>两个数量级的差距</strong>。取模哈希让你不敢弹性扩缩；一致性哈希让你随时弹。</p>
+<h3 id="2-3-删节点：同样的局部影响"><a href="#2-3-删节点：同样的局部影响" class="headerlink" title="2.3 删节点：同样的局部影响"></a>2.3 删节点：同样的局部影响</h3><p>节点宕机或下线时，只影响该节点上的数据，这些数据被顺时针重分配到下一个节点。其他节点的数据完全不动。</p>
+<p>这也是为什么一致性哈希天然适合做<strong>状态服务器的路由</strong>：用户会话绑定、客户端连接路由、分布式锁归属——这些场景中，节点增减时你希望尽可能不动已有映射。</p>
+<hr>
+<h2 id="三、虚拟节点：当物理节点太少时"><a href="#三、虚拟节点：当物理节点太少时" class="headerlink" title="三、虚拟节点：当物理节点太少时"></a>三、虚拟节点：当物理节点太少时</h2><h3 id="3-1-真实世界的环是不均匀的"><a href="#3-1-真实世界的环是不均匀的" class="headerlink" title="3.1 真实世界的环是不均匀的"></a>3.1 真实世界的环是不均匀的</h3><p>一致性哈希在理想环下完美工作，但真实世界的物理节点不是均匀分布在环上的。</p>
+<p><strong>三台机器在环上的哈希位置完全随机，这意味着：</strong></p>
+<ul>
+<li>节点 A 和 B 之间可能填充了 50% 的环空间</li>
+<li>节点 B 和 C 之间可能只有 15%</li>
+<li>结果：A 承担了 50% 的请求，C 只有 15%</li>
+</ul>
+<p>这叫作<strong>数据倾斜（Data Skew）</strong>。</p>
+<h3 id="3-2-虚拟节点-打散重分布"><a href="#3-2-虚拟节点-打散重分布" class="headerlink" title="3.2 虚拟节点 &#x3D; 打散重分布"></a>3.2 虚拟节点 &#x3D; 打散重分布</h3><p>解决方案很优雅：<strong>每个物理节点映射到环上的多个位置。</strong></p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">物理节点 A → 虚拟节点 A#1, A#2, ..., A#200<br>物理节点 B → 虚拟节点 B#1, B#2, ..., B#200<br>物理节点 C → 虚拟节点 C#1, C#2, ..., C#200<br></code></pre></td></tr></table></figure>
+
+<p><img loading="lazy" decoding="async" src="/images/diagrams/fixes/consistent-hash-vnodes.light.svg" alt="虚拟节点：把物理节点打散到环上" data-light-src="/images/diagrams/fixes/consistent-hash-vnodes.light.svg" data-dark-src="/images/diagrams/fixes/consistent-hash-vnodes.svg" width="1100" height="560"></p>
+<p>每个物理节点的 200 个虚拟节点分散在环上的不同位置。当 600 个虚拟节点（3 物理 × 200 虚拟）近乎均匀地覆盖整个环，每个物理节点负担的数据量就会非常接近 1&#x2F;3。</p>
+<p><strong>一个关键性质：虚拟节点本质是用虚拟节点数量换取负载均衡。</strong> 虚拟节点数越多，负载越均匀；但维护成本也越高。经验值是 100-200 个，实际足够覆盖绝大多数场景。</p>
+<h3 id="3-3-为什么是-100-200-个"><a href="#3-3-为什么是-100-200-个" class="headerlink" title="3.3 为什么是 100-200 个"></a>3.3 为什么是 100-200 个</h3><p>这个数字并非臆造。Apache Cassandra 的默认配置 <code>num_tokens=256</code>，elastiCache 和 Twemproxy 也采用了类似的量级。</p>
+<p>背后有一个统计原理：N 个随机点落在 [0,1) 上，相邻点间距期望值是 1&#x2F;N，标准差约也是 1&#x2F;N。虚拟节点把间距的标准差压到这个数量级，从而把负载差异控制在几个百分点。</p>
+<hr>
+<h2 id="四、Redis-Cluster-的-16384-个-slot：另一种一致性哈希"><a href="#四、Redis-Cluster-的-16384-个-slot：另一种一致性哈希" class="headerlink" title="四、Redis Cluster 的 16384 个 slot：另一种一致性哈希"></a>四、Redis Cluster 的 16384 个 slot：另一种一致性哈希</h2><p>很多人问我：Redis Cluster 用的是不是一致性哈希？技术上不是，但<strong>思想上是一致的。</strong></p>
+<h3 id="4-1-Redis-Cluster-的哈希槽机制"><a href="#4-1-Redis-Cluster-的哈希槽机制" class="headerlink" title="4.1 Redis Cluster 的哈希槽机制"></a>4.1 Redis Cluster 的哈希槽机制</h3><p>Redis Cluster 将整个 key 空间划分为 <strong>16384 个哈希槽（hash slot）</strong>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">slot = CRC16(key) % 16384<br></code></pre></td></tr></table></figure>
+
+<p>每个主节点负责一部分 slot 的集合。例如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">Node A: slots 0-5460    (5461 个)<br>Node B: slots 5461-10922 (5462 个)<br>Node C: slots 10923-16383 (5461 个)<br></code></pre></td></tr></table></figure>
+
+<h3 id="4-2-加节点时的迁移行为"><a href="#4-2-加节点时的迁移行为" class="headerlink" title="4.2 加节点时的迁移行为"></a>4.2 加节点时的迁移行为</h3><p>当集群加一个新节点 D 时：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><code class="hljs text">操作：将 Node A 的 slots 0-1365 迁移到 D<br>     Node B 的 slots 5461-6826 迁移到 D<br>     Node C 的 slots 10923-12288 迁移到 D<br><br>迁移的是 slot 而非 key。迁移过程中：<br>- 源节点标记该 slot 为 MIGRATING<br>- 目标节点标记该 slot 为 IMPORTING<br>- ASK 重定向让客户端知道数据正在搬迁<br></code></pre></td></tr></table></figure>
+
+<p>这本质上就是一种 <strong>slot 级别的一致性哈希</strong>。区别在于：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>经典一致性哈希</th>
+<th>Redis Cluster</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>映射单元</td>
+<td>key → node</td>
+<td>key → slot → node</td>
+</tr>
+<tr>
+<td>粒度</td>
+<td>细（per-key）</td>
+<td>中（per-slot）</td>
+</tr>
+<tr>
+<td>迁移单位</td>
+<td>单个 key</td>
+<td>slot 集合</td>
+</tr>
+<tr>
+<td>一致性</td>
+<td>最终一致（读修复）</td>
+<td>MIGRATING&#x2F;IMPORTING 状态</td>
+</tr>
+<tr>
+<td>最大节点数</td>
+<td>虚拟节点制</td>
+<td>理论 16384 台</td>
+</tr>
+</tbody></table>
+<p>Redis 团队的选择很务实：<strong>slot 数量固定为 16384，意味着映射表大小可控（16k 个 bitmap），cluster nodes 通信协议包的 payload 也足够紧凑。</strong> 这本质上是一种”固定哈希槽 + 动态 slot 分配”的做法，DDIA 第 7 章中称之为<strong>固定分区（Fixed-Partition）</strong>——分区的数量不随节点变化，但分区到节点的映射可以动态调整。</p>
+<hr>
+<h2 id="五、实战选择：一致性哈希-vs-取模-vs-固定分区"><a href="#五、实战选择：一致性哈希-vs-取模-vs-固定分区" class="headerlink" title="五、实战选择：一致性哈希 vs 取模 vs 固定分区"></a>五、实战选择：一致性哈希 vs 取模 vs 固定分区</h2><h3 id="5-1-什么时候用一致性哈希"><a href="#5-1-什么时候用一致性哈希" class="headerlink" title="5.1 什么时候用一致性哈希"></a>5.1 什么时候用一致性哈希</h3><p>一致性哈希的最佳战场有三个条件：</p>
+<ol>
+<li><strong>节点需要频繁动态扩缩</strong></li>
+<li><strong>数据迁移成本极高</strong>（缓存冷启动、大规模状态同步）</li>
+<li><strong>不需要范围查询</strong>（一致性哈希天然打乱数据顺序）</li>
+</ol>
+<p>典型场景：</p>
+<ul>
+<li><strong>分布式缓存分片</strong>：Memcached 集群（Twemproxy）、Redis Cluster、ElastiCache</li>
+<li><strong>网关&#x2F;负载均衡的状态路由</strong>：客户端 IP&#x2F;会话 ID → 固定后端（sticky session）</li>
+<li><strong>分布式调度器</strong>：Celery&#x2F;Quartz 的集群状态归属</li>
+</ul>
+<h3 id="5-2-什么时候不要用"><a href="#5-2-什么时候不要用" class="headerlink" title="5.2 什么时候不要用"></a>5.2 什么时候不要用</h3><p><strong>关系数据库分片不要用一致性哈希。</strong></p>
+<p>为什么？因为把订单 ID 做一致性哈希，订单数据在物理节点上是随机分布的：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><code class="hljs text">order_1 (user=1001, time=10:00) → Node B<br>order_2 (user=1001, time=10:05) → Node C<br>order_3 (user=1001, time=10:10) → Node A<br></code></pre></td></tr></table></figure>
+
+<p>同一个用户的三笔订单落在了三个不同的节点上。做”查某用户的所有订单”，需要 scatter-gather 到所有节点，然后排序合并。节点一多，查询效率断崖下跌。</p>
+<h3 id="5-3-订单分片实战做法"><a href="#5-3-订单分片实战做法" class="headerlink" title="5.3 订单分片实战做法"></a>5.3 订单分片实战做法</h3><p>对于订单数据存储，业界成熟的做法不是一致性哈希，而是<strong>分片键 + 固定分片数 + 映射表</strong>：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><code class="hljs text">架构简图：<br><br>             ┌─────────────┐<br>             │  ShardProxy  │  ← 内部持有映射表<br>             └──────┬──────┘<br>        ┌───────────┼───────────┐<br>        │           │           │<br>   ┌────▼────┐ ┌───▼────┐ ┌───▼────┐<br>   │ DB_0    │ │ DB_1   │ │ DB_2   │<br>   │shard 0-3│ │shard 4-7│ │shard8-11│<br>   └─────────┘ └────────┘ └────────┘<br><br>规则：<br>- orders_0 到 orders_99：固定 100 个物理分片<br>- 分片键 = order_id 的 hash % 100<br>- 映射表记录 shard_i → 在哪台机器上<br>- 扩容时不改 hash 函数，只更新映射表 → 只迁移指定分片<br></code></pre></td></tr></table></figure>
+
+<p>这和 Redis Cluster 的 slot 机制如出一辙：<strong>hash 层的分区数是固定的，物理层的节点映射是可以动的。</strong> 这种设计同时兼顾了范围查询、分组查询的需要和扩容时的最小迁移——同一分片内仍然是连续存储，可以做批量查询；扩容时动的是映射表，不是 hash 函数。</p>
+<hr>
+<h2 id="六、DDIA-第七章的呼应"><a href="#六、DDIA-第七章的呼应" class="headerlink" title="六、DDIA 第七章的呼应"></a>六、DDIA 第七章的呼应</h2><p>DDIA 第 7 章的核心洞察之一是：<strong>分区策略的本质是在”使分区变小变多”（fine-grained partitioning）和”使分区变少变大”之间做权衡。</strong></p>
+<p>一致性哈希代表了”极细粒度分区”的思路——每个 key 都是独立的一小片，重构映射时成本极低——一个节点下线只需要重映射它上面的那部分 key，剩下的不动。这种策略天然适合无状态、不需要跨分区查询的缓存和路由场景。</p>
+<p>而固定分区代表了”粗粒度区块分配”的思路——分区数不变，节点增减时把分区在节点间重新分配。这种策略适合需要跨分区聚合、范围和批量查询的存储场景。</p>
+<p><strong>有趣的是，Redis Cluster 用 16384 个 slot 走在了极细粒度和固定分区之间的中间地带。</strong> slot 足够多使得负载偏差小到一个可管理的范围，但又不会多到让重分配复杂到不可实现——迁移的最小粒度是一个 slot，而不必到 key 级别。</p>
+<p>至于哈希取模，DDIA 几乎没有为其辩护。它的适用场景只有一种：<strong>你确定 N 永远不变。</strong> 而在云计算的世界里，”永远不变”是少数，”随时会变”才是常态。</p>
+<hr>
+<h2 id="总结"><a href="#总结" class="headerlink" title="总结"></a>总结</h2><p>一致性哈希不是银弹，但它解决了一个真实而痛苦的问题：<strong>如何让分布式系统的数据映射，在节点变化时只发生局部调整，而不是全量重分布。</strong></p>
+<p>核心思路：<strong>环形空间 → 顺时针寻址 → 加减节点只影响相邻节点。</strong> 虚拟节点补上最后一环——少量物理节点也能做到近似均匀分布。</p>
+<p>Redis Cluster 以它的 16384 个哈希槽，用一种务实的方式证明了”一致性哈希的思想”在生产环境中的巨大威力。而订单分片等存储场景，则提醒我们：<strong>凡是要范围查询、要批量检索的时候，一致性哈希不是答案。</strong> 用固定分片 + 映射表，把 Hash 层和物理层解耦，才是存储分片的正确姿势。</p>
+<p>六年前扩容翻车的凌晨，我学到的是：<code>hash(key) % N</code> 用起来很快，还起来很贵。六年后的今天，每当设计一个新的分片系统，我都会首先问自己两个问题：</p>
+<ol>
+<li><strong>节点数量会不会变？</strong> 会 → 取模出局</li>
+<li><strong>需不需要范围查询？</strong> 需要 → 一致性哈希出局</li>
+</ol>
+<p>解决这两个问题，剩下的工程细节都在可控范围之内。</p>
+<hr>
+<p><em>本文是 DDIA 系列的第 7 篇。下一篇将<a href="/2024/02/18/2024-02-18-DDIA-07-%E5%88%86%E5%BA%93%E5%88%86%E8%A1%A8%E6%8E%A8%E6%BC%94/">基于大促峰值 130 万日订单的假设做一次分库分表推演</a>。</em></p>
+
+                
+              </div>
+            
+            <div>
+              
+
+<div class="post-metas">
+  
+  
+    <div class="post-meta post-meta--tags">
+      <svg class="ax-ico" aria-hidden="true" focusable="false"><use href="#ax-ico-tag"></use></svg>
+      
+        <a href="/tags/Redis/" class="print-no-link">#Redis</a>
+      
+        <a href="/tags/DDIA/" class="print-no-link">#DDIA</a>
+      
+        <a href="/tags/%E5%88%86%E5%B8%83%E5%BC%8F/" class="print-no-link">#分布式</a>
+      
+        <a href="/tags/ShardingSphere/" class="print-no-link">#ShardingSphere</a>
+      
+    </div>
+  
+</div>
+
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>DDIA-07-一致性哈希：当分片不再是2的幂次</div>
+      <div>https://aster-xu-lab.github.io/2024/02/15/2024-02-15-DDIA-07-一致性哈希/</div>
+      <div class="license-actions">
+        <button type="button" class="ax-copy-inline" data-copy-text="https://aster-xu-lab.github.io/2024/02/15/2024-02-15-DDIA-07-一致性哈希/">复制链接</button>
+        <button type="button" class="ax-copy-inline" data-copy-text="[DDIA-07-一致性哈希：当分片不再是2的幂次](https://aster-xu-lab.github.io/2024/02/15/2024-02-15-DDIA-07-一致性哈希/)">复制 Markdown</button>
+      </div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>AsterXu</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2024年2月15日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <svg class="ax-cc-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-cc-by"></use></svg>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+  </div>
+
+
+
+              
+                
+                <div class="post-prevnext">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2024/02/06/2024-02-06-DDIA-06-%E8%AF%BB%E5%86%99%E5%88%86%E7%A6%BB%E5%AE%9E%E6%88%98/" title="DDIA-06-实战：订单中心读写分离——主库扛写从库扛读的正确姿势">
+                        <svg class="ax-inline-ico ax-prevnext-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-left"></use></svg>
+                        <span class="ax-prevnext-body">
+                          <span class="ax-prevnext-kicker">系列上一篇</span>
+                          <span class="hidden-mobile">DDIA-06-实战：订单中心读写分离——主库扛写从库扛读的正确姿势</span>
+                          <span class="visible-mobile">上一篇</span>
+                        </span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2024/02/18/2024-02-18-DDIA-07-%E5%88%86%E5%BA%93%E5%88%86%E8%A1%A8%E6%8E%A8%E6%BC%94/" title="DDIA-07-实战：130万日订单的分库分表推演——基于ShardingSphere-JDBC">
+                        <span class="ax-prevnext-body">
+                          <span class="ax-prevnext-kicker">系列下一篇</span>
+                          <span class="hidden-mobile">DDIA-07-实战：130万日订单的分库分表推演——基于ShardingSphere-JDBC</span>
+                          <span class="visible-mobile">下一篇</span>
+                        </span>
+                        <svg class="ax-inline-ico ax-prevnext-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-right"></use></svg>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  <span class="sr-only" id="code-copy-status" role="status"></span>
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <svg class="ax-scroll-top-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-up"></use></svg>
+      </a>
+    
+
+    
+  </main>
+
+  
+    <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h2 class="modal-title w-100 font-weight-bold h4" id="ModalLabel">搜索</h2>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form">
+          <input type="text" id="local-search-input" class="form-control validate" autocomplete="off"
+                 aria-controls="local-search-result" aria-describedby="local-search-hint">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        
+          <div class="ax-search-suggest" id="local-search-suggest">
+            <span class="ax-search-suggest__label">热词</span>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="ShardingSphere">ShardingSphere</button>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="SyncTask">SyncTask</button>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="TCC">TCC</button>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="Agent">Agent</button>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="Skill评测">Skill评测</button>
+            
+          </div>
+        
+        <p class="sr-only" id="local-search-status" role="status" aria-live="polite"></p>
+        <div class="list-group" id="local-search-result" role="region" aria-label="搜索结果"></div>
+        <p class="ax-search-hints" id="local-search-hint">
+          <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+          <span><kbd>Enter</kbd> 打开</span>
+          <span><kbd>Esc</kbd> 关闭</span>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <span class="ax-footer__brand">AsterXu Lab</span> <span class="ax-footer__sep">·</span> <span>分布式系统 / 中台架构 / AI 系统工程</span> <span class="ax-footer__sep">·</span> <a href="/atom.xml">RSS</a> <span class="ax-footer__sep">·</span> <a href="https://github.com/aster-xu-lab" target="_blank" rel="noopener">GitHub</a> <span class="ax-footer__sep">·</span> <a href="https://aster-xu-lab.github.io/hexo-theme-asterxu/" target="_blank" rel="noopener">Theme</a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="/lib/nprogress/0.2.0/nprogress.min.js" integrity="sha384-WVrcwN/kiINFnwTi170GvMPVLHVBao1WfcXL/BZAK3VaUaaWX0OOsxMgCiFmrIb1" ></script>
+  <link  rel="stylesheet" href="/lib/nprogress/0.2.0/nprogress.min.css" integrity="sha384-QUGa0w7S89w/V+840rnBtrQYyUEd1VHb88E0/8vc9FvgRy7b7wHlk8S+o0bNJcv0" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100,"barSelector":".bar","spinnerSelector":".spinner","template":"<div class=\"bar\" aria-hidden=\"true\"><div class=\"peg\"></div></div><div class=\"spinner\" aria-hidden=\"true\"><div class=\"spinner-icon\"></div></div>"})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="/lib/jquery/3.6.4/jquery.min.js" integrity="sha384-UG8ao2jwOWB7/oDdObZc6ItJmwUkR/PfMyt9Qs5AwX7PsnYn1CRKCTWyncPTWvaS" ></script>
+<script  src="/lib/bootstrap/4.6.1/js/bootstrap.min.js" integrity="sha384-VHvPCCyXqtD5DqJeNxl2dtTyhF78xXNXdkwX1CZeRusQfRKp+tA7hAShOK/B/fQ2" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+
+
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
+
+
+  
+<script>
+  AsterXuTheme.utils.createScript('/lib/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+    var mobileToc = document.getElementById('mobile-toc');
+    if (mobileToc) {
+      var desktopSlot = toc[0].parentElement;
+      var mobile = window.matchMedia('(max-width: 991.98px)');
+      function placeToc(event) {
+        (event.matches ? mobileToc : desktopSlot).appendChild(toc[0]);
+      }
+      mobile.addEventListener('change', placeToc);
+      placeToc(mobile);
+    }
+
+    function isExpandAllEnabled() {
+      return CONFIG.toc && CONFIG.toc.expand_all === true;
+    }
+    function expandAllToc() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .tocbot-is-collapsed').removeClass('tocbot-is-collapsed');
+    }
+    function updateTocToggle($li, $childList) {
+      var $toggle = $li.children('.toc-toggle');
+      if ($toggle.length === 0) { return; }
+      var collapsed = $childList.hasClass('tocbot-is-collapsed');
+      $toggle
+        .toggleClass('toc-toggle-collapsed', collapsed)
+        .toggleClass('toc-toggle-expanded', !collapsed)
+        .attr('aria-expanded', collapsed ? 'false' : 'true');
+    }
+    function bindTocToggle() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .toc-list-item').each(function() {
+        var $li = jQuery(this);
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) {
+          if ($li.children('.toc-toggle').length === 0) {
+            $li.prepend('<span class="toc-toggle toc-toggle-placeholder" aria-hidden="true">›</span>');
+          }
+          return;
+        }
+
+        if ($li.children('.toc-toggle').length === 0) {
+          $li.prepend('<button type="button" class="toc-toggle toc-toggle-expanded" aria-label="Toggle table of contents" aria-expanded="true">›</button>');
+        }
+        updateTocToggle($li, $childList);
+      });
+      jQuery('#toc-body').off('click.tocToggle').on('click.tocToggle', '.toc-toggle', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var $li = jQuery(this).parent('.toc-list-item');
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) { return; }
+        $childList.toggleClass('tocbot-is-collapsed');
+        updateTocToggle($li, $childList);
+      });
+      if (!window.__tocToggleObserver) {
+        window.__tocToggleObserver = new MutationObserver(function(mutations) {
+          mutations.forEach(function(mutation) {
+            if (mutation.type !== 'attributes' || mutation.attributeName !== 'class') { return; }
+            var $list = jQuery(mutation.target);
+            var $li = $list.parent('.toc-list-item');
+            if ($li.length === 0) { return; }
+            updateTocToggle($li, $list);
+          });
+        });
+        jQuery('#toc-body ol').each(function() {
+          window.__tocToggleObserver.observe(this, { attributes: true });
+        });
+      }
+    }
+    var tocConfig = Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : false,
+      onClick         : function(e) {
+        e.preventDefault();
+        var href = this.getAttribute('href') || '';
+        var id = decodeURIComponent(href.replace(/^#/, ''));
+        var target = id ? document.getElementById(id) : null;
+        if (target) {
+          var top = target.getBoundingClientRect().top + (window.scrollY || document.documentElement.scrollTop || 0) - 84;
+          window.scrollTo({
+            top: Math.max(0, top),
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+          });
+        }
+        if (mobileToc && mobileToc.open) {
+          mobileToc.open = false;
+        }
+      },
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc);
+    if (isExpandAllEnabled()) {
+      tocConfig.collapseDepth = 6;
+    }
+    window.tocbot.init(tocConfig);
+    function updateTocVisibility() {
+      var hasLinks = toc.find('.toc-list-item').length > 0;
+      toc.css('visibility', hasLinks ? 'visible' : 'hidden');
+      if (mobileToc) mobileToc.hidden = !hasLinks;
+    }
+    updateTocVisibility();
+    expandAllToc();
+    bindTocToggle();
+
+    AsterXuTheme.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        updateTocVisibility();
+        expandAllToc();
+        bindTocToggle();
+      }
+    });
+  });
+</script>
+
+
+  <script src="/lib/clipboard.js/2.0.11/clipboard.min.js" integrity="sha384-J08i8An/QeARD9ExYpvphB8BsyOj3Gh2TSh1aLINKO3L0cMSH2dN3E22zFoXEi0Q"></script>
+
+  <script>AsterXuTheme.plugins.codeWidget();</script>
+
+
+  
+<script>
+  AsterXuTheme.utils.createScript('/lib/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    AsterXuTheme.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  AsterXuTheme.utils.createScript('/lib/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    AsterXuTheme.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>AsterXuTheme.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

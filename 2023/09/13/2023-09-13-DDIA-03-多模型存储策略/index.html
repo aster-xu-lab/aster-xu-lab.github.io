@@ -1,0 +1,1653 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+  
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
+  <link rel="icon" href="/img/favicon.png">
+  
+    <link rel="canonical" href="https://aster-xu-lab.github.io/2023/09/13/2023-09-13-DDIA-03-%E5%A4%9A%E6%A8%A1%E5%9E%8B%E5%AD%98%E5%82%A8%E7%AD%96%E7%95%A5/"/>
+  
+  
+    
+    <link rel="alternate" type="application/atom+xml" title="AsterXu Lab" href="/atom.xml">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
+  <meta name="author" content="AsterXu">
+  <meta name="keywords" content="电商供应链中台, 分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
+  
+    <meta name="description" content="一个存储引擎打天下的时代过去了。本文以日订单峰值130万的订单中心为例，拆解MySQL主存储、Elasticsearch搜索引擎、HBase归档存储三者如何协同工作。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="DDIA-03-实战：订单中心的多模型存储策略——MySQL主库+ES搜索+HBase归档">
+<meta property="og:url" content="https://aster-xu-lab.github.io/2023/09/13/2023-09-13-DDIA-03-%E5%A4%9A%E6%A8%A1%E5%9E%8B%E5%AD%98%E5%82%A8%E7%AD%96%E7%95%A5/">
+<meta property="og:site_name" content="AsterXu Lab">
+<meta property="og:description" content="一个存储引擎打天下的时代过去了。本文以日订单峰值130万的订单中心为例，拆解MySQL主存储、Elasticsearch搜索引擎、HBase归档存储三者如何协同工作。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://aster-xu-lab.github.io/images/diagrams/posts/polyglot-storage.light.svg">
+<meta property="article:published_time" content="2023-09-13T14:31:32.000Z">
+<meta property="article:modified_time" content="2026-12-09T08:41:53.000Z">
+<meta property="article:author" content="AsterXu">
+<meta property="article:tag" content="DDIA">
+<meta property="article:tag" content="实战">
+<meta property="article:tag" content="数据库">
+<meta property="article:tag" content="架构">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/images/diagrams/posts/polyglot-storage.light.svg">
+  
+  
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-03-实战：订单中心的多模型存储策略——MySQL主库+ES搜索+HBase归档","datePublished":"2023-09-13T14:31:32.000Z","dateModified":"2026-12-09T08:41:53.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/09/13/2023-09-13-DDIA-03-%E5%A4%9A%E6%A8%A1%E5%9E%8B%E5%AD%98%E5%82%A8%E7%AD%96%E7%95%A5/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"一个存储引擎打天下的时代过去了。本文以日订单峰值130万的订单中心为例，拆解MySQL主存储、Elasticsearch搜索引擎、HBase归档存储三者如何协同工作。","inLanguage":"zh-CN"}</script>
+  
+  
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"DDIA-03-实战：订单中心的多模型存储策略——MySQL主库+ES搜索+HBase归档","item":"https://aster-xu-lab.github.io/2023/09/13/2023-09-13-DDIA-03-%E5%A4%9A%E6%A8%A1%E5%9E%8B%E5%AD%98%E5%82%A8%E7%AD%96%E7%95%A5/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+<meta name="google-site-verification" content="7113qJt3KPxgY_8aAb7HQ8givMBQyCNH_2kpDKmmcPE" />
+
+  
+  <title>DDIA-03-实战：订单中心的多模型存储策略——MySQL主库+ES搜索+HBase归档 - AsterXu Lab</title>
+
+  <link  rel="stylesheet" href="/lib/bootstrap/4.6.1/css/bootstrap.min.css" integrity="sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx" />
+
+
+
+  <link  rel="stylesheet" href="/lib/github-markdown-css/4.0.0/github-markdown.min.css" integrity="sha384-41TLk51mEPibuqZ3qC5guTOeo30Zt7UUaWLUn0/VdpGRO6b3SXA6AaKxj1mYzgAT" />
+
+  <link  rel="stylesheet" href="/lib/hint.css/2.7.0/hint.min.css" integrity="sha384-U3QS2A+2VCArKSTPvCSvSwqMUhHjJkB3UTS6cWqcnmgeF0A5lwg9FylCL7XcIrKY" />
+
+  <link  rel="stylesheet" href="/lib/fancybox/3.5.7/jquery.fancybox.min.css" integrity="sha384-Q8BgkilbsFGYNNiDqJm69hvDS7NCJWOodvfK/cwTyQD4VQA0qKzuPpvqNER1UC0F" />
+
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
+
+
+
+  <script id="theme-configs">
+    var AsterXuTheme = window.AsterXuTheme || {};
+    AsterXuTheme.ctx = Object.assign({}, AsterXuTheme.ctx)
+    var CONFIG = {"hostname":"aster-xu-lab.github.io","root":"/","version":"1.9.9","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"right","visible":"hover","icon":"#"},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"expand_all":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"openkounter":{"server_url":"https://open-kounter.mintimate.cn","path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      AsterXuTheme.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 8.1.2"><script>window.__SRI__ = {"/lib/anchor-js/5.0.0/anchor.min.js":"sha384-jSRyD8wNnUz5C4NoTBYsKI6tN7xI3kanaqGb3XNbQyioKv0Syqx5uPDEasUzZYGy","/lib/bootstrap/4.6.1/css/bootstrap.min.css":"sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx","/lib/bootstrap/4.6.1/js/bootstrap.min.js":"sha384-VHvPCCyXqtD5DqJeNxl2dtTyhF78xXNXdkwX1CZeRusQfRKp+tA7hAShOK/B/fQ2","/lib/clipboard.js/2.0.11/clipboard.min.js":"sha384-J08i8An/QeARD9ExYpvphB8BsyOj3Gh2TSh1aLINKO3L0cMSH2dN3E22zFoXEi0Q","/lib/fancybox/3.5.7/jquery.fancybox.min.css":"sha384-Q8BgkilbsFGYNNiDqJm69hvDS7NCJWOodvfK/cwTyQD4VQA0qKzuPpvqNER1UC0F","/lib/fancybox/3.5.7/jquery.fancybox.min.js":"sha384-Zm+UU4tdcfAm29vg+MTbfu//q5B/lInMbMCr4T8c9rQFyOv6PlfQYpB5wItcXWe7","/lib/github-markdown-css/4.0.0/github-markdown.min.css":"sha384-41TLk51mEPibuqZ3qC5guTOeo30Zt7UUaWLUn0/VdpGRO6b3SXA6AaKxj1mYzgAT","/lib/hint.css/2.7.0/hint.min.css":"sha384-U3QS2A+2VCArKSTPvCSvSwqMUhHjJkB3UTS6cWqcnmgeF0A5lwg9FylCL7XcIrKY","/lib/jquery/3.6.4/jquery.min.js":"sha384-UG8ao2jwOWB7/oDdObZc6ItJmwUkR/PfMyt9Qs5AwX7PsnYn1CRKCTWyncPTWvaS","/lib/mermaid/8.14.0/mermaid.min.js":"sha384-atOyb0FxAgN9LyAc6PEf9BjgwLISyansgdH8/VXQH8p2o5vfrRgmGIJ2Sg22L0A0","/lib/nprogress/0.2.0/nprogress.min.css":"sha384-QUGa0w7S89w/V+840rnBtrQYyUEd1VHb88E0/8vc9FvgRy7b7wHlk8S+o0bNJcv0","/lib/nprogress/0.2.0/nprogress.min.js":"sha384-WVrcwN/kiINFnwTi170GvMPVLHVBao1WfcXL/BZAK3VaUaaWX0OOsxMgCiFmrIb1","/lib/tocbot/4.20.1/tocbot.min.js":"sha384-eYitcT+zAqBx9Kj6zpAfFjdLfuc4XJxK6abBQrcsSlF3sBSdhtD0pp1ELBnnM9TV","/lib/typed.js/2.0.12/typed.min.js":"sha384-NMn9+T8zIKnDUstqb5le7vdLNSyAgSU9DtEPT/b7ks9NJQpPk4Dc9b1tI8oyzimc"};</script></head>
+
+
+<body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 0vh;">
+  <svg class="ax-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="ax-nav-home" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3.5 10.5 12 3.5l8.5 7"></path>
+      <path d="M5.5 9.5V20h13V9.5"></path>
+      <path d="M9.5 20v-6h5v6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-archive" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 8.5h15v11h-15z"></path>
+      <path d="M6.5 5.5h11"></path>
+      <path d="M8.5 12h7M8.5 15.5h7"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-category" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-tag" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 4.5h6l9 9-6 6-9-9z"></path>
+      <circle cx="8.5" cy="8.5" r="1.2"></circle>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-series" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 4.5h4v15H5zM10.5 4.5h4v15h-4z"></path>
+      <path d="M16 6l3.5-.8 2 12.2-3.5.8z"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-skill" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3 20 7.5v9L12 21 4 16.5v-9z"></path>
+      <path d="M4 7.5 12 12 20 7.5"></path>
+      <path d="M12 12v9"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-user" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="8" r="3.2"></circle>
+      <path d="M5.5 20c.5-3.4 3.1-5.5 6.5-5.5s6 2.1 6.5 5.5"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-search" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="10.5" cy="10.5" r="5.5"></circle>
+      <path d="m15 15 4.5 4.5"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-sun" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="12" cy="12" r="3.6"></circle>
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-moon" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"></path>
+  </symbol>
+  <symbol id="ax-nav-github" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M15 21v-3.5a4.8 4.8 0 0 0-1-3.4c3 0 5.5-1.9 5.5-5.4 0-1.1-.4-2.2-1-3 .2-1 .2-2.1 0-3.1 0 0-1 0-3 1.4a10.4 10.4 0 0 0-5 0C8.5 2.6 7.5 2.6 7.5 2.6c-.2 1-.2 2.1 0 3.1-.6.8-1 1.9-1 3 0 3.5 2.5 5.4 5.5 5.4-.4.5-.7 1-.9 1.6-.2.6-.2 1.2-.1 1.8V21"></path>
+      <path d="M9 18.5c-3.8 1.5-4.2-1.9-5.8-1.9"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-arrow-left" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"></path>
+  </symbol>
+  <symbol id="ax-icon-arrow-right" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M9.5 5.5 16 12l-6.5 6.5"></path>
+  </symbol>
+  <symbol id="ax-icon-arrow-up" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 19V5"></path>
+      <path d="m6 11 6-6 6 6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-arrow-down" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 5v14"></path>
+      <path d="m6 13 6 6 6-6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-articles" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 3.5h8l4 4V20H6z"></path>
+      <path d="M14 3.5V8h4"></path>
+      <path d="M9 12h6M9 15.5h6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-date" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="5.5" width="16" height="14.5" rx="2"></rect>
+      <path d="M8 3.5v4M16 3.5v4M4 10h16"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-chart" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 19.5V4.5"></path>
+      <path d="M4.5 19.5H20"></path>
+      <path d="M8 16v-5M12 16V8M16 16v-3"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-clock" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="8.5"></circle>
+      <path d="M12 7v5.5l3.5 2"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-eye" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"></path>
+      <circle cx="12" cy="12" r="2.8"></circle>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-copy" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="8.5" y="8.5" width="11" height="11" rx="1.5"></rect>
+      <path d="M15.5 8.5v-3h-11v11h3"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-success" viewBox="0 0 24 24">
+    <path d="m5 12 4 4 10-10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+  </symbol>
+  <symbol id="ax-icon-link" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10 13.5a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11 6.8"></path>
+      <path d="M14 10.5a4 4 0 0 0-5.7 0L5.5 13.3a4 4 0 0 0 5.7 5.7l1.8-1.8"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-cc-by" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">BY</text>
+  </symbol>
+  <symbol id="ax-icon-cc-sa" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">SA</text>
+  </symbol>
+  <symbol id="ax-icon-cc-nc" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">NC</text>
+  </symbol>
+  <symbol id="ax-icon-cc-nd" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">ND</text>
+  </symbol>
+  <symbol id="ax-icon-cc-zero" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.6" text-anchor="middle" font-size="8" font-family="sans-serif" fill="currentColor">0</text>
+  </symbol>
+</svg>
+
+
+<nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>AsterXu Lab</strong>
+    </a>
+
+    <div class="ax-nav-mobile-right d-lg-none">
+      
+        <button class="ax-iconbtn" type="button" id="mobile-search-btn" data-toggle="modal" data-target="#modalSearch" aria-label="搜索">
+          <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-search"></use></svg>
+        </button>
+      
+      <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+              data-target="#navbarSupportedContent"
+              aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+        <div class="animated-icon"><span></span><span></span><span></span></div>
+      </button>
+    </div>
+
+    <!-- Collapsible content (desktop) -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-home"></use></svg>
+                
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/posts/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-archive"></use></svg>
+                
+                <span>文章</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-tag"></use></svg>
+                
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/series/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-series"></use></svg>
+                
+                <span>系列</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/skills/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
+                
+                <span>技能</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-user"></use></svg>
+                
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+      </ul>
+      <div class="ax-actions">
+        
+          <a class="ax-iconbtn" href="https://github.com/aster-xu-lab" target="_blank" rel="noopener" aria-label="GitHub（在新窗口打开）">
+            <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-github"></use></svg>
+          </a>
+        
+        
+          <button class="ax-iconbtn" type="button" id="search-btn" data-toggle="modal" data-target="#modalSearch" aria-label="搜索" aria-keyshortcuts="Control+K Meta+K" title="搜索（Ctrl/⌘ K）">
+            <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-search"></use></svg>
+          </button>
+          
+        
+        
+          <button class="ax-iconbtn" type="button" id="color-toggle-btn" aria-label="切换深色模式" aria-pressed="false">
+            <svg class="ax-nav-ico ax-theme__sun" aria-hidden="true" focusable="false"><use href="#ax-nav-sun"></use></svg>
+            <svg class="ax-nav-ico ax-theme__moon" aria-hidden="true" focusable="false"><use href="#ax-nav-moon"></use></svg>
+          </button>
+        
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile grid menu overlay -->
+
+<div id="mobile-grid-menu" class="d-lg-none" aria-hidden="true" inert>
+  <div class="mobile-grid-menu-inner">
+    <div class="container">
+      <div class="row">
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-home"></use></svg>
+                  <span>首页</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/posts/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-archive"></use></svg>
+                  <span>文章</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/tags/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-tag"></use></svg>
+                  <span>标签</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/series/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-series"></use></svg>
+                  <span>系列</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/skills/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
+                  <span>技能</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/about/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-user"></use></svg>
+                  <span>关于</span>
+                </div>
+              </a>
+            </div>
+          
+        
+        
+          <div class="col-6 mobile-grid-cell mobile-grid-cell--tool">
+            <a href="https://github.com/aster-xu-lab" target="_blank" rel="noopener" aria-label="GitHub（在新窗口打开）">
+              <div class="mobile-grid-item">
+                <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-github"></use></svg>
+                <span>GitHub</span>
+              </div>
+            </a>
+          </div>
+        
+        
+          <div class="col-6 mobile-grid-cell mobile-grid-cell--tool" id="mobile-color-toggle-btn"
+               data-label-light="开灯"
+               data-label-dark="关灯">
+            <a href="javascript:;" aria-label="切换深色模式">
+              <div class="mobile-grid-item">
+                <svg class="ax-nav-ico ax-theme__sun" aria-hidden="true" focusable="false"><use href="#ax-nav-sun"></use></svg>
+                <svg class="ax-nav-ico ax-theme__moon" aria-hidden="true" focusable="false"><use href="#ax-nav-moon"></use></svg>
+                <span id="mobile-color-toggle-label">关灯</span>
+              </div>
+            </a>
+          </div>
+        
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+</div>
+
+  </header>
+
+  <main id="main-content">
+    
+      
+
+<svg class="ax-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="ax-ico-category" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+    </g>
+  </symbol>
+  <symbol id="ax-ico-tag" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 4.5h6l9 9-6 6-9-9z"></path>
+      <circle cx="8.5" cy="8.5" r="1.2"></circle>
+    </g>
+  </symbol>
+</svg>
+
+<div class="container-full-width nopadding-x ax-page ax-post">
+  <div class="ax-read-progress" id="ax-read-progress" aria-hidden="true"><span></span></div>
+  <div class="row nomargin-x ax-post-row">
+    <div class="side-col ax-post-aside d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md ax-post-main">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <header class="ax-post-head">
+            
+            <p class="ax-eyebrow">基础与底层</p>
+            <h1 class="ax-post-head__title">DDIA-03-实战：订单中心的多模型存储策略——MySQL主库+ES搜索+HBase归档</h1>
+            <div class="ax-post-head__meta">
+              
+  <div>
+    
+    
+      <span class="post-meta">
+        <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-date"></use></svg>
+        <time datetime="2023-09-13 22:31" pubdate>
+          2023年9月13日
+        </time>
+      </span>
+    
+  </div>
+
+  <div>
+    
+      <span class="post-meta mr-2">
+        <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
+        
+          12k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-clock"></use></svg>
+        
+        
+        
+          35 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+            </div>
+            
+              <div class="ax-post-series">
+                <p>所属系列：<a href="/series/ddia/">DDIA 读书笔记</a><span class="ax-post-series__pos">（第 11 / 58 篇）</span></p>
+                
+                  <details class="ax-series-drawer">
+                    <summary>展开本系列目录</summary>
+                    <ol class="ax-series-drawer__list">
+                      
+                        <li>
+                          
+                            <a href="/2023/05/30/2023-05-30-DDIA-01-%E4%BA%91%E5%8E%9F%E7%94%9F%E6%96%B0%E6%8C%91%E6%88%98/">DDIA-01-云原生时代的架构新挑战：DDIA第二版新增内容解读</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/06/16/2023-06-16-DDIA-01-%E5%8F%AF%E9%9D%A0%E6%80%A7%E5%8F%AF%E6%89%A9%E5%B1%95%E6%80%A7%E5%8F%AF%E7%BB%B4%E6%8A%A4%E6%80%A7/">DDIA-01：数据系统的可靠性、可扩展性与可维护性</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/06/28/2023-06-28-DDIA-01-%E6%9E%B6%E6%9E%84%E6%9D%83%E8%A1%A1%E6%B2%A1%E6%9C%89%E9%93%B6%E5%BC%B9/">DDIA-01-从130万日订单看架构权衡：没有银弹只有取舍</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/07/08/2023-07-08-DDIA-02-SLA%E4%B8%8ESLO%E5%AE%9E%E6%88%98/">DDIA-02：SLI、SLO 与 SLA，如何定义可用性目标和错误预算</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/07/16/2023-07-16-DDIA-02-p99%E6%AF%94%E5%B9%B3%E5%9D%87%E5%80%BC%E9%87%8D%E8%A6%81/">DDIA-02：用 p99、均值和超时比例观察订单查询</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/07/31/2023-07-31-DDIA-02-%E9%9D%9E%E5%8A%9F%E8%83%BD%E6%80%A7%E9%9C%80%E6%B1%82/">DDIA-02-非功能性需求：那些PM不会写进PRD的东西</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/08/03/2023-08-03-DDIA-03-%E5%85%B3%E7%B3%BB%E6%A8%A1%E5%9E%8Bvs%E6%96%87%E6%A1%A3%E6%A8%A1%E5%9E%8B/">DDIA-03-关系模型vs文档模型：电商订单该存MySQL还是MongoDB</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/08/17/2023-08-17-DDIA-03-%E5%9B%BE%E6%95%B0%E6%8D%AE%E6%A8%A1%E5%9E%8B/">DDIA-03-图数据模型：当你的订单关联比二叉树还复杂</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/08/26/2023-08-26-DDIA-03-%E5%A3%B0%E6%98%8E%E5%BC%8F%E6%9F%A5%E8%AF%A2vs-ORM/">DDIA-03-声明式查询的力量：为什么ORM有时候是你的敌人</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/09/10/2023-09-10-DDIA-03-%E5%A4%9A%E5%AF%B9%E5%A4%9A%E5%85%B3%E7%B3%BB%E5%BB%BA%E6%A8%A1/">DDIA-03-多对多关系的数据库建模：从中间表到图遍历</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <span class="is-current" aria-current="page">DDIA-03-实战：订单中心的多模型存储策略——MySQL主库+ES搜索+HBase归档</span>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/09/27/2023-09-27-DDIA-04-B-Tree%E7%B4%A2%E5%BC%95%E5%9F%BA%E7%A1%80%E8%AE%BE%E6%96%BD/">DDIA-04-B-Tree：数据库索引的基础设施，为什么它60岁了还在用</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/10/08/2023-10-08-DDIA-04-LSM-Tree%E5%AD%98%E5%82%A8%E5%BC%95%E6%93%8E/">DDIA-04-从零实现LSM-Tree：日志结构存储引擎的核心思想</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/10/16/2023-10-16-DDIA-04-%E5%88%97%E5%BC%8F%E5%AD%98%E5%82%A8/">DDIA-04-列式存储：为什么SELECT *在数仓里是性能杀手</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/10/29/2023-10-29-DDIA-04-%E5%AD%98%E5%82%A8%E5%BC%95%E6%93%8E%E9%80%89%E5%9E%8B/">DDIA-04-从RocksDB到MySQL InnoDB：不同场景的存储引擎选型</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/11/06/2023-11-06-DDIA-04-%E6%85%A2SQL%E4%BC%98%E5%8C%96%E5%8E%9F%E7%90%86/">DDIA-04-实战：1124→6，慢SQL优化背后的存储引擎原理</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/11/15/2023-11-15-DDIA-05-Schema%E6%BC%94%E5%8C%96/">DDIA-05-前后兼容与Schema演化：API版本管理的技术债务</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/11/24/2023-11-24-DDIA-05-SyncTask%E6%B6%88%E6%81%AF%E6%A0%BC%E5%BC%8F%E6%BC%94%E5%8C%96/">DDIA-05-实战：93个Handler的SyncTask引擎如何应对消息格式演化</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/12/13/2023-12-13-DDIA-05-%E7%BC%96%E7%A0%81%E4%B8%8E%E6%BC%94%E5%8C%96/">DDIA-05-编码与演化的艺术：JSON/Protobuf/Avro在电商系统中的真实选择</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/12/15/2023-12-15-DDIA-06-%E4%B8%BB%E4%BB%8E%E5%A4%8D%E5%88%B6Binlog/">DDIA-06-主从复制：MySQL Binlog复制到底做了什么</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/01/07/2024-01-07-DDIA-06-%E5%90%8C%E6%AD%A5vs%E5%BC%82%E6%AD%A5%E5%A4%8D%E5%88%B6/">DDIA-06同步vs异步复制：99.99%可用性要求下的复制策略选择</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/01/16/2024-01-16-DDIA-06-%E5%A4%8D%E5%88%B6%E5%BB%B6%E8%BF%9F%E4%B8%8E%E6%9C%80%E7%BB%88%E4%B8%80%E8%87%B4%E6%80%A7/">DDIA-06-复制延迟与最终一致性：你看到的库存可能不是真实库存</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/01/25/2024-01-25-DDIA-06-%E5%A4%9A%E4%B8%BB%E5%A4%8D%E5%88%B6%E4%B8%8ECAP/">DDIA-06：多主复制、无主复制与分区下的取舍</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/02/06/2024-02-06-DDIA-06-%E8%AF%BB%E5%86%99%E5%88%86%E7%A6%BB%E5%AE%9E%E6%88%98/">DDIA-06-实战：订单中心读写分离——主库扛写从库扛读的正确姿势</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/02/15/2024-02-15-DDIA-07-%E4%B8%80%E8%87%B4%E6%80%A7%E5%93%88%E5%B8%8C/">DDIA-07-一致性哈希：当分片不再是2的幂次</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/02/18/2024-02-18-DDIA-07-%E5%88%86%E5%BA%93%E5%88%86%E8%A1%A8%E6%8E%A8%E6%BC%94/">DDIA-07-实战：130万日订单的分库分表推演——基于ShardingSphere-JDBC</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/03/09/2024-03-09-DDIA-07-%E5%88%86%E7%89%87%E5%85%A5%E9%97%A8/">DDIA-07-分片入门：当一张表大到MySQL装不下</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/03/18/2024-03-18-DDIA-07-%E5%88%86%E7%89%87%E9%94%AE%E9%80%89%E6%8B%A9%E8%89%BA%E6%9C%AF/">DDIA-07-分片键的选择艺术：为什么user_id比order_id更适合</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/03/30/2024-03-30-DDIA-07-%E8%B7%A8%E5%88%86%E7%89%87%E6%9F%A5%E8%AF%A2%E4%B8%83%E5%A4%A7%E8%A7%A3%E6%B3%95/">DDIA-07-跨分片查询的七大解法：从分页到聚合</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/04/05/2024-04-05-DDIA-08-2PC%E5%88%B0TCC/">DDIA-08：Seata AT 与 TCC 的事务边界和单次压测对照</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/04/17/2024-04-17-DDIA-08-ACID%E7%9C%9F%E6%AD%A3%E5%90%AB%E4%B9%89/">DDIA-08-ACID到底是什么意思：比面试官问的深一点</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/04/27/2024-04-27-DDIA-08-MVCC%E5%A4%9A%E7%89%88%E6%9C%AC%E5%B9%B6%E5%8F%91%E6%8E%A7%E5%88%B6/">DDIA-08-MVCC多版本并发控制：PostgreSQL和MySQL都在用的魔法</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/05/12/2024-05-12-DDIA-08-%E9%95%BF%E4%BA%8B%E5%8A%A1%E4%B8%8E%E6%AD%BB%E9%94%81/">DDIA-08-事务不是万能的：长事务、死锁与乐观锁实战经验</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/05/16/2024-05-16-DDIA-08-%E9%9A%94%E7%A6%BB%E7%BA%A7%E5%88%AB%E4%BA%8B%E5%8A%A1%E4%B8%96%E7%95%8C/">DDIA-08-隔离级别的事务世界：从读未提交到可序列化</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/05/31/2024-05-31-DDIA-09-SyncTask%E8%B6%85%E6%97%B6%E5%B9%82%E7%AD%89/">DDIA-09-实战：SyncTask引擎的超时控制与幂等设计——V2版本的工程修复</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/06/10/2024-06-10-DDIA-09-%E5%88%86%E5%B8%83%E5%BC%8F%E7%B3%BB%E7%BB%9F%E4%B8%89%E5%A4%A7%E9%97%AE%E9%A2%98/">DDIA-09-分布式系统的三大问题：不可靠网络、不可靠时钟、部分失效</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/06/20/2024-06-20-DDIA-09-%E6%95%85%E9%9A%9C%E6%8E%92%E6%9F%A5/">DDIA-09-分布式系统故障排查：你没见过不代表没发生过</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/07/04/2024-07-04-DDIA-09-%E8%84%91%E8%A3%82%E4%B8%8E%E7%BD%91%E7%BB%9C%E5%88%86%E5%8C%BA/">DDIA-09-脑裂与网络分区：CAP定理中P的残酷真相</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/07/06/2024-07-06-DDIA-09-%E8%B6%85%E6%97%B6%E4%B8%8E%E9%87%8D%E8%AF%95/">DDIA-09-超时与重试：如何设计一个不会雪崩的重试策略</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/07/22/2024-07-22-DDIA-10-2PC%E4%B8%8E%E5%85%B1%E8%AF%86/">DDIA-10-两阶段提交与共识的边界：电商库存扣减为什么不能偷懒</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/07/30/2024-07-30-DDIA-10-Choreography%E4%B8%80%E8%87%B4%E6%80%A7/">DDIA-10-实战：afterExecute编排下的一致性问题——Choreography模式的取舍</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/08/15/2024-08-15-DDIA-10-Raft%E5%85%B1%E8%AF%86%E7%AE%97%E6%B3%95/">DDIA-10-Raft共识算法图解：选主+日志复制+安全性</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/08/26/2024-08-26-DDIA-10-%E4%B8%80%E8%87%B4%E6%80%A7%E6%A8%A1%E5%9E%8B%E9%98%B6%E6%A2%AF/">DDIA-10-从线性一致性到因果一致性：一致性模型的阶梯</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/09/08/2024-09-08-DDIA-10-%E5%88%86%E5%B8%83%E5%BC%8F%E9%94%81/">DDIA-10-ZooKeeper与etcd：为什么分布式锁不应该自己实现</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/09/09/2024-09-09-DDIA-11-MapReduce%E7%81%B5%E9%AD%82/">DDIA-11-MapReduce的灵魂：分区、排序、归并为什么是批处理的基石</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/09/19/2024-09-19-DDIA-11-%E6%89%B9%E5%A4%84%E7%90%86%E8%BF%9B%E5%8C%96%E5%8F%B2/">DDIA-11-从MapReduce到Spark：批处理引擎的进化史</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/10/10/2024-10-10-DDIA-11-%E6%97%A5%E6%8A%A5%E8%A1%A8%E6%89%B9%E5%A4%84%E7%90%86%E5%AE%9E%E6%88%98/">DDIA-11-实战：电商日报表的批处理设计——从MySQL全量扫描到增量快照</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/10/19/2024-10-19-DDIA-12-CDC%E4%BA%8B%E4%BB%B6%E9%A9%B1%E5%8A%A8%E5%AE%9E%E6%88%98/">DDIA-12-实战：订单状态变更的实时流——从定时扫表到CDC事件驱动</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/10/26/2024-10-26-DDIA-12-Kafka%E5%AD%98%E5%82%A8%E8%AE%BE%E8%AE%A1/">DDIA-12-Kafka的存储设计：日志结构存储引擎在消息队列的华丽复现</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/11/03/2024-11-03-DDIA-12-%E6%9C%89%E7%8A%B6%E6%80%81%E6%B5%81%E5%A4%84%E7%90%86/">DDIA-12-有状态流处理：窗口、水印与精确一次语义</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/11/15/2024-11-15-DDIA-12-%E6%B5%81%E5%A4%84%E7%90%86%E5%93%B2%E5%AD%A6-%E4%BA%8B%E4%BB%B6%E6%97%B6%E9%97%B4/">DDIA-12-流处理的哲学：事件时间vs处理时间，为什么这件事很重要</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/11/30/2024-11-30-DDIA-12-%E6%B5%81%E6%89%B9%E4%B8%80%E4%BD%93/">DDIA-12-流批一体：为什么Flink在同时讨好两拨人</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/12/10/2024-12-10-DDIA-13-%E4%BA%8B%E4%BB%B6%E6%BA%AF%E6%BA%90%E4%B8%8ECQRS/">DDIA-13-事件溯源与CQRS：把数据库当成事件日志来设计</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/12/14/2024-12-14-DDIA-13-%E6%B5%81%E5%BC%8F%E6%9E%B6%E6%9E%84%E5%B7%A5%E7%A8%8B%E6%8C%91%E6%88%98/">DDIA-13-流式架构的工程挑战：乱序、重复、延迟——你能怎么办</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/12/27/2024-12-27-DDIA-13-%E6%B5%81%E5%BC%8F%E7%B3%BB%E7%BB%9F%E4%B8%96%E7%95%8C%E8%A7%82/">DDIA-13流式系统的世界观：一切数据都是流</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2025/01/07/2025-01-07-DDIA-14-GDPR%E4%B8%8E%E9%9A%90%E7%A7%81%E8%AE%BE%E8%AE%A1/">DDIA-14-GDPR与隐私设计：技术之外的法律红线</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2025/01/14/2025-01-14-DDIA-14-%E5%B7%A5%E7%A8%8B%E5%B8%88%E7%A4%BE%E4%BC%9A%E8%B4%A3%E4%BB%BB/">DDIA-14：工程师的社会责任——代码即权力，架构即政治</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2025/02/05/2025-02-05-DDIA-14-%E6%95%B0%E6%8D%AE%E4%BC%A6%E7%90%86/">DDIA-14数据系统的伦理维度：你的推荐算法在做正确的事吗</a>
+                          
+                        </li>
+                      
+                    </ol>
+                  </details>
+                
+              </div>
+            
+          </header>
+          
+            <details class="ax-mobile-toc d-lg-none" id="mobile-toc" hidden>
+              <summary>目录</summary>
+            </details>
+          
+          <article class="post-content ax-prose">
+            <p id="seo-header">DDIA-03-实战：订单中心的多模型存储策略——MySQL主库+ES搜索+HBase归档</p>
+            
+            
+              <div class="markdown-body">
+                
+                <h2 id="一、一个存储引擎打天下的时代过去了"><a href="#一、一个存储引擎打天下的时代过去了" class="headerlink" title="一、一个存储引擎打天下的时代过去了"></a>一、一个存储引擎打天下的时代过去了</h2><p><img loading="lazy" decoding="async" src="/images/diagrams/posts/polyglot-storage.light.svg#pic_center" alt="多模型存储：按数据属性选引擎" data-light-src="/images/diagrams/posts/polyglot-storage.light.svg#pic_center" data-dark-src="/images/diagrams/posts/polyglot-storage.svg#pic_center" width="1600" height="900"></p>
+<p>2019年我刚接手订单中台时，所有东西都在MySQL里。订单明细查询、商家后台列表、运营报表导出——全部走MySQL，靠加索引、分库分表、读写分离硬扛。那时候团队的共识很简单：出问题就加索引，再不行就分表，分表不行就上缓存。</p>
+<p>直到2020年双十一，峰值冲到一天80万单，商家后台某个”订单详情列表”页面撑不住了。SQL里带了8个WHERE条件、3个JOIN，MySQL执行计划走不了索引，每一页翻页都要全表扫描几十万行，CPU直接飙到90%以上。加缓存只缓解了热点订单的重复查询，但商家对历史订单的任意组合检索——比如”最近3个月、已完成、金额大于500的退款单”——缓存命中率低得可怜。</p>
+<p>然后我们引入了Elasticsearch，把订单搜索场景从MySQL剥离到ES，问题迎刃而解。这是第一刀。第二刀是2021年初，订单表涨到了快2亿行，DBA三天两头喊磁盘告警。我们分析了一周的查询日志，发现超过60%的SQL只查最近3个月的数据，而3个月以前的订单，除了偶尔的售后和财务对账，几乎没人碰。于是我们把冷数据迁移到HBase做归档，主库只保留近3个月的热数据，表空间砍掉了70%。</p>
+<p>这篇文章记录了这次存储架构的演进过程。我想写的不只是”怎么用”这些存储引擎，更想讲清楚”为什么要这么用”——以及踩过的坑。</p>
+<h2 id="二、MySQL主存储：订单为什么不能没有ACID"><a href="#二、MySQL主存储：订单为什么不能没有ACID" class="headerlink" title="二、MySQL主存储：订单为什么不能没有ACID"></a>二、MySQL主存储：订单为什么不能没有ACID</h2><p>任何架构决策，第一个要回答的问题是：<strong>这个数据的核心属性是什么？</strong> 订单的核心属性是”不能丢、不能错、不能不一致”。</p>
+<h3 id="2-1-订单写入的”铁三角”：库存扣减-订单创建-优惠券核销"><a href="#2-1-订单写入的”铁三角”：库存扣减-订单创建-优惠券核销" class="headerlink" title="2.1 订单写入的”铁三角”：库存扣减 + 订单创建 + 优惠券核销"></a>2.1 订单写入的”铁三角”：库存扣减 + 订单创建 + 优惠券核销</h3><p>一个用户下单，后端至少要做三件事：</p>
+<ol>
+<li>扣减商品库存（库存服务）</li>
+<li>创建订单记录（订单服务）</li>
+<li>核销优惠券（营销服务）</li>
+</ol>
+<p>这三个操作要么全部成功，要么全部回滚。如果订单创建成功但库存没扣，商家会超卖。如果库存扣了但订单没生成，用户付了钱却看不到订单。这类问题的根因不在QPS、不在响应时间，而在”部分失败”——一个分布式系统里最棘手的问题。</p>
+<p>MySQL的事务机制在这里无可替代。以下面这个简化的事务为例：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-meta">@Transactional(rollbackFor = Exception.class)</span><br><span class="hljs-keyword">public</span> <span class="hljs-type">OrderCreateResult</span> <span class="hljs-title function_">createOrder</span><span class="hljs-params">(OrderCreateRequest request)</span> &#123;<br>    <span class="hljs-comment">// 1. 扣减库存（库存微服务RPC，超时2s，重试3次）</span><br>    <span class="hljs-type">boolean</span> <span class="hljs-variable">deducted</span> <span class="hljs-operator">=</span> inventoryService.deduct(<br>        request.getSkuId(), request.getQuantity());<br>    <span class="hljs-keyword">if</span> (!deducted) &#123;<br>        <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">InsufficientStockException</span>(<span class="hljs-string">&quot;库存不足&quot;</span>);<br>    &#125;<br><br>    <span class="hljs-comment">// 2. 创建订单主记录</span><br>    <span class="hljs-type">Order</span> <span class="hljs-variable">order</span> <span class="hljs-operator">=</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Order</span>();<br>    order.setOrderNo(generateOrderNo());<br>    order.setBuyerId(request.getBuyerId());<br>    order.setTotalAmount(request.getTotalAmount());<br>    order.setStatus(OrderStatus.PENDING_PAY);<br>    orderMapper.insert(order);<br><br>    <span class="hljs-comment">// 3. 创建订单明细</span><br>    <span class="hljs-type">List</span>&lt;OrderItem&gt; <span class="hljs-variable">items</span> <span class="hljs-operator">=</span> buildOrderItems(request, order.getId());<br>    orderItemMapper.batchInsert(items);<br><br>    <span class="hljs-comment">// 4. 核销优惠券（幂等操作，可补偿）</span><br>    couponService.writeOff(request.getCouponId(), order.getOrderNo());<br><br>    <span class="hljs-keyword">return</span> buildResult(order);<br>&#125;<br></code></pre></td></tr></table></figure>
+
+<p>如果第2步插入订单主记录时报主键冲突（订单号重复），事务回滚，库存扣减也需要回滚。这就是<code>@Transactional</code>的语义保证：一个数据库事务内数据的一致性由undo log保障，跨服务的一致性用本地事务表+消息补偿来实现。但无论用哪种方案，”一个订单在一个事务内完成组装”这个基础是不变的。</p>
+<p><strong>如果换成NoSQL呢？</strong> 大部分NoSQL不支持跨行事务或多文档事务。你可以用分布式事务框架（Seata等），但那就引入了新的协调节点、全局锁、两阶段提交的性能损耗。按早年约 130 万日订单峰值折算——平均每秒约 15 单、每单涉及 5-10 次数据库操作——用 Seata 的 AT 模式平白多出一轮分支事务注册和全局锁等待，RT 从 80ms 涨到 200ms 以上。这不是一个好选择。</p>
+<h3 id="2-2-JOIN的价值被严重低估了"><a href="#2-2-JOIN的价值被严重低估了" class="headerlink" title="2.2 JOIN的价值被严重低估了"></a>2.2 JOIN的价值被严重低估了</h3><p>业界有个声音喊了好几年：”不要用JOIN，在应用层组装。” 这个建议在某些场景是对的，但一刀切式地不用JOIN，会让代码变得不可维护。</p>
+<p>订单中台的订单详情接口需要组装以下数据：</p>
+<ul>
+<li>订单主信息（order表）</li>
+<li>订单商品明细（order_item表，一个订单1-20行）</li>
+<li>收货地址（order_address表）</li>
+<li>物流信息（order_logistics表，可能有多个包裹）</li>
+<li>支付记录（order_payment表）</li>
+</ul>
+<p>如果不用JOIN，代码变成：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-type">Order</span> <span class="hljs-variable">order</span> <span class="hljs-operator">=</span> orderMapper.selectById(orderId);<br><span class="hljs-type">List</span>&lt;OrderItem&gt; <span class="hljs-variable">items</span> <span class="hljs-operator">=</span> orderItemMapper.selectByOrderId(orderId);<br><span class="hljs-type">OrderAddress</span> <span class="hljs-variable">address</span> <span class="hljs-operator">=</span> orderAddressMapper.selectByOrderId(orderId);<br><span class="hljs-type">List</span>&lt;OrderLogistics&gt; <span class="hljs-variable">logistics</span> <span class="hljs-operator">=</span> orderLogisticsMapper.selectByOrderId(orderId);<br><span class="hljs-type">List</span>&lt;OrderPayment&gt; <span class="hljs-variable">payments</span> <span class="hljs-operator">=</span> orderPaymentMapper.selectByOrderId(orderId);<br><span class="hljs-comment">// 5次查询 + 客户端组装</span><br></code></pre></td></tr></table></figure>
+
+<p>如果这5次查询逐个执行，总耗时就等于5次网络RT。即使批量并发查询，应用层还得写归属校验逻辑。而一个JOIN查询：</p>
+<figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-keyword">SELECT</span> o.<span class="hljs-operator">*</span>, oi.<span class="hljs-operator">*</span>, oa.<span class="hljs-operator">*</span>, ol.<span class="hljs-operator">*</span>, op.<span class="hljs-operator">*</span><br><span class="hljs-keyword">FROM</span> `<span class="hljs-keyword">order</span>` o<br><span class="hljs-keyword">LEFT</span> <span class="hljs-keyword">JOIN</span> order_item oi <span class="hljs-keyword">ON</span> o.id <span class="hljs-operator">=</span> oi.order_id<br><span class="hljs-keyword">LEFT</span> <span class="hljs-keyword">JOIN</span> order_address oa <span class="hljs-keyword">ON</span> o.id <span class="hljs-operator">=</span> oa.order_id<br><span class="hljs-keyword">LEFT</span> <span class="hljs-keyword">JOIN</span> order_logistics ol <span class="hljs-keyword">ON</span> o.id <span class="hljs-operator">=</span> ol.order_id<br><span class="hljs-keyword">LEFT</span> <span class="hljs-keyword">JOIN</span> order_payment op <span class="hljs-keyword">ON</span> o.id <span class="hljs-operator">=</span> op.order_id<br><span class="hljs-keyword">WHERE</span> o.id <span class="hljs-operator">=</span> #&#123;orderId&#125;;<br></code></pre></td></tr></table></figure>
+
+<p>一次网络往返，MySQL利用嵌套循环JOIN和索引，耗时30-50ms。注意这里有一个前提：<strong>索引设计合理，驱动表选对，结果集不大（单条订单详情最多几十行）</strong>。当你查的是单条订单+其关联数据时，JOIN是最好的方案。</p>
+<blockquote>
+<p><strong>什么时候不JOIN？</strong> 当数据跨越不同存储引擎（比如订单在MySQL、商品图片在ES），或者JOIN的表数据量巨大且扫描范围广（比如报表聚合），那就不要勉强。</p>
+</blockquote>
+<h3 id="2-3-分库分表后的JOIN限制与解决"><a href="#2-3-分库分表后的JOIN限制与解决" class="headerlink" title="2.3 分库分表后的JOIN限制与解决"></a>2.3 分库分表后的JOIN限制与解决</h3><p>订单中台用的分库分表是ShardingSphere-JDBC，以<code>buyer_id</code>分片。这带来一个天然限制：跨分片的JOIN不能做。我们的解法是：</p>
+<ol>
+<li><strong>单分片内的关联查询</strong>：order和order_item用同一个分片键（buyer_id），订单和明细保证落在同一分片上，可以本地JOIN。</li>
+<li><strong>跨分片数据不JOIN</strong>：比如商家查订单列表（跨buyer_id分片），走ES而非MySQL。MySQL只服务”当前用户查自己的订单”这类精准命中分片的查询。</li>
+<li><strong>广播表</strong>：订单状态字典、支付方式字典这类”读多写少、数量小”的维度表，每个分片存一份，JOIN无压力。</li>
+</ol>
+<h2 id="三、Elasticsearch搜索引擎：MySQL-LIKE搞不定的场景"><a href="#三、Elasticsearch搜索引擎：MySQL-LIKE搞不定的场景" class="headerlink" title="三、Elasticsearch搜索引擎：MySQL LIKE搞不定的场景"></a>三、Elasticsearch搜索引擎：MySQL LIKE搞不定的场景</h2><h3 id="3-1-典型场景：商家后台的订单列表检索"><a href="#3-1-典型场景：商家后台的订单列表检索" class="headerlink" title="3.1 典型场景：商家后台的订单列表检索"></a>3.1 典型场景：商家后台的订单列表检索</h3><p>商家后台有一个页面：管理员输入任意组合条件，搜索订单列表。条件可能包括：</p>
+<ul>
+<li>订单状态（一个或多个）</li>
+<li>下单时间范围</li>
+<li>商品名称（模糊匹配）</li>
+<li>收货人手机号</li>
+<li>买家昵称</li>
+<li>金额区间</li>
+<li>是否包含某SKU</li>
+</ul>
+<p>这个查询的MySQL写法大概是：</p>
+<figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-keyword">SELECT</span> <span class="hljs-operator">*</span> <span class="hljs-keyword">FROM</span> `<span class="hljs-keyword">order</span>` o<br><span class="hljs-keyword">WHERE</span> o.status <span class="hljs-keyword">IN</span> (<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>)<br>  <span class="hljs-keyword">AND</span> o.create_time <span class="hljs-keyword">BETWEEN</span> <span class="hljs-string">&#x27;2023-04-01&#x27;</span> <span class="hljs-keyword">AND</span> <span class="hljs-string">&#x27;2023-07-31&#x27;</span><br>  <span class="hljs-keyword">AND</span> o.receiver_phone <span class="hljs-keyword">LIKE</span> <span class="hljs-string">&#x27;%188%&#x27;</span><br>  <span class="hljs-keyword">AND</span> o.total_amount <span class="hljs-keyword">BETWEEN</span> <span class="hljs-number">100</span> <span class="hljs-keyword">AND</span> <span class="hljs-number">5000</span><br><span class="hljs-keyword">ORDER</span> <span class="hljs-keyword">BY</span> o.create_time <span class="hljs-keyword">DESC</span><br>LIMIT <span class="hljs-number">0</span>, <span class="hljs-number">20</span>;<br></code></pre></td></tr></table></figure>
+
+<p>问题出在<code>receiver_phone LIKE &#39;%188%&#39;</code>这行。B+Tree 对前导通配（如 <code>%188%</code>）无能为力，这意味着全表扫描。如果状态和时间范围过滤后的数据仍然很大，查询耗时会非常难看。即使没有LIKE，当WHERE条件涉及多个独立索引列时，MySQL只能选一个最优索引，其余条件回表过滤——在百万级数据下勉强能用，到了几千万行就崩了。</p>
+<h3 id="3-2-ES的倒排索引恰好解决这个痛点"><a href="#3-2-ES的倒排索引恰好解决这个痛点" class="headerlink" title="3.2 ES的倒排索引恰好解决这个痛点"></a>3.2 ES的倒排索引恰好解决这个痛点</h3><p>Elasticsearch的倒排索引天然适合”多条件检索+模糊匹配+排序+分页”组合。每一列独立建立倒排索引，查询时多个索引的倒排列表取交集——效率远高于MySQL的索引合并。</p>
+<p>订单中台的ES索引映射（简化版）：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br></pre></td><td class="code"><pre><code class="hljs json"><span class="hljs-punctuation">&#123;</span><br>  <span class="hljs-attr">&quot;mappings&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span><br>    <span class="hljs-attr">&quot;properties&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span><br>      <span class="hljs-attr">&quot;order_id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;long&quot;</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>      <span class="hljs-attr">&quot;order_no&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;keyword&quot;</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>      <span class="hljs-attr">&quot;buyer_id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;long&quot;</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>      <span class="hljs-attr">&quot;buyer_nickname&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span><br>        <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;text&quot;</span><span class="hljs-punctuation">,</span><br>        <span class="hljs-attr">&quot;analyzer&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;ik_max_word&quot;</span><span class="hljs-punctuation">,</span><br>        <span class="hljs-attr">&quot;fields&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span><br>          <span class="hljs-attr">&quot;keyword&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;keyword&quot;</span> <span class="hljs-punctuation">&#125;</span><br>        <span class="hljs-punctuation">&#125;</span><br>      <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>      <span class="hljs-attr">&quot;status&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;integer&quot;</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>      <span class="hljs-attr">&quot;total_amount&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;scaled_float&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;scaling_factor&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">100</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>      <span class="hljs-attr">&quot;receiver_name&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;text&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;analyzer&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;ik_smart&quot;</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>      <span class="hljs-attr">&quot;receiver_phone&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;keyword&quot;</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>      <span class="hljs-attr">&quot;items&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span><br>        <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;nested&quot;</span><span class="hljs-punctuation">,</span><br>        <span class="hljs-attr">&quot;properties&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span><br>          <span class="hljs-attr">&quot;sku_id&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;long&quot;</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>          <span class="hljs-attr">&quot;spu_name&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span><br>            <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;text&quot;</span><span class="hljs-punctuation">,</span><br>            <span class="hljs-attr">&quot;analyzer&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;ik_max_word&quot;</span><br>          <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>          <span class="hljs-attr">&quot;quantity&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;integer&quot;</span> <span class="hljs-punctuation">&#125;</span><br>        <span class="hljs-punctuation">&#125;</span><br>      <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>      <span class="hljs-attr">&quot;create_time&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;type&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;date&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;format&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;yyyy-MM-dd HH:mm:ss&quot;</span> <span class="hljs-punctuation">&#125;</span><br>    <span class="hljs-punctuation">&#125;</span><br>  <span class="hljs-punctuation">&#125;</span><br><span class="hljs-punctuation">&#125;</span><br></code></pre></td></tr></table></figure>
+
+<p>几个设计要点：</p>
+<ul>
+<li><code>buyer_nickname</code>用<code>ik_max_word</code>分词，同时保留<code>keyword</code>子字段用于精确匹配。</li>
+<li><code>items</code>使用<code>nested</code>类型而不是<code>object</code>，因为一个订单包含多个商品，<code>nested</code>保证每个商品的查询独立匹配，不会出现”SKU-A的spu_name匹配了’手机’同时SKU-B的quantity匹配了’2件’”这种跨商品误匹配。</li>
+<li><code>total_amount</code>用<code>scaled_float</code>，乘以100存储为整数，避免浮点精度问题。</li>
+<li><code>receiver_phone</code>用<code>keyword</code>，支持通配符查询（<code>*188*</code>），在ES里通配符查keyword比MySQL的LIKE快得多。</li>
+</ul>
+<p>对应的ES查询DSL：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><code class="hljs json"><span class="hljs-punctuation">&#123;</span><br>  <span class="hljs-attr">&quot;query&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span><br>    <span class="hljs-attr">&quot;bool&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span><br>      <span class="hljs-attr">&quot;must&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><br>        <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;terms&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;status&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-number">1</span><span class="hljs-punctuation">,</span> <span class="hljs-number">2</span><span class="hljs-punctuation">,</span> <span class="hljs-number">3</span><span class="hljs-punctuation">]</span> <span class="hljs-punctuation">&#125;</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>        <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;range&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;create_time&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;gte&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-04-01&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;lte&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;2026-07-31&quot;</span> <span class="hljs-punctuation">&#125;</span> <span class="hljs-punctuation">&#125;</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>        <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;range&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;total_amount&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;gte&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">100</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;lte&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">5000</span> <span class="hljs-punctuation">&#125;</span> <span class="hljs-punctuation">&#125;</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>        <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;wildcard&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;receiver_phone&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;*188*&quot;</span> <span class="hljs-punctuation">&#125;</span> <span class="hljs-punctuation">&#125;</span><br>      <span class="hljs-punctuation">]</span><br>    <span class="hljs-punctuation">&#125;</span><br>  <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-attr">&quot;sort&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">&#123;</span> <span class="hljs-attr">&quot;create_time&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;desc&quot;</span> <span class="hljs-punctuation">&#125;</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-attr">&quot;from&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">0</span><span class="hljs-punctuation">,</span><br>  <span class="hljs-attr">&quot;size&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-number">20</span><br><span class="hljs-punctuation">&#125;</span><br></code></pre></td></tr></table></figure>
+
+<p>实测对比（订单中台生产环境，当时订单表约 5000 万行）：同一个检索条件，MySQL耗时8.2秒（即使优化索引后仍需3.5秒），ES在300ms内返回结果，P99在800ms以内。</p>
+<h3 id="3-3-ES的一个关键坑：不要用它做主存储"><a href="#3-3-ES的一个关键坑：不要用它做主存储" class="headerlink" title="3.3 ES的一个关键坑：不要用它做主存储"></a>3.3 ES的一个关键坑：不要用它做主存储</h3><p>ES被设计为搜索引擎，不是数据库。它在写入一致性、事务隔离级别上与MySQL有本质差别。ES的近实时特性（refresh_interval默认1秒）意味着数据写入后不是立即可见的。订单中台的原则很明确：<strong>ES永远只做”镜像”，不做”权威”。</strong> 任何写入永远以MySQL为准，ES数据丢了可以全量重建，MySQL数据丢了就是事故。</p>
+<h2 id="四、HBase归档存储：冷数据迁移，给主库减负"><a href="#四、HBase归档存储：冷数据迁移，给主库减负" class="headerlink" title="四、HBase归档存储：冷数据迁移，给主库减负"></a>四、HBase归档存储：冷数据迁移，给主库减负</h2><h3 id="4-1-冷热分离的核心思路"><a href="#4-1-冷热分离的核心思路" class="headerlink" title="4.1 冷热分离的核心思路"></a>4.1 冷热分离的核心思路</h3><p>数据有天然的生命周期。订单创建后前7天是高活跃期（支付、取消、发货），1个月内是问题高发期（退款、投诉），3个月后基本进入沉寂。订单中台的查询日志分析显示：</p>
+<table>
+<thead>
+<tr>
+<th>时间段</th>
+<th>查询占比</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>近7天</td>
+<td>45%</td>
+<td>支付、发货、物流跟踪</td>
+</tr>
+<tr>
+<td>7天-1月</td>
+<td>30%</td>
+<td>退款、售后、评价</td>
+</tr>
+<tr>
+<td>1月-3月</td>
+<td>20%</td>
+<td>售后复查、商家对账</td>
+</tr>
+<tr>
+<td>3个月以上</td>
+<td>5%</td>
+<td>财务审计、年度报表</td>
+</tr>
+</tbody></table>
+<p>75%的查询集中在近1个月内，95%在3个月内。而存储侧，3个月以上的订单占了总数据量的65%以上。让65%的存储服务5%的查询，ROI极低。</p>
+<h3 id="4-2-为什么选HBase而不是继续拆MySQL分表或冷热分区？"><a href="#4-2-为什么选HBase而不是继续拆MySQL分表或冷热分区？" class="headerlink" title="4.2 为什么选HBase而不是继续拆MySQL分表或冷热分区？"></a>4.2 为什么选HBase而不是继续拆MySQL分表或冷热分区？</h3><p>有人会说：MySQL分表也能冷热分离，按时间分表不就完了？技术上可行，但有几个实际困难：</p>
+<ol>
+<li><strong>冷热分离后的查询路由</strong>：按时间分表意味着每个查询都要知道时间范围。商家查”最近3个月的待发货订单”，OK，路由到热表。但如果查”某用户的所有订单”（没有时间条件），就要遍历所有分片——性能和复杂度都不小。</li>
+<li><strong>跨表UNION&#x2F;排序</strong>：如果冷热表结构一致，查询需要<code>UNION ALL</code>然后<code>ORDER BY</code>，性能会随分片数增长而恶化。</li>
+<li><strong>存储成本</strong>：MySQL单行存储开销（包括索引）远高于HBase。同样存储1亿行订单，MySQL的存储成本是HBase的3-5倍。</li>
+<li><strong>运维负担</strong>：约 5000 万活跃行的MySQL实例和2亿行的实例，备份、主从同步、DDL的时间完全不是一个量级。</li>
+</ol>
+<p>HBase的宽表模型和按rowkey顺序存储的特性，恰好适合”已知rowkey（订单ID），扫一批连续记录”的场景。而且HDFS作为底层存储，三副本冗余，成本低于MySQL的主从+备份存储。</p>
+<h3 id="4-3-HBase的设计：rowkey和列族"><a href="#4-3-HBase的设计：rowkey和列族" class="headerlink" title="4.3 HBase的设计：rowkey和列族"></a>4.3 HBase的设计：rowkey和列族</h3><p>订单中台的HBase订单表设计：</p>
+<figure class="highlight mipsasm"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs mipsasm">表名: <span class="hljs-keyword">order_archive</span><br><span class="hljs-keyword"></span><span class="hljs-symbol">RowKey:</span> reverse(<span class="hljs-keyword">buyer_id) </span>+ <span class="hljs-string">&quot;_&quot;</span> + <span class="hljs-keyword">order_id</span><br><span class="hljs-keyword"></span>解释: <span class="hljs-keyword">buyer_id取反，使同一个用户的所有订单存到相邻Region，提高&quot;查用户历史订单&quot;的扫描效率。</span><br><span class="hljs-keyword"></span><br>列族: cf<br>- cf:<span class="hljs-keyword">order_info </span>   → 订单主信息<span class="hljs-keyword">JSON（订单号、金额、状态、时间等）</span><br><span class="hljs-keyword"></span>- cf:<span class="hljs-keyword">order_items </span>  → 订单商品明细<span class="hljs-keyword">JSON数组</span><br><span class="hljs-keyword"></span>- cf:<span class="hljs-keyword">order_address </span>→ 收货地址<span class="hljs-keyword">JSON</span><br><span class="hljs-keyword"></span>- cf:<span class="hljs-keyword">order_payment </span>→ 支付记录<span class="hljs-keyword">JSON</span><br></code></pre></td></tr></table></figure>
+
+<p>整个订单的所有子表数据，拍平成一个大JSON，存到一个RowKey下。单次<code>Get</code>操作就拿回整条订单的所有信息，不需要跨表关联。HBase不支持JOIN，那就在写入时把关联数据提前聚合好，以”空间换时间”——这也是宽表设计的核心思想。</p>
+<p><strong>为什么不用对象存储（OSS&#x2F;S3）归档？</strong> 很多人都提过这个方案：把订单序列化为JSON存到OSS，成本更低。但OSS只支持通过key获取对象，不支持扫描、范围查询。当财务需要”导出2024年Q3所有订单”时，OSS方案只能全量拉下来自己过滤——这不是归档，是扔进黑洞。HBase支持scan和范围查询，即使响应速度不如MySQL，也远比OSS实用。</p>
+<h2 id="五、数据同步策略：Canal-MQ-的准实时同步"><a href="#五、数据同步策略：Canal-MQ-的准实时同步" class="headerlink" title="五、数据同步策略：Canal + MQ 的准实时同步"></a>五、数据同步策略：Canal + MQ 的准实时同步</h2><h3 id="5-1-同步架构"><a href="#5-1-同步架构" class="headerlink" title="5.1 同步架构"></a>5.1 同步架构</h3><figure class="highlight dart"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs dart"><span class="hljs-title class_">MySQL</span> (主库) <br>  → <span class="hljs-title class_">Canal</span> (伪装成<span class="hljs-title class_">MySQL</span> <span class="hljs-title class_">Slave</span>, 解析<span class="hljs-title class_">Binlog</span>) <br>  → <span class="hljs-title class_">Kafka</span> (订单变更<span class="hljs-title class_">Topic</span>) <br>  → 消费者集群<br>      ├→ ES同步消费者 → <span class="hljs-title class_">Elasticsearch</span><br>      └→ <span class="hljs-title class_">HBase</span>同步消费者 → <span class="hljs-title class_">HBase</span><br></code></pre></td></tr></table></figure>
+
+<p>Canal模拟MySQL slave的交互协议，监听binlog变更，解析出INSERT&#x2F;UPDATE&#x2F;DELETE事件，推送到Kafka。下游消费者根据不同存储引擎的特性做适配。</p>
+<h3 id="5-2-同步延迟的来源"><a href="#5-2-同步延迟的来源" class="headerlink" title="5.2 同步延迟的来源"></a>5.2 同步延迟的来源</h3><p>这个链路不是实时的，延迟来自几个环节：</p>
+<ol>
+<li><strong>Binlog写入延迟</strong>：MySQL的事务提交后才写binlog，正常情况下毫秒级，网络抖动时可能延迟。</li>
+<li><strong>Canal解析延迟</strong>：Canal解析binlog事件有一定开销，高并发写入时可能积压。</li>
+<li><strong>Kafka端到端延迟</strong>：生产者写入+消费者拉取+消费处理。</li>
+<li><strong>ES refresh延迟</strong>：ES写入文档后，默认1秒后refresh才能被搜索到。</li>
+</ol>
+<p>综合下来，P99延迟在1-3秒，极端情况下（秒杀峰值）可能到5-10秒。</p>
+<h3 id="5-3-消费者幂等性：至少一次语义下的去重"><a href="#5-3-消费者幂等性：至少一次语义下的去重" class="headerlink" title="5.3 消费者幂等性：至少一次语义下的去重"></a>5.3 消费者幂等性：至少一次语义下的去重</h3><p>Kafka消费者基类：</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">public</span> <span class="hljs-keyword">abstract</span> <span class="hljs-keyword">class</span> <span class="hljs-title class_">AbstractCanalConsumer</span> &#123;<br>    <br>    <span class="hljs-meta">@KafkaListener(topics = &quot;order_binlog&quot;, groupId = &quot;order-es-sync&quot;)</span><br>    <span class="hljs-keyword">public</span> <span class="hljs-type">void</span> <span class="hljs-title function_">onMessage</span><span class="hljs-params">(String message)</span> &#123;<br>        <span class="hljs-type">CanalMessage</span> <span class="hljs-variable">msg</span> <span class="hljs-operator">=</span> JSON.parseObject(message, CanalMessage.class);<br>        <br>        <span class="hljs-comment">// 幂等校验：基于binlog位点(fileName + position)去重</span><br>        <span class="hljs-type">String</span> <span class="hljs-variable">dedupKey</span> <span class="hljs-operator">=</span> msg.getFileName() + <span class="hljs-string">&quot;:&quot;</span> + msg.getPosition();<br>        <span class="hljs-keyword">if</span> (!redisTemplate.setIfAbsent(dedupKey, <span class="hljs-string">&quot;1&quot;</span>, Duration.ofHours(<span class="hljs-number">2</span>))) &#123;<br>            log.warn(<span class="hljs-string">&quot;重复消息, skip. dedupKey=&#123;&#125;&quot;</span>, dedupKey);<br>            <span class="hljs-keyword">return</span>; <span class="hljs-comment">// 已处理过，跳过</span><br>        &#125;<br>        <br>        <span class="hljs-keyword">try</span> &#123;<br>            handleChange(msg);<br>        &#125; <span class="hljs-keyword">catch</span> (Exception e) &#123;<br>            log.error(<span class="hljs-string">&quot;消费失败, msg=&#123;&#125;&quot;</span>, message, e);<br>            <span class="hljs-comment">// 不抛异常，记录到死信表，人工补偿</span><br>            saveToDeadLetter(msg, e);<br>        &#125;<br>    &#125;<br>    <br>    <span class="hljs-keyword">protected</span> <span class="hljs-keyword">abstract</span> <span class="hljs-type">void</span> <span class="hljs-title function_">handleChange</span><span class="hljs-params">(CanalMessage msg)</span>;<br>&#125;<br></code></pre></td></tr></table></figure>
+
+<p>要点：用Redis的<code>setIfAbsent</code>去重，key是<code>binlog文件名+偏移量</code>，保证每条binlog事件只被处理一次。过期时间2小时（binlog轮转周期内有效）。如果消费失败，写入死信表，人工修复，不要无限重试阻塞整个队列。</p>
+<h2 id="六、数据一致性：ES查不到是回源还是等待？"><a href="#六、数据一致性：ES查不到是回源还是等待？" class="headerlink" title="六、数据一致性：ES查不到是回源还是等待？"></a>六、数据一致性：ES查不到是回源还是等待？</h2><p>当一个用户在ES里搜自己的订单发现搜不到时——因为同步延迟——你有两个选择：</p>
+<h3 id="方案A：回源MySQL"><a href="#方案A：回源MySQL" class="headerlink" title="方案A：回源MySQL"></a>方案A：回源MySQL</h3><p>ES没查到，降级到MySQL再查一次。<code>mysqlRetry</code>开关控制。</p>
+<figure class="highlight java"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><code class="hljs java"><span class="hljs-keyword">public</span> <span class="hljs-type">PageResult</span>&lt;OrderVO&gt; <span class="hljs-title function_">searchOrders</span><span class="hljs-params">(OrderSearchRequest request)</span> &#123;<br>    <span class="hljs-type">PageResult</span>&lt;OrderVO&gt; <span class="hljs-variable">result</span> <span class="hljs-operator">=</span> esSearchService.search(request);<br>    <br>    <span class="hljs-keyword">if</span> (result.isEmpty() &amp;&amp; request.isMysqlRetryEnabled()) &#123;<br>        log.warn(<span class="hljs-string">&quot;ES search empty, fallback to MySQL. request=&#123;&#125;&quot;</span>, request);<br>        result = mysqlSearchService.search(request);<br>    &#125;<br>    <br>    <span class="hljs-keyword">return</span> result;<br>&#125;<br></code></pre></td></tr></table></figure>
+
+<p>优点是用户总能查到。缺点是：如果ES大面积延迟（比如同步消费者挂了），MySQL又被大量降级查询打爆——也就是说，ES没兜住流量时，MySQL可能要承受双倍压力。</p>
+<h3 id="方案B：等待重试"><a href="#方案B：等待重试" class="headerlink" title="方案B：等待重试"></a>方案B：等待重试</h3><p>查不到时，前端提示”请稍后重试”，客户端3秒后自动重新查询。</p>
+<p>我们的选择是<strong>方案A + 熔断保护</strong>：正常情况下走ES，空结果时触发一次MySQL回源。但如果MySQL回源的比例超过5%（说明ES大面积异常），自动关闭MySQL回源，走”请稍后重试”提示。这个熔断阈值由Sentinel控制，避免级联故障。</p>
+<h3 id="HBase归档的一个一致性细节"><a href="#HBase归档的一个一致性细节" class="headerlink" title="HBase归档的一个一致性细节"></a>HBase归档的一个一致性细节</h3><p>归档到HBase后，MySQL中对应的订单记录会被删除。如果删除操作先于HBase写入完成，查询”3个月前刚归档的订单”会两边都查不到。我们的解法是：<strong>先写HBase，确认写入成功后再删MySQL，且删除是逻辑删除（<code>is_deleted=1</code>），物理删除由定时任务每天执行一次，并加2小时的buffer——HBase写入成功2小时后才真正物理删除。</strong> 这道安全垫在几次归档事故中救了我们。</p>
+<h2 id="七、运维成本：130万日订单规模下的必要性分析"><a href="#七、运维成本：130万日订单规模下的必要性分析" class="headerlink" title="七、运维成本：130万日订单规模下的必要性分析"></a>七、运维成本：130万日订单规模下的必要性分析</h2><p>多一套存储就多一套运维。Elasticsearch的集群、Kibana监控、索引生命周期管理；HBase的HMaster、RegionServer、HDFS上的数据均衡；Canal的HA切换——这些都是运维的代价。在日订单只有几万条的时候，MySQL单库就搞定了，上ES和HBase纯粹是过度设计。</p>
+<h3 id="什么规模值得上多存储？"><a href="#什么规模值得上多存储？" class="headerlink" title="什么规模值得上多存储？"></a>什么规模值得上多存储？</h3><p>以订单中台的经验（没干到”必须”的时候不要加组件，每加一个组件就多一个故障点）：</p>
+<table>
+<thead>
+<tr>
+<th>规模</th>
+<th>推荐架构</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>日订单 &lt; 5万</td>
+<td>MySQL单库 + 索引优化</td>
+<td>没必要引入额外复杂度</td>
+</tr>
+<tr>
+<td>日订单 5-50万</td>
+<td>MySQL分库分表 + Redis缓存</td>
+<td>缓存解决90%的查询热点</td>
+</tr>
+<tr>
+<td>日订单 50-200万</td>
+<td>MySQL + ES（搜索）</td>
+<td>ES接手多条件检索场景</td>
+</tr>
+<tr>
+<td>日订单 &gt; 200万</td>
+<td>MySQL + ES + HBase归档</td>
+<td>冷热分离降本，全链路可扩展</td>
+</tr>
+</tbody></table>
+<p>订单中台在生产环境跑了3年，架构成本大概是这样：MySQL 3台（1主2从），ES 3台（数据节点），HBase 5台（1HMaster + 3RegionServer + 1备份），Kafka 3台，Canal 2台（一主一备）。总机器数16台，运维团队2人（轮值）。</p>
+<p><strong>ES的运维痛点</strong>：索引容量规划和分片设计。订单量每年翻倍，索引如果没有提前规划好shard数量，后期拆分困难。我们按”每个shard 50GB以内，每天一个索引”做lifecycle管理——7天内的热索引保留在SSD节点，30天内的温索引迁到HDD节点，超过30天自动关闭（数据可删，需要时从HBase重建）。</p>
+<p><strong>HBase的运维痛点</strong>：Region分裂和合并。数据量增长时Region自动分裂，大量小Region影响性能。我们设置了预分区策略（按buyer_id hash分200个Region），并监控Region大小，在HBase负载低峰期手动触发major_compact。</p>
+<h3 id="运维成本-vs-业务价值"><a href="#运维成本-vs-业务价值" class="headerlink" title="运维成本 vs 业务价值"></a>运维成本 vs 业务价值</h3><p>如果只算机器和人力成本，多存储架构大概每年多花12-15万（云服务器+运维DBA分摊）。但如果不做存储拆分，维持一个能扛住130万日订单的MySQL集群：1主N从 + 超大规模磁盘 + 更贵的商业数据库服务（如RDS的高配PolarDB），成本不会比多存储低，而且随着数据持续膨胀，单点瓶颈会越来越突出。</p>
+<p><strong>核心问题的关键不是成本，而是”单存储架构的能力天花板”</strong>。MySQL不是设计来干”全文搜索”和”海量数据归档查询”的。你让一个人干三个人的活，他能撑一阵子，但早晚会出事。</p>
+<h2 id="八、结语：多模型存储不是为了炫技，是被业务逼出来的"><a href="#八、结语：多模型存储不是为了炫技，是被业务逼出来的" class="headerlink" title="八、结语：多模型存储不是为了炫技，是被业务逼出来的"></a>八、结语：多模型存储不是为了炫技，是被业务逼出来的</h2><p>这篇文章写到最后，我想回到这个标题：<strong>“一个存储引擎打天下的时代过去了”</strong>。</p>
+<p>我不是说MySQL不够好。事实上，7年了，订单中台的核心业务逻辑始终跑在MySQL上，从未动摇。没有哪个NoSQL能替代它在事务处理和关联查询上的位置。但它有它的边界——当查询模式从”按ID精准定位”变成”多维度自由组合检索”，当数据量从”几千万”膨胀到”十几亿”，当你发现大部分数据常年没人碰却占着最贵的存储——你就需要其他工具来填补空白。</p>
+<p>这个演进过程是渐进的，也是一步步被业务倒逼的：商家要更快更灵活的订单检索→上ES；DBA报警磁盘不够→冷热分离上HBase。没有哪一次决策来自”新技术很酷我们用一下吧”，而都来自”现有方案扛不住了我们得想个办法”。</p>
+<p>如果要用一句话总结这次存储架构的演进，我会说：<strong>选择存储引擎的依据不是它有多强，而是它刚好能解决你眼下最难的那个问题——而其他的问题，留给其他引擎去解决。</strong></p>
+<p>（全文完）</p>
+<hr>
+<blockquote>
+<p>本文是”DDIA实战系列”第3篇，前两篇讨论了分布式事务和读写分离。<br>部分代码已脱敏简化，不代表生产环境完整实现。</p>
+</blockquote>
+
+                
+              </div>
+            
+            <div>
+              
+
+<div class="post-metas">
+  
+  
+    <div class="post-meta post-meta--tags">
+      <svg class="ax-ico" aria-hidden="true" focusable="false"><use href="#ax-ico-tag"></use></svg>
+      
+        <a href="/tags/%E6%95%B0%E6%8D%AE%E5%BA%93/" class="print-no-link">#数据库</a>
+      
+        <a href="/tags/%E6%9E%B6%E6%9E%84/" class="print-no-link">#架构</a>
+      
+        <a href="/tags/DDIA/" class="print-no-link">#DDIA</a>
+      
+        <a href="/tags/%E5%AE%9E%E6%88%98/" class="print-no-link">#实战</a>
+      
+    </div>
+  
+</div>
+
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>DDIA-03-实战：订单中心的多模型存储策略——MySQL主库+ES搜索+HBase归档</div>
+      <div>https://aster-xu-lab.github.io/2023/09/13/2023-09-13-DDIA-03-多模型存储策略/</div>
+      <div class="license-actions">
+        <button type="button" class="ax-copy-inline" data-copy-text="https://aster-xu-lab.github.io/2023/09/13/2023-09-13-DDIA-03-多模型存储策略/">复制链接</button>
+        <button type="button" class="ax-copy-inline" data-copy-text="[DDIA-03-实战：订单中心的多模型存储策略——MySQL主库+ES搜索+HBase归档](https://aster-xu-lab.github.io/2023/09/13/2023-09-13-DDIA-03-多模型存储策略/)">复制 Markdown</button>
+      </div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>AsterXu</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2023年9月13日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <svg class="ax-cc-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-cc-by"></use></svg>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+  </div>
+
+
+
+              
+                
+                <div class="post-prevnext">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2023/09/10/2023-09-10-DDIA-03-%E5%A4%9A%E5%AF%B9%E5%A4%9A%E5%85%B3%E7%B3%BB%E5%BB%BA%E6%A8%A1/" title="DDIA-03-多对多关系的数据库建模：从中间表到图遍历">
+                        <svg class="ax-inline-ico ax-prevnext-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-left"></use></svg>
+                        <span class="ax-prevnext-body">
+                          <span class="ax-prevnext-kicker">系列上一篇</span>
+                          <span class="hidden-mobile">DDIA-03-多对多关系的数据库建模：从中间表到图遍历</span>
+                          <span class="visible-mobile">上一篇</span>
+                        </span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2023/09/27/2023-09-27-DDIA-04-B-Tree%E7%B4%A2%E5%BC%95%E5%9F%BA%E7%A1%80%E8%AE%BE%E6%96%BD/" title="DDIA-04-B-Tree：数据库索引的基础设施，为什么它60岁了还在用">
+                        <span class="ax-prevnext-body">
+                          <span class="ax-prevnext-kicker">系列下一篇</span>
+                          <span class="hidden-mobile">DDIA-04-B-Tree：数据库索引的基础设施，为什么它60岁了还在用</span>
+                          <span class="visible-mobile">下一篇</span>
+                        </span>
+                        <svg class="ax-inline-ico ax-prevnext-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-right"></use></svg>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  <span class="sr-only" id="code-copy-status" role="status"></span>
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <svg class="ax-scroll-top-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-up"></use></svg>
+      </a>
+    
+
+    
+  </main>
+
+  
+    <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h2 class="modal-title w-100 font-weight-bold h4" id="ModalLabel">搜索</h2>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form">
+          <input type="text" id="local-search-input" class="form-control validate" autocomplete="off"
+                 aria-controls="local-search-result" aria-describedby="local-search-hint">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        
+          <div class="ax-search-suggest" id="local-search-suggest">
+            <span class="ax-search-suggest__label">热词</span>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="ShardingSphere">ShardingSphere</button>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="SyncTask">SyncTask</button>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="TCC">TCC</button>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="Agent">Agent</button>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="Skill评测">Skill评测</button>
+            
+          </div>
+        
+        <p class="sr-only" id="local-search-status" role="status" aria-live="polite"></p>
+        <div class="list-group" id="local-search-result" role="region" aria-label="搜索结果"></div>
+        <p class="ax-search-hints" id="local-search-hint">
+          <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+          <span><kbd>Enter</kbd> 打开</span>
+          <span><kbd>Esc</kbd> 关闭</span>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <span class="ax-footer__brand">AsterXu Lab</span> <span class="ax-footer__sep">·</span> <span>分布式系统 / 中台架构 / AI 系统工程</span> <span class="ax-footer__sep">·</span> <a href="/atom.xml">RSS</a> <span class="ax-footer__sep">·</span> <a href="https://github.com/aster-xu-lab" target="_blank" rel="noopener">GitHub</a> <span class="ax-footer__sep">·</span> <a href="https://aster-xu-lab.github.io/hexo-theme-asterxu/" target="_blank" rel="noopener">Theme</a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="/lib/nprogress/0.2.0/nprogress.min.js" integrity="sha384-WVrcwN/kiINFnwTi170GvMPVLHVBao1WfcXL/BZAK3VaUaaWX0OOsxMgCiFmrIb1" ></script>
+  <link  rel="stylesheet" href="/lib/nprogress/0.2.0/nprogress.min.css" integrity="sha384-QUGa0w7S89w/V+840rnBtrQYyUEd1VHb88E0/8vc9FvgRy7b7wHlk8S+o0bNJcv0" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100,"barSelector":".bar","spinnerSelector":".spinner","template":"<div class=\"bar\" aria-hidden=\"true\"><div class=\"peg\"></div></div><div class=\"spinner\" aria-hidden=\"true\"><div class=\"spinner-icon\"></div></div>"})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="/lib/jquery/3.6.4/jquery.min.js" integrity="sha384-UG8ao2jwOWB7/oDdObZc6ItJmwUkR/PfMyt9Qs5AwX7PsnYn1CRKCTWyncPTWvaS" ></script>
+<script  src="/lib/bootstrap/4.6.1/js/bootstrap.min.js" integrity="sha384-VHvPCCyXqtD5DqJeNxl2dtTyhF78xXNXdkwX1CZeRusQfRKp+tA7hAShOK/B/fQ2" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+
+
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
+
+
+  
+<script>
+  AsterXuTheme.utils.createScript('/lib/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+    var mobileToc = document.getElementById('mobile-toc');
+    if (mobileToc) {
+      var desktopSlot = toc[0].parentElement;
+      var mobile = window.matchMedia('(max-width: 991.98px)');
+      function placeToc(event) {
+        (event.matches ? mobileToc : desktopSlot).appendChild(toc[0]);
+      }
+      mobile.addEventListener('change', placeToc);
+      placeToc(mobile);
+    }
+
+    function isExpandAllEnabled() {
+      return CONFIG.toc && CONFIG.toc.expand_all === true;
+    }
+    function expandAllToc() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .tocbot-is-collapsed').removeClass('tocbot-is-collapsed');
+    }
+    function updateTocToggle($li, $childList) {
+      var $toggle = $li.children('.toc-toggle');
+      if ($toggle.length === 0) { return; }
+      var collapsed = $childList.hasClass('tocbot-is-collapsed');
+      $toggle
+        .toggleClass('toc-toggle-collapsed', collapsed)
+        .toggleClass('toc-toggle-expanded', !collapsed)
+        .attr('aria-expanded', collapsed ? 'false' : 'true');
+    }
+    function bindTocToggle() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .toc-list-item').each(function() {
+        var $li = jQuery(this);
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) {
+          if ($li.children('.toc-toggle').length === 0) {
+            $li.prepend('<span class="toc-toggle toc-toggle-placeholder" aria-hidden="true">›</span>');
+          }
+          return;
+        }
+
+        if ($li.children('.toc-toggle').length === 0) {
+          $li.prepend('<button type="button" class="toc-toggle toc-toggle-expanded" aria-label="Toggle table of contents" aria-expanded="true">›</button>');
+        }
+        updateTocToggle($li, $childList);
+      });
+      jQuery('#toc-body').off('click.tocToggle').on('click.tocToggle', '.toc-toggle', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var $li = jQuery(this).parent('.toc-list-item');
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) { return; }
+        $childList.toggleClass('tocbot-is-collapsed');
+        updateTocToggle($li, $childList);
+      });
+      if (!window.__tocToggleObserver) {
+        window.__tocToggleObserver = new MutationObserver(function(mutations) {
+          mutations.forEach(function(mutation) {
+            if (mutation.type !== 'attributes' || mutation.attributeName !== 'class') { return; }
+            var $list = jQuery(mutation.target);
+            var $li = $list.parent('.toc-list-item');
+            if ($li.length === 0) { return; }
+            updateTocToggle($li, $list);
+          });
+        });
+        jQuery('#toc-body ol').each(function() {
+          window.__tocToggleObserver.observe(this, { attributes: true });
+        });
+      }
+    }
+    var tocConfig = Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : false,
+      onClick         : function(e) {
+        e.preventDefault();
+        var href = this.getAttribute('href') || '';
+        var id = decodeURIComponent(href.replace(/^#/, ''));
+        var target = id ? document.getElementById(id) : null;
+        if (target) {
+          var top = target.getBoundingClientRect().top + (window.scrollY || document.documentElement.scrollTop || 0) - 84;
+          window.scrollTo({
+            top: Math.max(0, top),
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+          });
+        }
+        if (mobileToc && mobileToc.open) {
+          mobileToc.open = false;
+        }
+      },
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc);
+    if (isExpandAllEnabled()) {
+      tocConfig.collapseDepth = 6;
+    }
+    window.tocbot.init(tocConfig);
+    function updateTocVisibility() {
+      var hasLinks = toc.find('.toc-list-item').length > 0;
+      toc.css('visibility', hasLinks ? 'visible' : 'hidden');
+      if (mobileToc) mobileToc.hidden = !hasLinks;
+    }
+    updateTocVisibility();
+    expandAllToc();
+    bindTocToggle();
+
+    AsterXuTheme.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        updateTocVisibility();
+        expandAllToc();
+        bindTocToggle();
+      }
+    });
+  });
+</script>
+
+
+  <script src="/lib/clipboard.js/2.0.11/clipboard.min.js" integrity="sha384-J08i8An/QeARD9ExYpvphB8BsyOj3Gh2TSh1aLINKO3L0cMSH2dN3E22zFoXEi0Q"></script>
+
+  <script>AsterXuTheme.plugins.codeWidget();</script>
+
+
+  
+<script>
+  AsterXuTheme.utils.createScript('/lib/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    AsterXuTheme.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  AsterXuTheme.utils.createScript('/lib/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    AsterXuTheme.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>AsterXuTheme.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>

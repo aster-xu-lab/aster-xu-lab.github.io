@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="780" viewBox="0 0 1600 780" role="img" aria-label="渲染进程退出期门禁与熔断重载、启动期任务状态收敛双线恢复">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --bg-grid: #1e293b;
+      --mask: #0f172a;
+      --text: white;
+      --text-muted: #94a3b8;
+      --arrow: #64748b;
+      --color-primary-fill: rgba(8,51,68,0.4);
+      --color-primary-stroke: #22d3ee;
+      --color-secondary-fill: rgba(6,78,59,0.4);
+      --color-secondary-stroke: #34d399;
+      --color-tertiary-fill: rgba(76,29,149,0.4);
+      --color-tertiary-stroke: #a78bfa;
+      --color-accent-fill: rgba(120,53,15,0.3);
+      --color-accent-stroke: #fbbf24;
+      --color-alert-fill: rgba(136,19,55,0.4);
+      --color-alert-stroke: #fb7185;
+      --color-connector-fill: rgba(251,146,60,0.3);
+      --color-connector-stroke: #fb923c;
+      --color-neutral-fill: rgba(30,41,59,0.5);
+      --color-neutral-stroke: #94a3b8;
+      --color-highlight-fill: rgba(59,130,246,0.3);
+      --color-highlight-stroke: #60a5fa;
+    }
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', sans-serif; }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow-primary" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-primary-stroke)"/>
+    </marker>
+    <marker id="arrow-secondary" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-secondary-stroke)"/>
+    </marker>
+    <marker id="arrow-alert" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-alert-stroke)"/>
+    </marker>
+    <marker id="arrow-accent" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-accent-stroke)"/>
+    </marker>
+    <marker id="arrow-tertiary" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-tertiary-stroke)"/>
+    </marker>
+  </defs>
+
+  <!-- 1. Background + Grid -->
+  <rect width="1600" height="780" fill="var(--bg)"/>
+  <rect width="1600" height="780" fill="url(#grid)"/>
+
+  <!-- 2. Two Horizontal Track Regions -->
+  <rect x="40" y="98" width="1520" height="296" rx="12" fill="none" stroke="var(--color-primary-stroke)" stroke-width="1.2" stroke-dasharray="8,4"/>
+  <text x="64" y="128" fill="var(--color-primary-stroke)" font-size="13" font-weight="700">链路一：渲染进程恢复（退出期门禁 → 熔断窗口 → 保留上下文重载或提示）</text>
+
+  <rect x="40" y="420" width="1520" height="276" rx="12" fill="none" stroke="var(--color-secondary-stroke)" stroke-width="1.2" stroke-dasharray="8,4"/>
+  <text x="64" y="450" fill="var(--color-secondary-stroke)" font-size="13" font-weight="700">链路二：重启后任务状态收敛（先库后 UI · 区分可重试失败与结果未知）</text>
+
+  <!-- 3. Arrows -->
+  <!-- Track 1 -->
+  <line x1="296" y1="224" x2="352" y2="224" stroke="var(--color-primary-stroke)" stroke-width="1.7" marker-end="url(#arrow-primary)"/>
+  <!-- Gate 1 -> Ignore (down) -->
+  <line x1="496" y1="274" x2="496" y2="310" stroke="var(--color-accent-stroke)" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+  <text x="510" y="297" fill="var(--color-accent-stroke)" font-size="10" font-weight="600">退出中或 clean-exit</text>
+  <!-- Gate 1 -> Gate 2 (right) -->
+  <line x1="640" y1="224" x2="736" y2="224" stroke="var(--color-primary-stroke)" stroke-width="1.7" marker-end="url(#arrow-primary)"/>
+  <text x="688" y="212" fill="var(--color-primary-stroke)" font-size="10" font-weight="600" text-anchor="middle">运行期崩溃</text>
+  <!-- Gate 2 -> Auto reload (upper right) -->
+  <path d="M 1024 198 L 1094 198 L 1094 188 L 1146 188" fill="none" stroke="var(--color-secondary-stroke)" stroke-width="1.7" marker-end="url(#arrow-secondary)"/>
+  <text x="1086" y="176" fill="var(--color-secondary-stroke)" font-size="10" font-weight="600" text-anchor="middle">首次崩溃</text>
+  <!-- Gate 2 -> Trip circuit breaker (lower right) -->
+  <path d="M 1024 252 L 1094 252 L 1094 316 L 1146 316" fill="none" stroke="var(--color-alert-stroke)" stroke-width="1.7" marker-end="url(#arrow-alert)"/>
+  <text x="1084" y="288" fill="var(--color-alert-stroke)" font-size="10" font-weight="600" text-anchor="end">窗内再崩</text>
+
+  <!-- Track 2 -->
+  <line x1="308" y1="560" x2="366" y2="560" stroke="var(--color-secondary-stroke)" stroke-width="1.7" marker-end="url(#arrow-secondary)"/>
+  <line x1="646" y1="560" x2="718" y2="560" stroke="var(--color-secondary-stroke)" stroke-width="1.7" marker-end="url(#arrow-secondary)"/>
+  <!-- Split to two branches -->
+  <path d="M 1004 532 L 1070 532 L 1070 518 L 1126 518" fill="none" stroke="var(--color-secondary-stroke)" stroke-width="1.7" marker-end="url(#arrow-secondary)"/>
+  <text x="1066" y="506" fill="var(--color-secondary-stroke)" font-size="10" font-weight="600" text-anchor="middle">无副作用</text>
+  <path d="M 1004 590 L 1070 590 L 1070 626 L 1126 626" fill="none" stroke="var(--color-tertiary-stroke)" stroke-width="1.7" marker-end="url(#arrow-tertiary)"/>
+  <text x="1060" y="612" fill="var(--color-tertiary-stroke)" font-size="10" font-weight="600" text-anchor="end">已发请求</text>
+  <!-- Converge to UI -->
+  <path d="M 1368 518 L 1408 518 L 1408 560 L 1430 560" fill="none" stroke="var(--color-secondary-stroke)" stroke-width="1.6" marker-end="url(#arrow-secondary)"/>
+  <path d="M 1368 626 L 1408 626 L 1408 560 L 1430 560" fill="none" stroke="var(--color-tertiary-stroke)" stroke-width="1.6" marker-end="url(#arrow-tertiary)"/>
+
+  <!-- 4 & 5 & 6. Track 1 Boxes -->
+  <rect x="68" y="170" width="228" height="108" rx="8" fill="var(--mask)"/>
+  <rect x="68" y="170" width="228" height="108" rx="8" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1.5"/>
+  <text x="182" y="202" fill="var(--text)" font-size="13" font-weight="700" text-anchor="middle">渲染进程事件</text>
+  <text x="182" y="228" fill="var(--text-muted)" font-size="11" text-anchor="middle">render-process-gone</text>
+  <text x="182" y="250" fill="var(--text-muted)" font-size="11" text-anchor="middle">或 unresponsive</text>
+
+  <rect x="352" y="170" width="288" height="104" rx="8" fill="var(--mask)"/>
+  <rect x="352" y="170" width="288" height="104" rx="8" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+  <text x="496" y="200" fill="var(--text)" font-size="13" font-weight="700" text-anchor="middle">门禁一：退出期检查</text>
+  <text x="496" y="226" fill="var(--text-muted)" font-size="11" text-anchor="middle">是否已进入 before-quit</text>
+  <text x="496" y="248" fill="var(--text-muted)" font-size="11" text-anchor="middle">或 gone 原因 == clean-exit？</text>
+
+  <rect x="352" y="310" width="288" height="68" rx="8" fill="var(--mask)"/>
+  <rect x="352" y="310" width="288" height="68" rx="8" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.4"/>
+  <text x="496" y="338" fill="var(--text)" font-size="12" font-weight="700" text-anchor="middle">直接放行退场，不重载不报异常</text>
+  <text x="496" y="360" fill="var(--text-muted)" font-size="10" text-anchor="middle">避免与 Cmd+Q 关窗竞争或污染崩溃日志</text>
+
+  <rect x="736" y="170" width="288" height="108" rx="8" fill="var(--mask)"/>
+  <rect x="736" y="170" width="288" height="108" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="880" y="200" fill="var(--text)" font-size="13" font-weight="700" text-anchor="middle">门禁二：时间窗熔断</text>
+  <text x="880" y="226" fill="var(--text-muted)" font-size="11" text-anchor="middle">记录版本 / 平台 / reason / 任务ID</text>
+  <text x="880" y="248" fill="var(--text-muted)" font-size="11" text-anchor="middle">（不上报用户输入、商品或 token）</text>
+
+  <rect x="1146" y="142" width="388" height="94" rx="8" fill="var(--mask)"/>
+  <rect x="1146" y="142" width="388" height="94" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="1340" y="172" fill="var(--text)" font-size="13" font-weight="700" text-anchor="middle">保留上下文并自动 reload</text>
+  <text x="1340" y="198" fill="var(--text-muted)" font-size="11" text-anchor="middle">保留当前路由、持久化草稿与任务 ID</text>
+  <text x="1340" y="218" fill="var(--text-muted)" font-size="11" text-anchor="middle">无法保留的状态在 UI 明确提示可能丢失</text>
+
+  <rect x="1146" y="268" width="388" height="96" rx="8" fill="var(--mask)"/>
+  <rect x="1146" y="268" width="388" height="96" rx="8" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1.5"/>
+  <text x="1340" y="298" fill="var(--text)" font-size="13" font-weight="700" text-anchor="middle">触发熔断：停止自动 reload</text>
+  <text x="1340" y="324" fill="var(--text-muted)" font-size="11" text-anchor="middle">阻断确定性崩溃引发的死循环重载</text>
+  <text x="1340" y="346" fill="var(--text-muted)" font-size="11" text-anchor="middle">提示用户手动恢复并保留环境崩溃日志</text>
+
+  <!-- Track 2 Boxes -->
+  <rect x="68" y="506" width="240" height="108" rx="8" fill="var(--mask)"/>
+  <rect x="68" y="506" width="240" height="108" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="188" y="538" fill="var(--text)" font-size="13" font-weight="700" text-anchor="middle">1. 先打开本地库</text>
+  <text x="188" y="564" fill="var(--text-muted)" font-size="11" text-anchor="middle">确认 schema 可用</text>
+  <text x="188" y="586" fill="var(--text-muted)" font-size="11" text-anchor="middle">此时尚未渲染 UI 或接新任务</text>
+
+  <rect x="366" y="506" width="280" height="108" rx="8" fill="var(--mask)"/>
+  <rect x="366" y="506" width="280" height="108" rx="8" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="506" y="538" fill="var(--text)" font-size="13" font-weight="700" text-anchor="middle">2. 扫描中断状态任务</text>
+  <text x="506" y="564" fill="var(--text-muted)" font-size="11" text-anchor="middle">捞出 pending / processing 记录</text>
+  <text x="506" y="586" fill="var(--text-muted)" font-size="11" text-anchor="middle">核对中断时任务上下文与阶段</text>
+
+  <rect x="718" y="506" width="286" height="108" rx="8" fill="var(--mask)"/>
+  <rect x="718" y="506" width="286" height="108" rx="8" fill="var(--color-accent-fill)" stroke="var(--color-accent-stroke)" stroke-width="1.5"/>
+  <text x="861" y="538" fill="var(--text)" font-size="13" font-weight="700" text-anchor="middle">3. 判定外部副作用窗口</text>
+  <text x="861" y="564" fill="var(--text-muted)" font-size="11" text-anchor="middle">崩溃前是否已发出非幂等提交？</text>
+  <text x="861" y="586" fill="var(--text-muted)" font-size="11" text-anchor="middle">结果是否仍待服务端确认？</text>
+
+  <rect x="1126" y="476" width="242" height="84" rx="8" fill="var(--mask)"/>
+  <rect x="1126" y="476" width="242" height="84" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="1247" y="506" fill="var(--text)" font-size="12" font-weight="700" text-anchor="middle">转 failed（不删除）</text>
+  <text x="1247" y="530" fill="var(--text-muted)" font-size="10" text-anchor="middle">记「应用中断」并保留重试入口</text>
+
+  <rect x="1126" y="584" width="242" height="84" rx="8" fill="var(--mask)"/>
+  <rect x="1126" y="584" width="242" height="84" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="1247" y="614" fill="var(--text)" font-size="12" font-weight="700" text-anchor="middle">标「结果未知」禁自动重试</text>
+  <text x="1247" y="638" fill="var(--text-muted)" font-size="10" text-anchor="middle">引导人工核对或按单号回查</text>
+
+  <rect x="1430" y="506" width="106" height="108" rx="8" fill="var(--mask)"/>
+  <rect x="1430" y="506" width="106" height="108" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.6"/>
+  <text x="1483" y="544" fill="var(--text)" font-size="12" font-weight="700" text-anchor="middle">4. 渲染 UI</text>
+  <text x="1483" y="570" fill="var(--text-muted)" font-size="10" text-anchor="middle">收敛完毕后</text>
+  <text x="1483" y="590" fill="var(--text-muted)" font-size="10" text-anchor="middle">再放行任务</text>
+
+  <!-- 7. Footnote -->
+  <text x="40" y="736" fill="var(--text-muted)" font-size="11">核心约束：渲染进程恢复先过退出期门禁再过熔断窗；任务恢复在渲染 UI 前收敛完状态，自动重试只用于幂等操作。</text>
+
+  <!-- 8. Title Block -->
+  <text x="40" y="46" fill="var(--text)" font-size="20" font-weight="700">Electron 崩溃恢复双线设计：窗口熔断与启动期任务状态收敛</text>
+  <text x="40" y="72" fill="var(--text-muted)" font-size="12">退出期禁用重载防 Cmd+Q 竞争 · 启动先收敛库状态再渲染 UI 防状态跳变</text>
+</svg>

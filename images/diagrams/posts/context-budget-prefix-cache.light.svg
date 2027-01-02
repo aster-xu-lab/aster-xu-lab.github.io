@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="上下文预算裁剪、归档回读与前缀缓存失效机制">
+  <style>
+    :root {
+    --bg: #FFFFFF;
+    --bg-grid: #FFFFFF;
+    --mask: #FFFFFF;
+    --text: #181D26;
+    --text-muted: #5A6473;
+    --arrow: #5A6473;
+    --color-primary-fill: #E8F1FF;
+    --color-primary-stroke: #1B61C9;
+    --color-secondary-fill: #E4F7EF;
+    --color-secondary-stroke: #0F7A5A;
+    --color-tertiary-fill: #F0EBFF;
+    --color-tertiary-stroke: #6B3FD4;
+    --color-accent-fill: #FFF4DE;
+    --color-accent-stroke: #8A5A00;
+    --color-alert-fill: #FDE8EF;
+    --color-alert-stroke: #B02A55;
+    --color-connector-fill: #E3F6FD;
+    --color-connector-stroke: #0A6E93;
+    --color-neutral-fill: #F8FAFC;
+    --color-neutral-stroke: #677287;
+    --color-highlight-fill: #E6F0FF;
+    --color-highlight-stroke: #1B61C9;
+}
+    text { font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', sans-serif; }
+  </style>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--bg-grid)" stroke-width="0.5"/>
+    </pattern>
+    <marker id="arrow-primary" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-primary-stroke)"/>
+    </marker>
+    <marker id="arrow-secondary" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-secondary-stroke)"/>
+    </marker>
+    <marker id="arrow-tertiary" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-tertiary-stroke)"/>
+    </marker>
+    <marker id="arrow-alert" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="var(--color-alert-stroke)"/>
+    </marker>
+  </defs>
+
+  <!-- 1. Background + grid -->
+  <rect width="1600" height="900" fill="var(--bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+
+  <!-- 2. Region boundaries -->
+  <rect x="40" y="96" width="760" height="656" rx="12" fill="none" stroke="var(--color-secondary-stroke)" stroke-width="1.2" stroke-dasharray="8,4"/>
+  <text x="64" y="124" fill="var(--color-secondary-stroke)" font-size="13" font-weight="700">左：状态 → 视图组装（context.py · 预算公式 B_t + R_t ≤ W）</text>
+
+  <rect x="830" y="96" width="730" height="320" rx="12" fill="none" stroke="var(--color-primary-stroke)" stroke-width="1.2" stroke-dasharray="8,4"/>
+  <text x="854" y="124" fill="var(--color-primary-stroke)" font-size="13" font-weight="700">右上：KV Cache 追加不变性（实验 3-3 · 局部 CPU）</text>
+
+  <rect x="830" y="438" width="730" height="314" rx="12" fill="none" stroke="var(--color-accent-stroke)" stroke-width="1.2" stroke-dasharray="8,4"/>
+  <text x="854" y="466" fill="var(--color-accent-stroke)" font-size="13" font-weight="700">右下：Prefix Cache 命中与失效（实验 3-4 · 序列 A→A→B→C）</text>
+
+  <!-- 3. Connection arrows -->
+  <line x1="420" y1="226" x2="420" y2="262" stroke="var(--color-secondary-stroke)" stroke-width="1.8" marker-end="url(#arrow-secondary)"/>
+  <line x1="420" y1="358" x2="420" y2="394" stroke="var(--color-secondary-stroke)" stroke-width="1.8" marker-end="url(#arrow-secondary)"/>
+  <line x1="420" y1="490" x2="420" y2="526" stroke="var(--color-secondary-stroke)" stroke-width="1.8" marker-end="url(#arrow-secondary)"/>
+  <line x1="420" y1="622" x2="420" y2="652" stroke="var(--color-secondary-stroke)" stroke-width="1.8" marker-end="url(#arrow-secondary)"/>
+
+  <!-- Compact -> Archive side arrow -->
+  <line x1="510" y1="442" x2="562" y2="442" stroke="var(--color-tertiary-stroke)" stroke-width="1.8" marker-end="url(#arrow-tertiary)"/>
+  <path d="M 670 490 L 670 512 L 538 512 L 538 574 L 512 574" fill="none" stroke="var(--color-tertiary-stroke)" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrow-tertiary)"/>
+  <text x="610" y="506" fill="var(--color-tertiary-stroke)" font-size="10" text-anchor="middle">read_archive 回读</text>
+
+  <!-- 4 & 5. Left side boxes -->
+  <rect x="80" y="148" width="680" height="78" rx="8" fill="var(--mask)"/>
+  <rect x="80" y="148" width="680" height="78" rx="8" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1.5"/>
+  <text x="420" y="179" fill="var(--text)" font-size="14" font-weight="700" text-anchor="middle">完整状态 S_t（不直接整包喂给模型）</text>
+  <text x="420" y="204" fill="var(--text-muted)" font-size="11" text-anchor="middle">messages.json · 本地行程文件 · archive/&lt;sha256&gt;.txt · TaskState</text>
+
+  <rect x="80" y="264" width="680" height="94" rx="8" fill="var(--mask)"/>
+  <rect x="80" y="264" width="680" height="94" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="420" y="296" fill="var(--text)" font-size="14" font-weight="700" text-anchor="middle">split_turns()：轮次原子切分</text>
+  <text x="420" y="320" fill="var(--text-muted)" font-size="11" text-anchor="middle">按 user 分轮 · 追踪 pending tool_call_id 集合</text>
+  <text x="420" y="340" fill="var(--text-muted)" font-size="11" text-anchor="middle">绝不把 tool_calls 与对应 tool 返回拆断在边界两侧</text>
+
+  <rect x="80" y="396" width="430" height="94" rx="8" fill="var(--mask)"/>
+  <rect x="80" y="396" width="430" height="94" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="295" y="428" fill="var(--text)" font-size="13" font-weight="700" text-anchor="middle">compact() 仅压缩旧轮次</text>
+  <text x="295" y="451" fill="var(--text-muted)" font-size="11" text-anchor="middle">role=tool 且 len &gt; 500 字符</text>
+  <text x="295" y="472" fill="var(--text-muted)" font-size="11" text-anchor="middle">副本替换为前 200 字预览 + key</text>
+
+  <rect x="564" y="396" width="196" height="94" rx="8" fill="var(--mask)"/>
+  <rect x="564" y="396" width="196" height="94" rx="8" fill="var(--color-tertiary-fill)" stroke="var(--color-tertiary-stroke)" stroke-width="1.5"/>
+  <text x="662" y="428" fill="var(--text)" font-size="13" font-weight="700" text-anchor="middle">内容寻址归档</text>
+  <text x="662" y="451" fill="var(--text-muted)" font-size="11" text-anchor="middle">SHA-256 (64 hex)</text>
+  <text x="662" y="472" fill="var(--text-muted)" font-size="11" text-anchor="middle">read_archive 复算校验</text>
+
+  <rect x="80" y="528" width="430" height="94" rx="8" fill="var(--mask)"/>
+  <rect x="80" y="528" width="430" height="94" rx="8" fill="var(--color-highlight-fill)" stroke="var(--color-highlight-stroke)" stroke-width="1.5"/>
+  <text x="295" y="560" fill="var(--text)" font-size="13" font-weight="700" text-anchor="middle">必保集合与预算闸门</text>
+  <text x="295" y="583" fill="var(--text-muted)" font-size="11" text-anchor="middle">required = system + state + turns[-1]</text>
+  <text x="295" y="604" fill="var(--text-muted)" font-size="11" text-anchor="middle">超 limit 直接抛 ContextBudgetExceeded</text>
+
+  <rect x="564" y="528" width="196" height="94" rx="8" fill="var(--mask)"/>
+  <rect x="564" y="528" width="196" height="94" rx="8" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1.5"/>
+  <text x="662" y="560" fill="var(--text)" font-size="12" font-weight="700" text-anchor="middle">TaskState 隔离</text>
+  <text x="662" y="583" fill="var(--text-muted)" font-size="11" text-anchor="middle">仅显式命令可写</text>
+  <text x="662" y="604" fill="var(--text-muted)" font-size="11" text-anchor="middle">工具输出禁改约束</text>
+
+  <rect x="80" y="654" width="680" height="72" rx="8" fill="var(--mask)"/>
+  <rect x="80" y="654" width="680" height="72" rx="8" fill="var(--color-connector-fill)" stroke="var(--color-connector-stroke)" stroke-width="1.5"/>
+  <text x="420" y="685" fill="var(--text)" font-size="14" font-weight="700" text-anchor="middle">最终视图顺序：system + selected(旧→新) + state + turns[-1]</text>
+  <text x="420" y="709" fill="var(--text-muted)" font-size="11" text-anchor="middle">state 后置保护前段前缀；遇到首轮超限即 break，保留连续最近后缀</text>
+
+  <!-- Right Top: KV Cache -->
+  <rect x="860" y="148" width="670" height="108" rx="8" fill="var(--mask)"/>
+  <rect x="860" y="148" width="670" height="108" rx="8" fill="var(--color-primary-fill)" stroke="var(--color-primary-stroke)" stroke-width="1.5"/>
+  <text x="1195" y="180" fill="var(--text)" font-size="14" font-weight="700" text-anchor="middle">全量重算 vs DynamicCache 逐步解码</text>
+  <text x="1195" y="206" fill="var(--text-muted)" font-size="12" text-anchor="middle">显存估算：2 × batch × L × T × H_kv × d_head × b（GQA 用 H_kv）</text>
+  <text x="1195" y="232" fill="var(--color-secondary-stroke)" font-size="12" font-weight="600" text-anchor="middle">每步哈希前 initial_length 切片，确认历史 K/V 未被改写</text>
+
+  <rect x="860" y="280" width="670" height="110" rx="8" fill="var(--mask)"/>
+  <rect x="860" y="280" width="670" height="110" rx="8" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1.5"/>
+  <text x="1195" y="312" fill="var(--text)" font-size="14" font-weight="700" text-anchor="middle">负对照警示（negative_position_control.json）</text>
+  <text x="1195" y="338" fill="var(--text-muted)" font-size="12" text-anchor="middle">仅将新 token position_ids +3：49,152 / 49,152 维全部越界</text>
+  <text x="1195" y="364" fill="var(--color-alert-stroke)" font-size="12" font-weight="600" text-anchor="middle">最大绝对误差 11.74，但 top-1 仍相等（1569 == 1569）！</text>
+
+  <!-- Right Bottom: Prefix Cache -->
+  <rect x="860" y="492" width="670" height="106" rx="8" fill="var(--mask)"/>
+  <rect x="860" y="492" width="670" height="106" rx="8" fill="var(--color-alert-fill)" stroke="var(--color-alert-stroke)" stroke-width="1.5"/>
+  <text x="888" y="524" fill="var(--text)" font-size="13" font-weight="700">代号在前（early）：marker=X + 固定资料</text>
+  <text x="888" y="550" fill="var(--text-muted)" font-size="12">请求序列 A, A, B, C  →  命中 token：0, 1408, 0, 0</text>
+  <text x="888" y="576" fill="var(--color-alert-stroke)" font-size="11">开头一变，后面 1,408 个相同 token 全部失效重算</text>
+
+  <rect x="860" y="618" width="670" height="106" rx="8" fill="var(--mask)"/>
+  <rect x="860" y="618" width="670" height="106" rx="8" fill="var(--color-secondary-fill)" stroke="var(--color-secondary-stroke)" stroke-width="1.5"/>
+  <text x="888" y="650" fill="var(--text)" font-size="13" font-weight="700">资料在前（late）：固定资料 + marker=X</text>
+  <text x="888" y="676" fill="var(--text-muted)" font-size="12">请求序列 A, A, B, C  →  命中 token：0, 1408, 1408, 1408</text>
+  <text x="888" y="702" fill="var(--color-secondary-stroke)" font-size="11">稳定前缀命中率 85.2%（1408 / 1652），不可信资料仍放 user</text>
+
+  <!-- 7. Legend -->
+  <rect x="40" y="782" width="1520" height="68" rx="10" fill="var(--mask)"/>
+  <rect x="40" y="782" width="1520" height="68" rx="10" fill="var(--color-neutral-fill)" stroke="var(--color-neutral-stroke)" stroke-width="1"/>
+  <text x="70" y="812" fill="var(--text-muted)" font-size="12">估算口径：cl100k_base 仅作本地预算相对控制，不等同远程服务商计费；miss ≠ cache_write，单次延迟受输出长度与排队抖动干扰。</text>
+  <text x="70" y="834" fill="var(--text-muted)" font-size="12">数据来源：实验 3-3 负对照取自仓内 JSON；3-1/3-2/3-3/3-4 表内数值取自 how-agentic 第 3 章文档记录。</text>
+
+  <!-- 8. Title block -->
+  <text x="40" y="42" fill="var(--text)" font-size="22" font-weight="700">上下文预算与缓存复用：从状态裁剪到 KV / Prefix Cache 边界</text>
+  <text x="40" y="70" fill="var(--text-muted)" font-size="13">左图控制每轮输入视图不超窗不丢约束，右图拆解 KV 位置校验陷阱与前缀缓存布局对命中的影响</text>
+</svg>

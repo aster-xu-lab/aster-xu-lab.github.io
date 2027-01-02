@@ -1,0 +1,1653 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+  
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/apple-touch-icon.png">
+  <link rel="icon" href="/img/favicon.png">
+  
+    <link rel="canonical" href="https://aster-xu-lab.github.io/2023/10/29/2023-10-29-DDIA-04-%E5%AD%98%E5%82%A8%E5%BC%95%E6%93%8E%E9%80%89%E5%9E%8B/"/>
+  
+  
+    
+    <link rel="alternate" type="application/atom+xml" title="AsterXu Lab" href="/atom.xml">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0C1118" media="(prefers-color-scheme: dark)">
+  <meta name="author" content="AsterXu">
+  <meta name="keywords" content="电商供应链中台, 分布式系统, 中台架构, 分库分表, 任务编排, AI 系统工程, Agent, Java, AsterXu">
+  
+    <meta name="description" content="前面我们聊了DDIA第三章的数据模型——关系模型 vs 文档模型，以及我们为什么在订单系统中选择了关系型数据库。今天我们把镜头往下沉一层，聊一聊存储引擎。 坦白说，2019年我第一次读DDIA这部分时，只觉得是&quot;数据库内部的机械结构&quot;，跟我的日常工作有什么关系？我又不写数据库。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="DDIA-04-从RocksDB到MySQL InnoDB：不同场景的存储引擎选型">
+<meta property="og:url" content="https://aster-xu-lab.github.io/2023/10/29/2023-10-29-DDIA-04-%E5%AD%98%E5%82%A8%E5%BC%95%E6%93%8E%E9%80%89%E5%9E%8B/">
+<meta property="og:site_name" content="AsterXu Lab">
+<meta property="og:description" content="前面我们聊了DDIA第三章的数据模型——关系模型 vs 文档模型，以及我们为什么在订单系统中选择了关系型数据库。今天我们把镜头往下沉一层，聊一聊存储引擎。 坦白说，2019年我第一次读DDIA这部分时，只觉得是&quot;数据库内部的机械结构&quot;，跟我的日常工作有什么关系？我又不写数据库。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
+<meta property="article:published_time" content="2023-10-29T08:11:54.000Z">
+<meta property="article:modified_time" content="2026-11-19T10:45:09.000Z">
+<meta property="article:author" content="AsterXu">
+<meta property="article:tag" content="DDIA">
+<meta property="article:tag" content="存储引擎">
+<meta property="article:tag" content="选型">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://aster-xu-lab.github.io/img/og-default.jpg">
+  
+  
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"DDIA-04-从RocksDB到MySQL InnoDB：不同场景的存储引擎选型","datePublished":"2023-10-29T08:11:54.000Z","dateModified":"2026-11-19T10:45:09.000Z","author":{"@type":"Person","name":"AsterXu","url":"https://aster-xu-lab.github.io/about/"},"publisher":{"@type":"Organization","name":"AsterXu Lab","logo":{"@type":"ImageObject","url":"https://aster-xu-lab.github.io/img/og-default.jpg"}},"mainEntityOfPage":{"@type":"WebPage","@id":"https://aster-xu-lab.github.io/2023/10/29/2023-10-29-DDIA-04-%E5%AD%98%E5%82%A8%E5%BC%95%E6%93%8E%E9%80%89%E5%9E%8B/"},"image":"https://aster-xu-lab.github.io/img/og-default.jpg","description":"前面我们聊了DDIA第三章的数据模型——关系模型 vs 文档模型，以及我们为什么在订单系统中选择了关系型数据库。今天我们把镜头往下沉一层，聊一聊存储引擎。 坦白说，2019年我第一次读DDIA这部分时，只觉得是\"数据库内部的机械结构\"，跟我的日常工作有什么关系？我又不写数据库。","inLanguage":"zh-CN"}</script>
+  
+  
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://aster-xu-lab.github.io/"},{"@type":"ListItem","position":2,"name":"DDIA-04-从RocksDB到MySQL InnoDB：不同场景的存储引擎选型","item":"https://aster-xu-lab.github.io/2023/10/29/2023-10-29-DDIA-04-%E5%AD%98%E5%82%A8%E5%BC%95%E6%93%8E%E9%80%89%E5%9E%8B/"}]}</script>
+  
+  
+  
+  
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+<meta name="google-site-verification" content="7113qJt3KPxgY_8aAb7HQ8givMBQyCNH_2kpDKmmcPE" />
+
+  
+  <title>DDIA-04-从RocksDB到MySQL InnoDB：不同场景的存储引擎选型 - AsterXu Lab</title>
+
+  <link  rel="stylesheet" href="/lib/bootstrap/4.6.1/css/bootstrap.min.css" integrity="sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx" />
+
+
+
+  <link  rel="stylesheet" href="/lib/github-markdown-css/4.0.0/github-markdown.min.css" integrity="sha384-41TLk51mEPibuqZ3qC5guTOeo30Zt7UUaWLUn0/VdpGRO6b3SXA6AaKxj1mYzgAT" />
+
+  <link  rel="stylesheet" href="/lib/hint.css/2.7.0/hint.min.css" integrity="sha384-U3QS2A+2VCArKSTPvCSvSwqMUhHjJkB3UTS6cWqcnmgeF0A5lwg9FylCL7XcIrKY" />
+
+  <link  rel="stylesheet" href="/lib/fancybox/3.5.7/jquery.fancybox.min.css" integrity="sha384-Q8BgkilbsFGYNNiDqJm69hvDS7NCJWOodvfK/cwTyQD4VQA0qKzuPpvqNER1UC0F" />
+
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+  
+<link rel="stylesheet" href="/css/site-catalog.css">
+
+
+
+  <script id="theme-configs">
+    var AsterXuTheme = window.AsterXuTheme || {};
+    AsterXuTheme.ctx = Object.assign({}, AsterXuTheme.ctx)
+    var CONFIG = {"hostname":"aster-xu-lab.github.io","root":"/","version":"1.9.9","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":[]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"right","visible":"hover","icon":"#"},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"expand_all":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":false,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":null,"app_key":null,"server_url":null,"path":"window.location.pathname","ignore_local":false},"openkounter":{"server_url":"https://open-kounter.mintimate.cn","path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      AsterXuTheme.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+
+  
+<meta name="generator" content="Hexo 8.1.2"><script>window.__SRI__ = {"/lib/anchor-js/5.0.0/anchor.min.js":"sha384-jSRyD8wNnUz5C4NoTBYsKI6tN7xI3kanaqGb3XNbQyioKv0Syqx5uPDEasUzZYGy","/lib/bootstrap/4.6.1/css/bootstrap.min.css":"sha384-+JfswC+36cAZttJPvHK2bujZTAdmwWVhxZ1Skd5GVKaCSmZbLl/+CAp6atbRFBEx","/lib/bootstrap/4.6.1/js/bootstrap.min.js":"sha384-VHvPCCyXqtD5DqJeNxl2dtTyhF78xXNXdkwX1CZeRusQfRKp+tA7hAShOK/B/fQ2","/lib/clipboard.js/2.0.11/clipboard.min.js":"sha384-J08i8An/QeARD9ExYpvphB8BsyOj3Gh2TSh1aLINKO3L0cMSH2dN3E22zFoXEi0Q","/lib/fancybox/3.5.7/jquery.fancybox.min.css":"sha384-Q8BgkilbsFGYNNiDqJm69hvDS7NCJWOodvfK/cwTyQD4VQA0qKzuPpvqNER1UC0F","/lib/fancybox/3.5.7/jquery.fancybox.min.js":"sha384-Zm+UU4tdcfAm29vg+MTbfu//q5B/lInMbMCr4T8c9rQFyOv6PlfQYpB5wItcXWe7","/lib/github-markdown-css/4.0.0/github-markdown.min.css":"sha384-41TLk51mEPibuqZ3qC5guTOeo30Zt7UUaWLUn0/VdpGRO6b3SXA6AaKxj1mYzgAT","/lib/hint.css/2.7.0/hint.min.css":"sha384-U3QS2A+2VCArKSTPvCSvSwqMUhHjJkB3UTS6cWqcnmgeF0A5lwg9FylCL7XcIrKY","/lib/jquery/3.6.4/jquery.min.js":"sha384-UG8ao2jwOWB7/oDdObZc6ItJmwUkR/PfMyt9Qs5AwX7PsnYn1CRKCTWyncPTWvaS","/lib/mermaid/8.14.0/mermaid.min.js":"sha384-atOyb0FxAgN9LyAc6PEf9BjgwLISyansgdH8/VXQH8p2o5vfrRgmGIJ2Sg22L0A0","/lib/nprogress/0.2.0/nprogress.min.css":"sha384-QUGa0w7S89w/V+840rnBtrQYyUEd1VHb88E0/8vc9FvgRy7b7wHlk8S+o0bNJcv0","/lib/nprogress/0.2.0/nprogress.min.js":"sha384-WVrcwN/kiINFnwTi170GvMPVLHVBao1WfcXL/BZAK3VaUaaWX0OOsxMgCiFmrIb1","/lib/tocbot/4.20.1/tocbot.min.js":"sha384-eYitcT+zAqBx9Kj6zpAfFjdLfuc4XJxK6abBQrcsSlF3sBSdhtD0pp1ELBnnM9TV","/lib/typed.js/2.0.12/typed.min.js":"sha384-NMn9+T8zIKnDUstqb5le7vdLNSyAgSU9DtEPT/b7ks9NJQpPk4Dc9b1tI8oyzimc"};</script></head>
+
+
+<body>
+  <a class="ax-skip-link" href="#main-content">跳到正文</a>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 0vh;">
+  <svg class="ax-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="ax-nav-home" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3.5 10.5 12 3.5l8.5 7"></path>
+      <path d="M5.5 9.5V20h13V9.5"></path>
+      <path d="M9.5 20v-6h5v6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-archive" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 8.5h15v11h-15z"></path>
+      <path d="M6.5 5.5h11"></path>
+      <path d="M8.5 12h7M8.5 15.5h7"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-category" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-tag" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 4.5h6l9 9-6 6-9-9z"></path>
+      <circle cx="8.5" cy="8.5" r="1.2"></circle>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-series" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 4.5h4v15H5zM10.5 4.5h4v15h-4z"></path>
+      <path d="M16 6l3.5-.8 2 12.2-3.5.8z"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-skill" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3 20 7.5v9L12 21 4 16.5v-9z"></path>
+      <path d="M4 7.5 12 12 20 7.5"></path>
+      <path d="M12 12v9"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-user" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="8" r="3.2"></circle>
+      <path d="M5.5 20c.5-3.4 3.1-5.5 6.5-5.5s6 2.1 6.5 5.5"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-search" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="10.5" cy="10.5" r="5.5"></circle>
+      <path d="m15 15 4.5 4.5"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-sun" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="12" cy="12" r="3.6"></circle>
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-nav-moon" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"></path>
+  </symbol>
+  <symbol id="ax-nav-github" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M15 21v-3.5a4.8 4.8 0 0 0-1-3.4c3 0 5.5-1.9 5.5-5.4 0-1.1-.4-2.2-1-3 .2-1 .2-2.1 0-3.1 0 0-1 0-3 1.4a10.4 10.4 0 0 0-5 0C8.5 2.6 7.5 2.6 7.5 2.6c-.2 1-.2 2.1 0 3.1-.6.8-1 1.9-1 3 0 3.5 2.5 5.4 5.5 5.4-.4.5-.7 1-.9 1.6-.2.6-.2 1.2-.1 1.8V21"></path>
+      <path d="M9 18.5c-3.8 1.5-4.2-1.9-5.8-1.9"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-arrow-left" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"></path>
+  </symbol>
+  <symbol id="ax-icon-arrow-right" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M9.5 5.5 16 12l-6.5 6.5"></path>
+  </symbol>
+  <symbol id="ax-icon-arrow-up" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 19V5"></path>
+      <path d="m6 11 6-6 6 6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-arrow-down" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 5v14"></path>
+      <path d="m6 13 6 6 6-6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-articles" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 3.5h8l4 4V20H6z"></path>
+      <path d="M14 3.5V8h4"></path>
+      <path d="M9 12h6M9 15.5h6"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-date" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="5.5" width="16" height="14.5" rx="2"></rect>
+      <path d="M8 3.5v4M16 3.5v4M4 10h16"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-chart" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 19.5V4.5"></path>
+      <path d="M4.5 19.5H20"></path>
+      <path d="M8 16v-5M12 16V8M16 16v-3"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-clock" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="8.5"></circle>
+      <path d="M12 7v5.5l3.5 2"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-eye" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"></path>
+      <circle cx="12" cy="12" r="2.8"></circle>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-copy" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="8.5" y="8.5" width="11" height="11" rx="1.5"></rect>
+      <path d="M15.5 8.5v-3h-11v11h3"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-success" viewBox="0 0 24 24">
+    <path d="m5 12 4 4 10-10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+  </symbol>
+  <symbol id="ax-icon-link" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10 13.5a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11 6.8"></path>
+      <path d="M14 10.5a4 4 0 0 0-5.7 0L5.5 13.3a4 4 0 0 0 5.7 5.7l1.8-1.8"></path>
+    </g>
+  </symbol>
+  <symbol id="ax-icon-cc-by" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">BY</text>
+  </symbol>
+  <symbol id="ax-icon-cc-sa" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">SA</text>
+  </symbol>
+  <symbol id="ax-icon-cc-nc" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">NC</text>
+  </symbol>
+  <symbol id="ax-icon-cc-nd" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.2" text-anchor="middle" font-size="7" font-family="sans-serif" fill="currentColor">ND</text>
+  </symbol>
+  <symbol id="ax-icon-cc-zero" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="12" cy="12" r="9"></circle>
+    </g>
+    <text x="12" y="15.6" text-anchor="middle" font-size="8" font-family="sans-serif" fill="currentColor">0</text>
+  </symbol>
+</svg>
+
+
+<nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>AsterXu Lab</strong>
+    </a>
+
+    <div class="ax-nav-mobile-right d-lg-none">
+      
+        <button class="ax-iconbtn" type="button" id="mobile-search-btn" data-toggle="modal" data-target="#modalSearch" aria-label="搜索">
+          <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-search"></use></svg>
+        </button>
+      
+      <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+              data-target="#navbarSupportedContent"
+              aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+        <div class="animated-icon"><span></span><span></span><span></span></div>
+      </button>
+    </div>
+
+    <!-- Collapsible content (desktop) -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-home"></use></svg>
+                
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/posts/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-archive"></use></svg>
+                
+                <span>文章</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-tag"></use></svg>
+                
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/series/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-series"></use></svg>
+                
+                <span>系列</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/skills/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
+                
+                <span>技能</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self" aria-current="false">
+                
+                
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-user"></use></svg>
+                
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+      </ul>
+      <div class="ax-actions">
+        
+          <a class="ax-iconbtn" href="https://github.com/aster-xu-lab" target="_blank" rel="noopener" aria-label="GitHub（在新窗口打开）">
+            <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-github"></use></svg>
+          </a>
+        
+        
+          <button class="ax-iconbtn" type="button" id="search-btn" data-toggle="modal" data-target="#modalSearch" aria-label="搜索" aria-keyshortcuts="Control+K Meta+K" title="搜索（Ctrl/⌘ K）">
+            <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-search"></use></svg>
+          </button>
+          
+        
+        
+          <button class="ax-iconbtn" type="button" id="color-toggle-btn" aria-label="切换深色模式" aria-pressed="false">
+            <svg class="ax-nav-ico ax-theme__sun" aria-hidden="true" focusable="false"><use href="#ax-nav-sun"></use></svg>
+            <svg class="ax-nav-ico ax-theme__moon" aria-hidden="true" focusable="false"><use href="#ax-nav-moon"></use></svg>
+          </button>
+        
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile grid menu overlay -->
+
+<div id="mobile-grid-menu" class="d-lg-none" aria-hidden="true" inert>
+  <div class="mobile-grid-menu-inner">
+    <div class="container">
+      <div class="row">
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-home"></use></svg>
+                  <span>首页</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/posts/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-archive"></use></svg>
+                  <span>文章</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/tags/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-tag"></use></svg>
+                  <span>标签</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/series/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-series"></use></svg>
+                  <span>系列</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/skills/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-skill"></use></svg>
+                  <span>技能</span>
+                </div>
+              </a>
+            </div>
+          
+        
+          
+          
+          
+          
+            <div class="col-6 mobile-grid-cell">
+              <a href="/about/" target="_self">
+                <div class="mobile-grid-item">
+                  
+                  <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-user"></use></svg>
+                  <span>关于</span>
+                </div>
+              </a>
+            </div>
+          
+        
+        
+          <div class="col-6 mobile-grid-cell mobile-grid-cell--tool">
+            <a href="https://github.com/aster-xu-lab" target="_blank" rel="noopener" aria-label="GitHub（在新窗口打开）">
+              <div class="mobile-grid-item">
+                <svg class="ax-nav-ico" aria-hidden="true" focusable="false"><use href="#ax-nav-github"></use></svg>
+                <span>GitHub</span>
+              </div>
+            </a>
+          </div>
+        
+        
+          <div class="col-6 mobile-grid-cell mobile-grid-cell--tool" id="mobile-color-toggle-btn"
+               data-label-light="开灯"
+               data-label-dark="关灯">
+            <a href="javascript:;" aria-label="切换深色模式">
+              <div class="mobile-grid-item">
+                <svg class="ax-nav-ico ax-theme__sun" aria-hidden="true" focusable="false"><use href="#ax-nav-sun"></use></svg>
+                <svg class="ax-nav-ico ax-theme__moon" aria-hidden="true" focusable="false"><use href="#ax-nav-moon"></use></svg>
+                <span id="mobile-color-toggle-label">关灯</span>
+              </div>
+            </a>
+          </div>
+        
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+</div>
+
+  </header>
+
+  <main id="main-content">
+    
+      
+
+<svg class="ax-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="ax-ico-category" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"></rect>
+    </g>
+  </symbol>
+  <symbol id="ax-ico-tag" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4.5 4.5h6l9 9-6 6-9-9z"></path>
+      <circle cx="8.5" cy="8.5" r="1.2"></circle>
+    </g>
+  </symbol>
+</svg>
+
+<div class="container-full-width nopadding-x ax-page ax-post">
+  <div class="ax-read-progress" id="ax-read-progress" aria-hidden="true"><span></span></div>
+  <div class="row nomargin-x ax-post-row">
+    <div class="side-col ax-post-aside d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md ax-post-main">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <header class="ax-post-head">
+            
+            <p class="ax-eyebrow">基础与底层</p>
+            <h1 class="ax-post-head__title">DDIA-04-从RocksDB到MySQL InnoDB：不同场景的存储引擎选型</h1>
+            <div class="ax-post-head__meta">
+              
+  <div>
+    
+    
+      <span class="post-meta">
+        <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-date"></use></svg>
+        <time datetime="2023-10-29 16:11" pubdate>
+          2023年10月29日
+        </time>
+      </span>
+    
+  </div>
+
+  <div>
+    
+      <span class="post-meta mr-2">
+        <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-chart"></use></svg>
+        
+          8.5k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <svg class="ax-inline-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-clock"></use></svg>
+        
+        
+        
+          25 分钟
+        
+      </span>
+    
+
+    
+    
+  </div>
+
+
+            </div>
+            
+              <div class="ax-post-series">
+                <p>所属系列：<a href="/series/ddia/">DDIA 读书笔记</a><span class="ax-post-series__pos">（第 15 / 58 篇）</span></p>
+                
+                  <details class="ax-series-drawer">
+                    <summary>展开本系列目录</summary>
+                    <ol class="ax-series-drawer__list">
+                      
+                        <li>
+                          
+                            <a href="/2023/05/30/2023-05-30-DDIA-01-%E4%BA%91%E5%8E%9F%E7%94%9F%E6%96%B0%E6%8C%91%E6%88%98/">DDIA-01-云原生时代的架构新挑战：DDIA第二版新增内容解读</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/06/16/2023-06-16-DDIA-01-%E5%8F%AF%E9%9D%A0%E6%80%A7%E5%8F%AF%E6%89%A9%E5%B1%95%E6%80%A7%E5%8F%AF%E7%BB%B4%E6%8A%A4%E6%80%A7/">DDIA-01：数据系统的可靠性、可扩展性与可维护性</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/06/28/2023-06-28-DDIA-01-%E6%9E%B6%E6%9E%84%E6%9D%83%E8%A1%A1%E6%B2%A1%E6%9C%89%E9%93%B6%E5%BC%B9/">DDIA-01-从130万日订单看架构权衡：没有银弹只有取舍</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/07/08/2023-07-08-DDIA-02-SLA%E4%B8%8ESLO%E5%AE%9E%E6%88%98/">DDIA-02：SLI、SLO 与 SLA，如何定义可用性目标和错误预算</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/07/16/2023-07-16-DDIA-02-p99%E6%AF%94%E5%B9%B3%E5%9D%87%E5%80%BC%E9%87%8D%E8%A6%81/">DDIA-02：用 p99、均值和超时比例观察订单查询</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/07/31/2023-07-31-DDIA-02-%E9%9D%9E%E5%8A%9F%E8%83%BD%E6%80%A7%E9%9C%80%E6%B1%82/">DDIA-02-非功能性需求：那些PM不会写进PRD的东西</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/08/03/2023-08-03-DDIA-03-%E5%85%B3%E7%B3%BB%E6%A8%A1%E5%9E%8Bvs%E6%96%87%E6%A1%A3%E6%A8%A1%E5%9E%8B/">DDIA-03-关系模型vs文档模型：电商订单该存MySQL还是MongoDB</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/08/17/2023-08-17-DDIA-03-%E5%9B%BE%E6%95%B0%E6%8D%AE%E6%A8%A1%E5%9E%8B/">DDIA-03-图数据模型：当你的订单关联比二叉树还复杂</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/08/26/2023-08-26-DDIA-03-%E5%A3%B0%E6%98%8E%E5%BC%8F%E6%9F%A5%E8%AF%A2vs-ORM/">DDIA-03-声明式查询的力量：为什么ORM有时候是你的敌人</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/09/10/2023-09-10-DDIA-03-%E5%A4%9A%E5%AF%B9%E5%A4%9A%E5%85%B3%E7%B3%BB%E5%BB%BA%E6%A8%A1/">DDIA-03-多对多关系的数据库建模：从中间表到图遍历</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/09/13/2023-09-13-DDIA-03-%E5%A4%9A%E6%A8%A1%E5%9E%8B%E5%AD%98%E5%82%A8%E7%AD%96%E7%95%A5/">DDIA-03-实战：订单中心的多模型存储策略——MySQL主库+ES搜索+HBase归档</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/09/27/2023-09-27-DDIA-04-B-Tree%E7%B4%A2%E5%BC%95%E5%9F%BA%E7%A1%80%E8%AE%BE%E6%96%BD/">DDIA-04-B-Tree：数据库索引的基础设施，为什么它60岁了还在用</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/10/08/2023-10-08-DDIA-04-LSM-Tree%E5%AD%98%E5%82%A8%E5%BC%95%E6%93%8E/">DDIA-04-从零实现LSM-Tree：日志结构存储引擎的核心思想</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/10/16/2023-10-16-DDIA-04-%E5%88%97%E5%BC%8F%E5%AD%98%E5%82%A8/">DDIA-04-列式存储：为什么SELECT *在数仓里是性能杀手</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <span class="is-current" aria-current="page">DDIA-04-从RocksDB到MySQL InnoDB：不同场景的存储引擎选型</span>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/11/06/2023-11-06-DDIA-04-%E6%85%A2SQL%E4%BC%98%E5%8C%96%E5%8E%9F%E7%90%86/">DDIA-04-实战：1124→6，慢SQL优化背后的存储引擎原理</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/11/15/2023-11-15-DDIA-05-Schema%E6%BC%94%E5%8C%96/">DDIA-05-前后兼容与Schema演化：API版本管理的技术债务</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/11/24/2023-11-24-DDIA-05-SyncTask%E6%B6%88%E6%81%AF%E6%A0%BC%E5%BC%8F%E6%BC%94%E5%8C%96/">DDIA-05-实战：93个Handler的SyncTask引擎如何应对消息格式演化</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/12/13/2023-12-13-DDIA-05-%E7%BC%96%E7%A0%81%E4%B8%8E%E6%BC%94%E5%8C%96/">DDIA-05-编码与演化的艺术：JSON/Protobuf/Avro在电商系统中的真实选择</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2023/12/15/2023-12-15-DDIA-06-%E4%B8%BB%E4%BB%8E%E5%A4%8D%E5%88%B6Binlog/">DDIA-06-主从复制：MySQL Binlog复制到底做了什么</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/01/07/2024-01-07-DDIA-06-%E5%90%8C%E6%AD%A5vs%E5%BC%82%E6%AD%A5%E5%A4%8D%E5%88%B6/">DDIA-06同步vs异步复制：99.99%可用性要求下的复制策略选择</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/01/16/2024-01-16-DDIA-06-%E5%A4%8D%E5%88%B6%E5%BB%B6%E8%BF%9F%E4%B8%8E%E6%9C%80%E7%BB%88%E4%B8%80%E8%87%B4%E6%80%A7/">DDIA-06-复制延迟与最终一致性：你看到的库存可能不是真实库存</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/01/25/2024-01-25-DDIA-06-%E5%A4%9A%E4%B8%BB%E5%A4%8D%E5%88%B6%E4%B8%8ECAP/">DDIA-06：多主复制、无主复制与分区下的取舍</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/02/06/2024-02-06-DDIA-06-%E8%AF%BB%E5%86%99%E5%88%86%E7%A6%BB%E5%AE%9E%E6%88%98/">DDIA-06-实战：订单中心读写分离——主库扛写从库扛读的正确姿势</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/02/15/2024-02-15-DDIA-07-%E4%B8%80%E8%87%B4%E6%80%A7%E5%93%88%E5%B8%8C/">DDIA-07-一致性哈希：当分片不再是2的幂次</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/02/18/2024-02-18-DDIA-07-%E5%88%86%E5%BA%93%E5%88%86%E8%A1%A8%E6%8E%A8%E6%BC%94/">DDIA-07-实战：130万日订单的分库分表推演——基于ShardingSphere-JDBC</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/03/09/2024-03-09-DDIA-07-%E5%88%86%E7%89%87%E5%85%A5%E9%97%A8/">DDIA-07-分片入门：当一张表大到MySQL装不下</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/03/18/2024-03-18-DDIA-07-%E5%88%86%E7%89%87%E9%94%AE%E9%80%89%E6%8B%A9%E8%89%BA%E6%9C%AF/">DDIA-07-分片键的选择艺术：为什么user_id比order_id更适合</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/03/30/2024-03-30-DDIA-07-%E8%B7%A8%E5%88%86%E7%89%87%E6%9F%A5%E8%AF%A2%E4%B8%83%E5%A4%A7%E8%A7%A3%E6%B3%95/">DDIA-07-跨分片查询的七大解法：从分页到聚合</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/04/05/2024-04-05-DDIA-08-2PC%E5%88%B0TCC/">DDIA-08：Seata AT 与 TCC 的事务边界和单次压测对照</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/04/17/2024-04-17-DDIA-08-ACID%E7%9C%9F%E6%AD%A3%E5%90%AB%E4%B9%89/">DDIA-08-ACID到底是什么意思：比面试官问的深一点</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/04/27/2024-04-27-DDIA-08-MVCC%E5%A4%9A%E7%89%88%E6%9C%AC%E5%B9%B6%E5%8F%91%E6%8E%A7%E5%88%B6/">DDIA-08-MVCC多版本并发控制：PostgreSQL和MySQL都在用的魔法</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/05/12/2024-05-12-DDIA-08-%E9%95%BF%E4%BA%8B%E5%8A%A1%E4%B8%8E%E6%AD%BB%E9%94%81/">DDIA-08-事务不是万能的：长事务、死锁与乐观锁实战经验</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/05/16/2024-05-16-DDIA-08-%E9%9A%94%E7%A6%BB%E7%BA%A7%E5%88%AB%E4%BA%8B%E5%8A%A1%E4%B8%96%E7%95%8C/">DDIA-08-隔离级别的事务世界：从读未提交到可序列化</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/05/31/2024-05-31-DDIA-09-SyncTask%E8%B6%85%E6%97%B6%E5%B9%82%E7%AD%89/">DDIA-09-实战：SyncTask引擎的超时控制与幂等设计——V2版本的工程修复</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/06/10/2024-06-10-DDIA-09-%E5%88%86%E5%B8%83%E5%BC%8F%E7%B3%BB%E7%BB%9F%E4%B8%89%E5%A4%A7%E9%97%AE%E9%A2%98/">DDIA-09-分布式系统的三大问题：不可靠网络、不可靠时钟、部分失效</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/06/20/2024-06-20-DDIA-09-%E6%95%85%E9%9A%9C%E6%8E%92%E6%9F%A5/">DDIA-09-分布式系统故障排查：你没见过不代表没发生过</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/07/04/2024-07-04-DDIA-09-%E8%84%91%E8%A3%82%E4%B8%8E%E7%BD%91%E7%BB%9C%E5%88%86%E5%8C%BA/">DDIA-09-脑裂与网络分区：CAP定理中P的残酷真相</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/07/06/2024-07-06-DDIA-09-%E8%B6%85%E6%97%B6%E4%B8%8E%E9%87%8D%E8%AF%95/">DDIA-09-超时与重试：如何设计一个不会雪崩的重试策略</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/07/22/2024-07-22-DDIA-10-2PC%E4%B8%8E%E5%85%B1%E8%AF%86/">DDIA-10-两阶段提交与共识的边界：电商库存扣减为什么不能偷懒</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/07/30/2024-07-30-DDIA-10-Choreography%E4%B8%80%E8%87%B4%E6%80%A7/">DDIA-10-实战：afterExecute编排下的一致性问题——Choreography模式的取舍</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/08/15/2024-08-15-DDIA-10-Raft%E5%85%B1%E8%AF%86%E7%AE%97%E6%B3%95/">DDIA-10-Raft共识算法图解：选主+日志复制+安全性</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/08/26/2024-08-26-DDIA-10-%E4%B8%80%E8%87%B4%E6%80%A7%E6%A8%A1%E5%9E%8B%E9%98%B6%E6%A2%AF/">DDIA-10-从线性一致性到因果一致性：一致性模型的阶梯</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/09/08/2024-09-08-DDIA-10-%E5%88%86%E5%B8%83%E5%BC%8F%E9%94%81/">DDIA-10-ZooKeeper与etcd：为什么分布式锁不应该自己实现</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/09/09/2024-09-09-DDIA-11-MapReduce%E7%81%B5%E9%AD%82/">DDIA-11-MapReduce的灵魂：分区、排序、归并为什么是批处理的基石</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/09/19/2024-09-19-DDIA-11-%E6%89%B9%E5%A4%84%E7%90%86%E8%BF%9B%E5%8C%96%E5%8F%B2/">DDIA-11-从MapReduce到Spark：批处理引擎的进化史</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/10/10/2024-10-10-DDIA-11-%E6%97%A5%E6%8A%A5%E8%A1%A8%E6%89%B9%E5%A4%84%E7%90%86%E5%AE%9E%E6%88%98/">DDIA-11-实战：电商日报表的批处理设计——从MySQL全量扫描到增量快照</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/10/19/2024-10-19-DDIA-12-CDC%E4%BA%8B%E4%BB%B6%E9%A9%B1%E5%8A%A8%E5%AE%9E%E6%88%98/">DDIA-12-实战：订单状态变更的实时流——从定时扫表到CDC事件驱动</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/10/26/2024-10-26-DDIA-12-Kafka%E5%AD%98%E5%82%A8%E8%AE%BE%E8%AE%A1/">DDIA-12-Kafka的存储设计：日志结构存储引擎在消息队列的华丽复现</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/11/03/2024-11-03-DDIA-12-%E6%9C%89%E7%8A%B6%E6%80%81%E6%B5%81%E5%A4%84%E7%90%86/">DDIA-12-有状态流处理：窗口、水印与精确一次语义</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/11/15/2024-11-15-DDIA-12-%E6%B5%81%E5%A4%84%E7%90%86%E5%93%B2%E5%AD%A6-%E4%BA%8B%E4%BB%B6%E6%97%B6%E9%97%B4/">DDIA-12-流处理的哲学：事件时间vs处理时间，为什么这件事很重要</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/11/30/2024-11-30-DDIA-12-%E6%B5%81%E6%89%B9%E4%B8%80%E4%BD%93/">DDIA-12-流批一体：为什么Flink在同时讨好两拨人</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/12/10/2024-12-10-DDIA-13-%E4%BA%8B%E4%BB%B6%E6%BA%AF%E6%BA%90%E4%B8%8ECQRS/">DDIA-13-事件溯源与CQRS：把数据库当成事件日志来设计</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/12/14/2024-12-14-DDIA-13-%E6%B5%81%E5%BC%8F%E6%9E%B6%E6%9E%84%E5%B7%A5%E7%A8%8B%E6%8C%91%E6%88%98/">DDIA-13-流式架构的工程挑战：乱序、重复、延迟——你能怎么办</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2024/12/27/2024-12-27-DDIA-13-%E6%B5%81%E5%BC%8F%E7%B3%BB%E7%BB%9F%E4%B8%96%E7%95%8C%E8%A7%82/">DDIA-13流式系统的世界观：一切数据都是流</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2025/01/07/2025-01-07-DDIA-14-GDPR%E4%B8%8E%E9%9A%90%E7%A7%81%E8%AE%BE%E8%AE%A1/">DDIA-14-GDPR与隐私设计：技术之外的法律红线</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2025/01/14/2025-01-14-DDIA-14-%E5%B7%A5%E7%A8%8B%E5%B8%88%E7%A4%BE%E4%BC%9A%E8%B4%A3%E4%BB%BB/">DDIA-14：工程师的社会责任——代码即权力，架构即政治</a>
+                          
+                        </li>
+                      
+                        <li>
+                          
+                            <a href="/2025/02/05/2025-02-05-DDIA-14-%E6%95%B0%E6%8D%AE%E4%BC%A6%E7%90%86/">DDIA-14数据系统的伦理维度：你的推荐算法在做正确的事吗</a>
+                          
+                        </li>
+                      
+                    </ol>
+                  </details>
+                
+              </div>
+            
+          </header>
+          
+            <details class="ax-mobile-toc d-lg-none" id="mobile-toc" hidden>
+              <summary>目录</summary>
+            </details>
+          
+          <article class="post-content ax-prose">
+            <p id="seo-header">DDIA-04-从RocksDB到MySQL InnoDB：不同场景的存储引擎选型</p>
+            
+            
+              <div class="markdown-body">
+                
+                <h2 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h2><p>前面我们聊了DDIA第三章的数据模型——关系模型 vs 文档模型，以及我们为什么在订单系统中选择了关系型数据库。今天我们把镜头往下沉一层，聊一聊<strong>存储引擎</strong>。</p>
+<p>坦白说，2019年我第一次读DDIA这部分时，只觉得是”数据库内部的机械结构”，跟我的日常工作有什么关系？我又不写数据库。</p>
+<p>现在回头看，这个想法错得离谱。</p>
+<p>过去几年，我经历了三种典型的存储场景：订单核心的读写混合（InnoDB扛了五年），任务执行记录的海量写入（每天几百万条append-only记录），以及日志归档的冷热分离。三次遇到InnoDB的性能瓶颈，两次考虑换引擎，最终一次真的换了。这些痛苦记忆，让我彻底理解了DDIA第三章后半部分的价值。</p>
+<p><strong>存储引擎选型，本质是一个trade-off问题，不只是一个技术问题。</strong> 你不是在技术上费尽气力地证明B+Tree比LSM-Tree更”好”，而是在你的业务场景下，权衡读写比例、数据量级、事务需求、运维复杂度之后，选择那个代价最小的方案。</p>
+<p>这篇文章，我从三个存储引擎讲起：MySQL InnoDB（B+Tree）、RocksDB（LSM-Tree）、MyRocks（LSM-Tree + MySQL），最后回到我们SyncTask引擎的实战推演。</p>
+<hr>
+<h2 id="一、InnoDB与B-Tree：OLTP的默认选择，但不是唯一答案"><a href="#一、InnoDB与B-Tree：OLTP的默认选择，但不是唯一答案" class="headerlink" title="一、InnoDB与B+Tree：OLTP的默认选择，但不是唯一答案"></a>一、InnoDB与B+Tree：OLTP的默认选择，但不是唯一答案</h2><h3 id="1-1-InnoDB为什么用B-Tree"><a href="#1-1-InnoDB为什么用B-Tree" class="headerlink" title="1.1 InnoDB为什么用B+Tree"></a>1.1 InnoDB为什么用B+Tree</h3><p>如果你做过MySQL面试题，大概率背过这个答案：InnoDB用B+Tree作为索引结构，因为B+Tree是一种平衡多路搜索树，叶子节点形成有序链表，适合范围查询，同时树的高度很小（一个3层B+Tree可以索引千万级数据），磁盘I&#x2F;O次数少。</p>
+<p>但DDIA的讲法不一样。它不给你背答案，它给你讲为什么。</p>
+<p>B+Tree的核心设计哲学是：<strong>用空间换时间，用有序换查询</strong>。</p>
+<ul>
+<li><strong>有序</strong>：叶子节点按键值排序，所以 <code>WHERE id BETWEEN 1000 AND 2000</code> 不需要全表扫描，只需要找到1000的位置然后顺序读下去。</li>
+<li><strong>平衡</strong>：无论插入什么数据，树保持平衡，任何key的查找路径长度都差不多，不会有极端退化。</li>
+<li><strong>页分裂的代价</strong>：插入数据时，如果目标页满了，B+Tree需要页分裂——把一页拆成两页，更新父节点的指针。页分裂是B+Tree写入放大的主要来源：你插一行数据，可能触发多次磁盘写入。</li>
+</ul>
+<h3 id="1-2-InnoDB的完整图景：不仅仅是B-Tree"><a href="#1-2-InnoDB的完整图景：不仅仅是B-Tree" class="headerlink" title="1.2 InnoDB的完整图景：不仅仅是B+Tree"></a>1.2 InnoDB的完整图景：不仅仅是B+Tree</h3><p>把InnoDB想象成一个B+Tree包装的完整存储系统，它包括：</p>
+<ol>
+<li><strong>缓冲池（Buffer Pool）</strong>：InnoDB不会每次都读写磁盘。热数据页放在内存的缓冲池里，读命中时直接返回，写操作先写内存页再异步刷盘。这是InnoDB性能的基础——如果你的工作集全部能塞进内存，B+Tree的性能其实非常接近纯内存结构。</li>
+<li><strong>Redo Log（WAL）</strong>：InnoDB的写操作实际上先写Redo Log（顺序写），再异步修改缓冲池中的页。Redo Log是InnoDB写入性能的关键优化——它把随机写（修改数据页）转成了顺序写（追加到Redo Log）。崩溃恢复时，用Redo Log回放未刷盘的数据。</li>
+<li><strong>Undo Log（MVCC）</strong>：InnoDB的多版本并发控制（MVCC）通过Undo Log实现。当你开启一个事务，你看到的是事务开始时刻的数据快照，即使其他事务同时修改了数据。这是InnoDB事务隔离性的基础。</li>
+<li><strong>锁机制</strong>：行锁、间隙锁、临键锁——InnoDB在高并发写入时的性能关键。</li>
+</ol>
+<p><strong>InnoDB适合什么场景？</strong> OLTP：点查+范围查询、读写混合、事务完善、数据量可控。</p>
+<p><strong>InnoDB不适合什么场景？</strong></p>
+<ul>
+<li><strong>写多读少的append-only场景</strong>。因为B+Tree的页分裂、索引更新的随机写开销，在写入密集场景下会成为瓶颈。</li>
+<li><strong>数据量远超内存的冷数据场景</strong>。B+Tree的查询性能依赖缓冲池命中率，一旦工作集超出内存，性能会断崖式下降——因为每一次随机读都可能触发磁盘I&#x2F;O。</li>
+</ul>
+<h3 id="1-3-实战教训：InnoDB的写入瓶颈是真实存在的"><a href="#1-3-实战教训：InnoDB的写入瓶颈是真实存在的" class="headerlink" title="1.3 实战教训：InnoDB的写入瓶颈是真实存在的"></a>1.3 实战教训：InnoDB的写入瓶颈是真实存在的</h3><p>我们SyncTask任务执行记录表就是典型案例。每一个Handler执行一次任务就写入一条记录，每天几百万条写入，而读操作只是偶尔查一下某个任务最近是否成功。纯append-only，写入量巨大，读极少。</p>
+<p>表结构大致是：</p>
+<figure class="highlight sql"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><code class="hljs sql"><span class="hljs-keyword">CREATE TABLE</span> sync_task_record (<br>    id <span class="hljs-type">BIGINT</span> AUTO_INCREMENT <span class="hljs-keyword">PRIMARY KEY</span>,<br>    task_id <span class="hljs-type">VARCHAR</span>(<span class="hljs-number">64</span>) <span class="hljs-keyword">NOT NULL</span>,<br>    handler_name <span class="hljs-type">VARCHAR</span>(<span class="hljs-number">128</span>) <span class="hljs-keyword">NOT NULL</span>,<br>    status TINYINT <span class="hljs-keyword">NOT NULL</span> COMMENT <span class="hljs-string">&#x27;1-执行中 2-成功 3-失败&#x27;</span>,<br>    start_time DATETIME <span class="hljs-keyword">NOT NULL</span>,<br>    end_time DATETIME,<br>    KEY idx_task_id (task_id),<br>    KEY idx_handler_name (handler_name),<br>    KEY idx_status (status),<br>    KEY idx_start_time (start_time)<br>) ENGINE<span class="hljs-operator">=</span>InnoDB;<br></code></pre></td></tr></table></figure>
+
+<p>每天几百万条INSERT，意味着InnoDB主键索引（B+Tree）在不断追加数据，buffer pool中的热点页被不断地脏化、刷盘、加载。同时还有4个二级索引需要维护——每次INSERT都要更新5棵B+Tree。</p>
+<p>一年下来表膨胀到几亿行，buffer pool装不下工作集了。写入时触发频繁的页分裂、索引更新、磁盘I&#x2F;O。监控上，写入延迟的p99从早期的5ms逐步爬升到100ms+。</p>
+<p>我们当时的优化手段：归档老数据到备份表、调大buffer pool、优化索引数量。这些是在”不换引擎”的大前提下把InnoDB压榨到极致。效果有，但成本越来越高——DDL操作锁表时间越来越长，备份恢复越来越慢，运维负担越来越重。</p>
+<p>这就是为什么我开始认真研究LSM-Tree。</p>
+<hr>
+<h2 id="二、RocksDB与LSM-Tree：写入密集场景的王者"><a href="#二、RocksDB与LSM-Tree：写入密集场景的王者" class="headerlink" title="二、RocksDB与LSM-Tree：写入密集场景的王者"></a>二、RocksDB与LSM-Tree：写入密集场景的王者</h2><h3 id="2-1-LSM-Tree的核心思想"><a href="#2-1-LSM-Tree的核心思想" class="headerlink" title="2.1 LSM-Tree的核心思想"></a>2.1 LSM-Tree的核心思想</h3><p>LSM-Tree（Log-Structured Merge-Tree）的设计哲学和B+Tree截然相反：<strong>用读的代价换写的极致性能</strong>。</p>
+<p>核心操作：</p>
+<ol>
+<li><strong>写入</strong>：新数据先写入内存中的MemTable（通常是SkipList或红黑树），当MemTable满了（比如64MB），将其冻结并刷成一个**SSTable（Sorted String Table）**到磁盘上。这一步是纯顺序写，速度极快。</li>
+<li><strong>读取</strong>：查询一个key时，先查MemTable，再按时间从新到旧依次查各级SSTable。也就是说，读操作可能需要访问多个地方，最坏情况要扫描所有层。为了加速读，LSM-Tree用<strong>Bloom Filter</strong>快速判断某个SSTable中是否存在目标key，大幅减少不必要的磁盘读。</li>
+<li><strong>Compaction（合并）</strong>：磁盘上多个SSTable需要定期合并，消除冗余key（只保留最新版本），保持读效率。Compaction是LSM-Tree的隐形成本——它消耗磁盘带宽和CPU，如果控制不好，会影响前台读写性能。</li>
+</ol>
+<h3 id="2-2-RocksDB做了什么优化"><a href="#2-2-RocksDB做了什么优化" class="headerlink" title="2.2 RocksDB做了什么优化"></a>2.2 RocksDB做了什么优化</h3><p>RocksDB是Facebook基于Google LevelDB二次开发的嵌入式KV存储引擎，本质上就是LSM-Tree的工程顶配版。</p>
+<p>相比标准LSM-Tree，RocksDB的关键改进包括：</p>
+<ul>
+<li><strong>多线程Compaction</strong>：并行合并SST，减少Compaction对前台的影响；</li>
+<li><strong>分层压缩策略</strong>：Level Compaction、Universal Compaction、FIFO Compaction等多种策略，按场景选择；</li>
+<li><strong>布隆过滤器全层部署</strong>：每层SST都有Bloom Filter，读放大可控；</li>
+<li><strong>Column Family</strong>：逻辑上把不同类别的数据分开管理，相当于表分区的概念；</li>
+<li><strong>Merge Operator</strong>：支持自定义合并逻辑，比如计数器场景直接用Add Merge，不需要Read-Modify-Write。</li>
+</ul>
+<h3 id="2-3-什么场景应该选RocksDB"><a href="#2-3-什么场景应该选RocksDB" class="headerlink" title="2.3 什么场景应该选RocksDB"></a>2.3 什么场景应该选RocksDB</h3><ul>
+<li><strong>写多读少</strong>：日志、时序数据、IoT传感器数据、消息队列持久化——大量append-only写入，读占比低。</li>
+<li><strong>KV访问模式</strong>：不需要复杂的JOIN和事务，以简单的Put&#x2F;Get操作为主。</li>
+<li><strong>顺序写为主</strong>：数据的key有单调递增特性（比如时间戳），写入几乎全部落在最新的SST上，Compaction压力极小。</li>
+<li><strong>能接受ms级延迟波动</strong>：Compaction执行期间，磁盘资源和CPU被占用，前台读写延迟会出现毛刺。如果你的业务要求严格的p999延迟在1ms以内，RocksDB需要谨慎调优。</li>
+</ul>
+<p><strong>RocksDB不是什么场景都适合的。</strong> 如果你的业务需要多表JOIN、ACID事务、或者大量范围扫描（LSM-Tree的范围扫描可能跨多层SST，I&#x2F;O开销远大于B+Tree），RocksDB不是你该选的工具。</p>
+<hr>
+<h2 id="三、MyRocks：当你想用MySQL生态，但InnoDB写不动了"><a href="#三、MyRocks：当你想用MySQL生态，但InnoDB写不动了" class="headerlink" title="三、MyRocks：当你想用MySQL生态，但InnoDB写不动了"></a>三、MyRocks：当你想用MySQL生态，但InnoDB写不动了</h2><p>这一点跟我们团队的真实处境高度吻合。</p>
+<h3 id="3-1-Facebook为什么造MyRocks"><a href="#3-1-Facebook为什么造MyRocks" class="headerlink" title="3.1 Facebook为什么造MyRocks"></a>3.1 Facebook为什么造MyRocks</h3><p>Facebook的核心服务（社交、消息、Feed流）运行着巨大的MySQL集群。随着用户量和数据量的增长，InnoDB的写入性能和存储空间都成了问题：</p>
+<ul>
+<li><strong>写入放大</strong>：InnoDB的页分裂和二级索引维护，导致实际磁盘写入量远大于业务写入量。Facebook的测算显示，在某些场景下InnoDB的写入放大高达10倍；</li>
+<li><strong>存储膨胀</strong>：同样的数据，InnoDB的磁盘占用是压缩后RocksDB的2-3倍——因为B+Tree页有碎片（页分裂后留空洞），而LSM-Tree的SSTable是紧密打包的；</li>
+<li><strong>不想离开MySQL生态</strong>：Facebook有大量的MySQL运维工具、监控体系、备份恢复流程、开发框架，全部推倒重写不现实。</li>
+</ul>
+<p>于是他们做了一件事：<strong>把RocksDB作为MySQL的存储引擎插件</strong>。这就是MyRocks——MySQl + RocksDB。</p>
+<p>你可以继续用标准的SQL、用InnoDB时用的那些ORM框架和连接池，只是在建表时指定 <code>ENGINE=ROCKSDB</code>，底层就切到了LSM-Tree。</p>
+<h3 id="3-2-MyRocks的权衡"><a href="#3-2-MyRocks的权衡" class="headerlink" title="3.2 MyRocks的权衡"></a>3.2 MyRocks的权衡</h3><p><strong>优点：</strong></p>
+<ul>
+<li>写入性能是InnoDB的2-10倍（取决于写入模式和Compaction配置）；</li>
+<li>磁盘空间占用是InnoDB的1&#x2F;2到1&#x2F;3（SSTable天然紧凑+压缩）；</li>
+<li>更高的写入吞吐量意味着可以用更少的机器支撑同样的写入压力。</li>
+</ul>
+<p><strong>代价：</strong></p>
+<ul>
+<li><strong>没有Gap Lock</strong>：MyRocks的事务隔离级别只到READ COMMITTED，不支持REPEATABLE READ和间隙锁。如果你的业务依赖InnoDB的默认隔离级别，需要改代码；</li>
+<li><strong>纯主键扫描比InnoDB慢</strong>：范围扫描在LSM-Tree中需要跨多层SST读取数据；</li>
+<li><strong>Compaction的延迟毛刺</strong>：虽然RocksDB做了大量优化，但高写入压力下Compaction仍然是不可忽视的前台延迟来源；</li>
+<li><strong>生态成熟度</strong>：MyRocks的用户群体远小于InnoDB，网上的踩坑经验和运维文档少得可怜。当你遇到问题时，很可能需要自己去翻RocksDB源码；</li>
+<li><strong>运维复杂度</strong>：MySQL DBA大多只懂InnoDB，MyRocks需要额外学习RocksDB的调优参数（Compaction策略、MemTable大小、Level数量、Block Cache……），团队能力门槛显著提高。</li>
+</ul>
+<hr>
+<h2 id="四、选型决策树：五个维度帮你做决策"><a href="#四、选型决策树：五个维度帮你做决策" class="headerlink" title="四、选型决策树：五个维度帮你做决策"></a>四、选型决策树：五个维度帮你做决策</h2><p>每次面对存储引擎选型，我都会拿出下面这个决策树。它不是教条的公式，而是帮助我们结构化思考的工具：</p>
+<h3 id="第一维：数据集大小"><a href="#第一维：数据集大小" class="headerlink" title="第一维：数据集大小"></a>第一维：数据集大小</h3><ul>
+<li><strong>工作集能全部塞进内存（比如几十GB以内）</strong>：InnoDB的缓冲池能覆盖全部热数据时，随机读基本没有磁盘I&#x2F;O。B+Tree的查询优势完全发挥，InnoDB是最省心的选择。</li>
+<li><strong>工作集远超内存（TB级别）</strong>：B+Tree的随机读不断触发磁盘I&#x2F;O，缓冲池命中率急剧下降。此时LSM-Tree虽然也有读放大，但通过Bloom Filter + 顺序读盘的方式，反而可能比B+Tree表现更好。</li>
+</ul>
+<h3 id="第二维：读写比例"><a href="#第二维：读写比例" class="headerlink" title="第二维：读写比例"></a>第二维：读写比例</h3><ul>
+<li><strong>读多写少（读写比 &gt; 5:1）</strong>：典型的OLTP业务——用户下单10次，可能查了50次订单状态。B+Tree的查询路径极短，InnoDB是标准答案。</li>
+<li><strong>读写均衡（读写比 ≈ 1:1到3:1）</strong>：大部分在线业务都在这区间。InnoDB依然是首选，但要注意写入热点——比如某个用户的订单特别多，可能导致单页频繁分裂。</li>
+<li><strong>写多读少（读写比 &lt; 1:3）</strong>：日志、时序、消息记录、任务执行记录——这是LSM-Tree的舒适区。顺序写极快，读放大可以通过Bloom Filter和大Block Cache控制。</li>
+</ul>
+<h3 id="第三维：是否需要事务"><a href="#第三维：是否需要事务" class="headerlink" title="第三维：是否需要事务"></a>第三维：是否需要事务</h3><ul>
+<li><strong>需要ACID事务 + REPEATABLE READ隔离级别</strong>：InnoDB几乎是你唯一的选择。MyRocks虽然也支持事务，但隔离级别不支持REPEATABLE READ，没有Gap Lock，在复杂事务场景下不如InnoDB成熟。</li>
+<li><strong>只需要单行事务（或最终一致性即可）</strong>：RocksDB（或MyRocks）完全够用。</li>
+</ul>
+<h3 id="第四维：延迟要求"><a href="#第四维：延迟要求" class="headerlink" title="第四维：延迟要求"></a>第四维：延迟要求</h3><ul>
+<li><strong>严格的p999延迟SLA（如&lt;50ms）</strong>：InnoDB的延迟更稳定——B+Tree的操作路径长度固定，不会因为后台Compaction出现剧烈延迟毛刺。业务高峰期数据量大的时候你需要对LSM-Tree的Compaction策略做大量配置调优，不然前台延迟就会出现”间歇性抽风”。</li>
+<li><strong>可以接受偶尔的延迟抖动</strong>：LSM-Tree的Compaction期间延迟毛刺通常为几百ms到几秒级别。可以通过限制Compaction速率、增加并发Compaction线程、使用Universal Compaction等方式缓解，但无法完全消除。</li>
+</ul>
+<h3 id="第五维：运维复杂度"><a href="#第五维：运维复杂度" class="headerlink" title="第五维：运维复杂度"></a>第五维：运维复杂度</h3><ul>
+<li><strong>团队是标准MySQL技术栈，DBA只懂InnoDB</strong>：保持InnoDB。技术选型不是一个人的事，是整个团队需要长期维护的决策。选存储引擎的时候，不光要考虑当下能不能跑通，还要考虑未来出问题的时候，是你一个人能修还是整个团队都能修。</li>
+<li><strong>团队有LSM-Tree调优经验或愿意投入学习成本</strong>：可以尝试RocksDB&#x2F;MyRocks。但要清楚：投入的是现在的时间，省下的是未来的机器成本。</li>
+</ul>
+<hr>
+<h2 id="五、实战推演：SyncTask任务执行记录的存储引擎选型"><a href="#五、实战推演：SyncTask任务执行记录的存储引擎选型" class="headerlink" title="五、实战推演：SyncTask任务执行记录的存储引擎选型"></a>五、实战推演：SyncTask任务执行记录的存储引擎选型</h2><p>这是全文最重要的部分。我不打算给一个标准答案，而是还原我们团队的真实思考过程。因为我认为，<strong>决策的过程比决策的结果更有分享价值</strong>。</p>
+<h3 id="5-1-场景画像"><a href="#5-1-场景画像" class="headerlink" title="5.1 场景画像"></a>5.1 场景画像</h3><p>SyncTask驿传引擎的任务执行记录表，数据特征：</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>特征</th>
+<th>分析</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>写入量</td>
+<td>每天数百万条INSERT</td>
+<td>纯append-only，没有UPDATE和DELETE</td>
+</tr>
+<tr>
+<td>读取量</td>
+<td>偶尔查最近状态</td>
+<td>读占比 &lt; 5%，且只查最近几小时的数据</td>
+</tr>
+<tr>
+<td>数据量</td>
+<td>一年积累数十亿行</td>
+<td>远超InnoDB缓冲池容量</td>
+</tr>
+<tr>
+<td>事务需求</td>
+<td>单行INSERT，无复杂事务</td>
+<td>事务需求极弱</td>
+</tr>
+<tr>
+<td>延迟要求</td>
+<td>写入p99 &lt; 200ms即可</td>
+<td>非用户请求链路，延迟不敏感</td>
+</tr>
+</tbody></table>
+<h3 id="5-2-纯技术维度：LSM-Tree完胜"><a href="#5-2-纯技术维度：LSM-Tree完胜" class="headerlink" title="5.2 纯技术维度：LSM-Tree完胜"></a>5.2 纯技术维度：LSM-Tree完胜</h3><p>按照决策树的五个维度逐一套上去：</p>
+<ol>
+<li><strong>数据集大小</strong>：数十亿行，工作集（最近几天的数据）至少几十GB。InnoDB的缓冲池无法覆盖全部热数据 → LSM-Tree占优。</li>
+<li><strong>读写比例</strong>：写多读少，读写比可能达到1:10甚至更低 → LSM-Tree占优。</li>
+<li><strong>事务需求</strong>：单行INSERT，不需要复杂事务 → 两者皆可。</li>
+<li><strong>延迟要求</strong>：p99 &lt; 200ms即可，不是用户请求链路 → LSM-Tree完全满足。</li>
+<li><strong>运维复杂度</strong>：团队标准MySQL技术栈，4个人维护20+个服务 → InnoDB占优。</li>
+</ol>
+<p>纯技术维度，LSM-Tree（RocksDB）明显更适合这个场景。</p>
+<p><strong>但真实的架构决策从来不是纯技术维度。</strong></p>
+<h3 id="5-3-工程现实维度：为什么我们选了InnoDB"><a href="#5-3-工程现实维度：为什么我们选了InnoDB" class="headerlink" title="5.3 工程现实维度：为什么我们选了InnoDB"></a>5.3 工程现实维度：为什么我们选了InnoDB</h3><p>我们最终的决策是：<strong>以InnoDB为主力引擎，通过归档策略控制单表数据量，把MyRocks作为未来备选方案记录在技术债务文档中。</strong></p>
+<p>这个决策有四个工程现实考量：</p>
+<p><strong>第一，MySQL生态的惯性太大。</strong> 整个团队技术栈是 Spring Boot + MyBatis + MySQL，监控、备份、迁移、DDL变更审批流程全部围绕MySQL InnoDB构建。换引擎不是改一行SQL的事——你需要改造MyBatis对MyRocks的适配、需要让Prometheus监控兼容新的引擎指标、需要DBA学习RocksDB的运维知识、需要备份恢复流程重新验证。对于一个4人团队来说，这些都意味着什么？意味着你可能要在本来就很挤的排期里挤出整块的迁移窗口，同时还要保证迁移不出事。<strong>工程成本远大于技术收益。</strong></p>
+<p><strong>第二，归档比换引擎更便宜。</strong> 任务执行记录是冷热分明的数据：最近7天的数据占99%的读请求，超过30天的数据几乎不会被读取。所以我们用了一个简单的策略：每日凌晨跑一个定时任务，把超过30天的数据归档到备份表，原表只保留最近30天。单表数据量从数十亿压缩到2亿以内。写入延迟重回稳定范围。<strong>只要我们能通过归档控制单表在InnoDB的舒适区之内，换引擎的需求就不是迫切的。</strong></p>
+<p><strong>第三，风险收益比不够。</strong> MyRocks虽然长期能带来写入性能2-5倍的提升和存储空间节省，但引入了一个新引擎的运维风险：半夜两点InnoDB出问题，线上能搜到几万篇解决方案；半夜两点MyRocks出问题，你可能需要去GitHub issues用英文描述你的问题然后等回复。在一个事务需求弱、延迟不敏感的场景下，这种风险不值得冒。</p>
+<p><strong>第四，时机不对。</strong> 我们当时的Sprint排期已经很紧：即时零售订单中台上线、SyncTask引擎独立组件化、库存系统对接新渠道——这些都是直接面向业务的交付。存储引擎迁移属于基础设施层面的优化，优先级天然低于业务需求。<strong>“最好的决策”不是技术上的最优解，而是当前团队和业务上下文里的最不坏选择。</strong></p>
+<h3 id="5-4-把MyRocks作为技术债留着"><a href="#5-4-把MyRocks作为技术债留着" class="headerlink" title="5.4 把MyRocks作为技术债留着"></a>5.4 把MyRocks作为技术债留着</h3><p>我们在技术债务文档里记录了这样一条：</p>
+<blockquote>
+<p><strong>DEBT-2024-003: 任务执行记录表存储引擎选型</strong></p>
+<p>现状：InnoDB，每日归档控制单表数据量在2亿以内。写入延迟p99 &lt; 100ms，业务可接受。</p>
+<p>触发条件（满足任一即重新评估）：</p>
+<ol>
+<li>日写入量从百万级升至千万级（比如引擎接入的服务从3个扩展至10+）；</li>
+<li>归档策略无法继续压缩单表数据量（比如业务要求保留90天以上数据）；</li>
+<li>团队扩至6人以上，有额外人力投入基础设施优化。</li>
+</ol>
+<p>目标方案：对 sync_task_record 表切换 ENGINE&#x3D;ROCKSDB（MyRocks），锁定写入性能提升和存储空间节省。</p>
+<p>前置条件：团队至少一人完成RocksDB运维学习 + 测试环境完成一个完整版本的回归验证。</p>
+</blockquote>
+<p>这里面有一个很重要的原则：<strong>不是”不换”，是”现在不换”。</strong> 技术决策的时效性很重要——六个月前的正确决策放在今天可能就错了，因为上下文变化了。把这个决策记成技术债，明确触发条件，当条件满足时重新评估。</p>
+<h3 id="5-5-这个推演的真正价值"><a href="#5-5-这个推演的真正价值" class="headerlink" title="5.5 这个推演的真正价值"></a>5.5 这个推演的真正价值</h3><p>我写这段不是为了炫耀”我们选了InnoDB多英明”——如果条件变化，我们选MyRocks也完全可以。</p>
+<p>这个推演的真正价值在于：<strong>当你理解了B+Tree和LSM-Tree的底层原理后，你不会再被”MySQL就是InnoDB”的默认行为束缚住。你知道InnoDB只是B+Tree这个数据结构在MySQL中的一种实现，你知道RocksDB是LSM-Tree的另一种选择，你知道MyRocks是把两者桥接起来的工程解法。</strong></p>
+<p>存储引擎不再是魔法黑盒，而是你可以评估、权衡、替换的组件。</p>
+<hr>
+<h2 id="六、结尾：理解原理，不是为了造轮子"><a href="#六、结尾：理解原理，不是为了造轮子" class="headerlink" title="六、结尾：理解原理，不是为了造轮子"></a>六、结尾：理解原理，不是为了造轮子</h2><p>经常有同行问我：”我一个写业务代码的，了解B+Tree和LSM-Tree有什么用？我又不去写数据库。”</p>
+<p>我的回答是：</p>
+<p><strong>理解存储引擎原理，不是为了让你自己写一个存储引擎，而是为了让你知道什么时候该换存储引擎。</strong></p>
+<p>你知道为什么InnoDB在数据量超出内存后性能断崖式下降吗？因为你知道了B+Tree的随机读依赖缓冲池命中率，你就不会在几十亿行的append-only表上死磕InnoDB了。</p>
+<p>你知道为什么RocksDB的写入性能是InnoDB的2-10倍吗？因为你知道了LSM-Tree的顺序写+Compaction异步合并的原理，你就能判断什么时候值得引入它。</p>
+<p>你知道为什么MyRocks没有干掉InnoDB，但它确实在某些场景下是更好的选择吗？因为你理解了任何存储引擎都是trade-off的产物，不存在银弹。</p>
+<p>架构师的能力，不在于记住了多少个数据库的名字，而在于<strong>当系统遇到性能瓶颈时，你能准确判断瓶颈是在存储引擎这个层面，还是在查询优化、数据模型、缓存策略等其他层面</strong>。这种判断力，来自对原理的理解，而不是对技巧的背诵。</p>
+<p>这就是DDIA第四章留给我的最重要的一课。</p>
+<hr>
+<p><em>本系列是《Designing Data-Intensive Applications》的读书笔记，结合本人7年电商供应链后端实战经验。后续还会讨论编码与演化——数据格式的向前兼容和向后兼容，以及我们为什么在SyncTask引擎中定义了严格的SPI接口版本规范。</em></p>
+
+                
+              </div>
+            
+            <div>
+              
+
+<div class="post-metas">
+  
+  
+    <div class="post-meta post-meta--tags">
+      <svg class="ax-ico" aria-hidden="true" focusable="false"><use href="#ax-ico-tag"></use></svg>
+      
+        <a href="/tags/DDIA/" class="print-no-link">#DDIA</a>
+      
+        <a href="/tags/%E9%80%89%E5%9E%8B/" class="print-no-link">#选型</a>
+      
+        <a href="/tags/%E5%AD%98%E5%82%A8%E5%BC%95%E6%93%8E/" class="print-no-link">#存储引擎</a>
+      
+    </div>
+  
+</div>
+
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>DDIA-04-从RocksDB到MySQL InnoDB：不同场景的存储引擎选型</div>
+      <div>https://aster-xu-lab.github.io/2023/10/29/2023-10-29-DDIA-04-存储引擎选型/</div>
+      <div class="license-actions">
+        <button type="button" class="ax-copy-inline" data-copy-text="https://aster-xu-lab.github.io/2023/10/29/2023-10-29-DDIA-04-存储引擎选型/">复制链接</button>
+        <button type="button" class="ax-copy-inline" data-copy-text="[DDIA-04-从RocksDB到MySQL InnoDB：不同场景的存储引擎选型](https://aster-xu-lab.github.io/2023/10/29/2023-10-29-DDIA-04-存储引擎选型/)">复制 Markdown</button>
+      </div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>AsterXu</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2023年10月29日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" rel="noopener noreferrer" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - 署名">
+                    <svg class="ax-cc-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-cc-by"></use></svg>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+  </div>
+
+
+
+              
+                
+                <div class="post-prevnext">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2023/10/16/2023-10-16-DDIA-04-%E5%88%97%E5%BC%8F%E5%AD%98%E5%82%A8/" title="DDIA-04-列式存储：为什么SELECT *在数仓里是性能杀手">
+                        <svg class="ax-inline-ico ax-prevnext-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-left"></use></svg>
+                        <span class="ax-prevnext-body">
+                          <span class="ax-prevnext-kicker">系列上一篇</span>
+                          <span class="hidden-mobile">DDIA-04-列式存储：为什么SELECT *在数仓里是性能杀手</span>
+                          <span class="visible-mobile">上一篇</span>
+                        </span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2023/11/06/2023-11-06-DDIA-04-%E6%85%A2SQL%E4%BC%98%E5%8C%96%E5%8E%9F%E7%90%86/" title="DDIA-04-实战：1124→6，慢SQL优化背后的存储引擎原理">
+                        <span class="ax-prevnext-body">
+                          <span class="ax-prevnext-kicker">系列下一篇</span>
+                          <span class="hidden-mobile">DDIA-04-实战：1124→6，慢SQL优化背后的存储引擎原理</span>
+                          <span class="visible-mobile">下一篇</span>
+                        </span>
+                        <svg class="ax-inline-ico ax-prevnext-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-right"></use></svg>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  <span class="sr-only" id="code-copy-status" role="status"></span>
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <svg class="ax-scroll-top-ico" aria-hidden="true" focusable="false"><use href="#ax-icon-arrow-up"></use></svg>
+      </a>
+    
+
+    
+  </main>
+
+  
+    <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h2 class="modal-title w-100 font-weight-bold h4" id="ModalLabel">搜索</h2>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form">
+          <input type="text" id="local-search-input" class="form-control validate" autocomplete="off"
+                 aria-controls="local-search-result" aria-describedby="local-search-hint">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        
+          <div class="ax-search-suggest" id="local-search-suggest">
+            <span class="ax-search-suggest__label">热词</span>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="ShardingSphere">ShardingSphere</button>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="SyncTask">SyncTask</button>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="TCC">TCC</button>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="Agent">Agent</button>
+            
+              <button type="button" class="ax-search-suggest__chip" data-search-keyword="Skill评测">Skill评测</button>
+            
+          </div>
+        
+        <p class="sr-only" id="local-search-status" role="status" aria-live="polite"></p>
+        <div class="list-group" id="local-search-result" role="region" aria-label="搜索结果"></div>
+        <p class="ax-search-hints" id="local-search-hint">
+          <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+          <span><kbd>Enter</kbd> 打开</span>
+          <span><kbd>Esc</kbd> 关闭</span>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+  
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <span class="ax-footer__brand">AsterXu Lab</span> <span class="ax-footer__sep">·</span> <span>分布式系统 / 中台架构 / AI 系统工程</span> <span class="ax-footer__sep">·</span> <a href="/atom.xml">RSS</a> <span class="ax-footer__sep">·</span> <a href="https://github.com/aster-xu-lab" target="_blank" rel="noopener">GitHub</a> <span class="ax-footer__sep">·</span> <a href="https://aster-xu-lab.github.io/hexo-theme-asterxu/" target="_blank" rel="noopener">Theme</a> 
+    </div>
+  
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="/lib/nprogress/0.2.0/nprogress.min.js" integrity="sha384-WVrcwN/kiINFnwTi170GvMPVLHVBao1WfcXL/BZAK3VaUaaWX0OOsxMgCiFmrIb1" ></script>
+  <link  rel="stylesheet" href="/lib/nprogress/0.2.0/nprogress.min.css" integrity="sha384-QUGa0w7S89w/V+840rnBtrQYyUEd1VHb88E0/8vc9FvgRy7b7wHlk8S+o0bNJcv0" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100,"barSelector":".bar","spinnerSelector":".spinner","template":"<div class=\"bar\" aria-hidden=\"true\"><div class=\"peg\"></div></div><div class=\"spinner\" aria-hidden=\"true\"><div class=\"spinner-icon\"></div></div>"})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="/lib/jquery/3.6.4/jquery.min.js" integrity="sha384-UG8ao2jwOWB7/oDdObZc6ItJmwUkR/PfMyt9Qs5AwX7PsnYn1CRKCTWyncPTWvaS" ></script>
+<script  src="/lib/bootstrap/4.6.1/js/bootstrap.min.js" integrity="sha384-VHvPCCyXqtD5DqJeNxl2dtTyhF78xXNXdkwX1CZeRusQfRKp+tA7hAShOK/B/fQ2" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+
+
+<!-- 图片已在主题侧使用原生 loading="lazy"，不再需要 img-lazyload.js 触发加载 -->
+
+
+  
+<script>
+  AsterXuTheme.utils.createScript('/lib/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+    var mobileToc = document.getElementById('mobile-toc');
+    if (mobileToc) {
+      var desktopSlot = toc[0].parentElement;
+      var mobile = window.matchMedia('(max-width: 991.98px)');
+      function placeToc(event) {
+        (event.matches ? mobileToc : desktopSlot).appendChild(toc[0]);
+      }
+      mobile.addEventListener('change', placeToc);
+      placeToc(mobile);
+    }
+
+    function isExpandAllEnabled() {
+      return CONFIG.toc && CONFIG.toc.expand_all === true;
+    }
+    function expandAllToc() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .tocbot-is-collapsed').removeClass('tocbot-is-collapsed');
+    }
+    function updateTocToggle($li, $childList) {
+      var $toggle = $li.children('.toc-toggle');
+      if ($toggle.length === 0) { return; }
+      var collapsed = $childList.hasClass('tocbot-is-collapsed');
+      $toggle
+        .toggleClass('toc-toggle-collapsed', collapsed)
+        .toggleClass('toc-toggle-expanded', !collapsed)
+        .attr('aria-expanded', collapsed ? 'false' : 'true');
+    }
+    function bindTocToggle() {
+      if (!isExpandAllEnabled()) { return; }
+      jQuery('#toc-body .toc-list-item').each(function() {
+        var $li = jQuery(this);
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) {
+          if ($li.children('.toc-toggle').length === 0) {
+            $li.prepend('<span class="toc-toggle toc-toggle-placeholder" aria-hidden="true">›</span>');
+          }
+          return;
+        }
+
+        if ($li.children('.toc-toggle').length === 0) {
+          $li.prepend('<button type="button" class="toc-toggle toc-toggle-expanded" aria-label="Toggle table of contents" aria-expanded="true">›</button>');
+        }
+        updateTocToggle($li, $childList);
+      });
+      jQuery('#toc-body').off('click.tocToggle').on('click.tocToggle', '.toc-toggle', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var $li = jQuery(this).parent('.toc-list-item');
+        var $childList = $li.children('ol');
+        if ($childList.length === 0) { return; }
+        $childList.toggleClass('tocbot-is-collapsed');
+        updateTocToggle($li, $childList);
+      });
+      if (!window.__tocToggleObserver) {
+        window.__tocToggleObserver = new MutationObserver(function(mutations) {
+          mutations.forEach(function(mutation) {
+            if (mutation.type !== 'attributes' || mutation.attributeName !== 'class') { return; }
+            var $list = jQuery(mutation.target);
+            var $li = $list.parent('.toc-list-item');
+            if ($li.length === 0) { return; }
+            updateTocToggle($li, $list);
+          });
+        });
+        jQuery('#toc-body ol').each(function() {
+          window.__tocToggleObserver.observe(this, { attributes: true });
+        });
+      }
+    }
+    var tocConfig = Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : false,
+      onClick         : function(e) {
+        e.preventDefault();
+        var href = this.getAttribute('href') || '';
+        var id = decodeURIComponent(href.replace(/^#/, ''));
+        var target = id ? document.getElementById(id) : null;
+        if (target) {
+          var top = target.getBoundingClientRect().top + (window.scrollY || document.documentElement.scrollTop || 0) - 84;
+          window.scrollTo({
+            top: Math.max(0, top),
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+          });
+        }
+        if (mobileToc && mobileToc.open) {
+          mobileToc.open = false;
+        }
+      },
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc);
+    if (isExpandAllEnabled()) {
+      tocConfig.collapseDepth = 6;
+    }
+    window.tocbot.init(tocConfig);
+    function updateTocVisibility() {
+      var hasLinks = toc.find('.toc-list-item').length > 0;
+      toc.css('visibility', hasLinks ? 'visible' : 'hidden');
+      if (mobileToc) mobileToc.hidden = !hasLinks;
+    }
+    updateTocVisibility();
+    expandAllToc();
+    bindTocToggle();
+
+    AsterXuTheme.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        updateTocVisibility();
+        expandAllToc();
+        bindTocToggle();
+      }
+    });
+  });
+</script>
+
+
+  <script src="/lib/clipboard.js/2.0.11/clipboard.min.js" integrity="sha384-J08i8An/QeARD9ExYpvphB8BsyOj3Gh2TSh1aLINKO3L0cMSH2dN3E22zFoXEi0Q"></script>
+
+  <script>AsterXuTheme.plugins.codeWidget();</script>
+
+
+  
+<script>
+  AsterXuTheme.utils.createScript('/lib/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    AsterXuTheme.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  AsterXuTheme.utils.createScript('/lib/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    AsterXuTheme.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>AsterXuTheme.plugins.imageCaption();</script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>
